@@ -100,6 +100,18 @@ def _load_config(run_id: str, run_root: Path) -> RunConfig:
     return RunConfig.from_dict(json.loads(path.read_text(encoding="utf-8")))
 
 
+def _coerce_limit(value: str) -> Any:
+    """--limit KEY=VALUE：尽量转 int/float，其余按字符串；阈值默认走 context.DEFAULT_LIMITS。"""
+    try:
+        return int(value)
+    except ValueError:
+        pass
+    try:
+        return float(value)
+    except ValueError:
+        return value
+
+
 def _new_config(args: argparse.Namespace, run_root: Path) -> RunConfig:
     cfg = RunConfig(
         run_id=args.run_id,
@@ -112,8 +124,15 @@ def _new_config(args: argparse.Namespace, run_root: Path) -> RunConfig:
         provider=args.provider,
         llm_provider=getattr(args, "llm_provider", "offline") or "offline",
     )
+    if getattr(args, "task_kinds", None):
+        cfg.task_kinds_ref = str(args.task_kinds)
     if args.budget:
         cfg.budget["global_llm_calls"] = int(args.budget)
+    for pair in getattr(args, "limit", []) or []:
+        if "=" not in pair:
+            raise SystemExit(f"--limit 格式应为 KEY=VALUE：{pair}")
+        key, _, raw = pair.partition("=")
+        cfg.limits[key.strip()] = _coerce_limit(raw.strip())
     return cfg
 
 
@@ -305,11 +324,14 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--llm-endpoint", default=None, help="模型网关地址（等价 B_MODEL_ENDPOINT）")
     s.add_argument("--llm-token", default=None, help="模型网关 token（等价 B_MODEL_TOKEN）")
     s.add_argument("--budget", type=int, default=None, help="全局 LLM 调用上限，默认 30")
+    s.add_argument("--limit", action="append", default=[], metavar="KEY=VALUE",
+                   help="覆盖运行阈值（可多次），如 --limit score_pass=85 --limit max_discussion_rounds=5")
+    s.add_argument("--task-kinds", default=None, help="任务类型清单配置文件（默认 src/scheduler/task_kinds.yaml）")
     s.set_defaults(func=cmd_start)
 
     r = sub.add_parser("run", help="跑到阻塞点")
     r.add_argument("--run-id", required=True)
-    r.add_argument("--until", default=None, choices=["P1", "P2", "P3", "P4", "P5", "P6", "P7"])
+    r.add_argument("--until", default=None, help="跑到指定阶段为止；阶段名以 flow.yaml 为准")
     r.add_argument("--max-steps", type=int, default=None)
     r.add_argument("--scenario", default=None, help=f"mock 场景：{sorted(SCENARIOS)}")
     r.add_argument("--script", default=None, help="人工动作脚本 JSON 路径")

@@ -331,6 +331,7 @@ class RunConfig:
     flow_ref: str = "flow.yaml"
     gate_ref: str = "gate_rule.yaml"
     agent_ref: str = "../agents/agent_config.yaml"
+    task_kinds_ref: str = "task_kinds.yaml"
     budget: dict[str, Any] = field(default_factory=lambda: dict(DEFAULT_BUDGET))
     limits: dict[str, Any] = field(default_factory=lambda: dict(DEFAULT_LIMITS))
     seed: int = 42
@@ -363,6 +364,7 @@ class RunConfig:
             flow_ref=str(obj.get("flow_ref", "flow.yaml")),
             gate_ref=str(obj.get("gate_ref", "gate_rule.yaml")),
             agent_ref=str(obj.get("agent_ref", "../agents/agent_config.yaml")),
+            task_kinds_ref=str(obj.get("task_kinds_ref", "task_kinds.yaml")),
             budget=budget,
             limits=limits,
             seed=int(obj.get("seed", 42)),
@@ -381,6 +383,7 @@ class RunConfig:
             "flow_ref": self.flow_ref,
             "gate_ref": self.gate_ref,
             "agent_ref": self.agent_ref,
+            "task_kinds_ref": self.task_kinds_ref,
             "budget": self.budget,
             "limits": self.limits,
             "seed": self.seed,

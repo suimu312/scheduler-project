@@ -91,11 +91,43 @@ def features_of(payload: Any) -> list[str]:
 
 # ---------------------------------------------------------------- 校验（C1 / C2）
 
-def validate_tasks(tasks: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """逐卡校验：八项必填、ID 唯一、依赖存在且指向自身以外、无环。
+def load_task_kinds(path: str | Path | None) -> set[str] | None:
+    """从 task_kinds.yaml / .json 读取允许的任务类型清单（编码/测试/评审/联调…）。
+
+    配置文件由 C（技术架构师）维护；引擎只消费清单，不在代码里写死类型。
+    文件缺失或未配置时返回 None：校验侧跳过类型检查，兼容既有任务清单。
+    支持两种结构：顶层字符串列表，或 {kinds: [...]}（可带默认工时/依赖规则，引擎暂不消费）。
+    """
+    if not path:
+        return None
+    p = Path(path)
+    if not p.exists():
+        return None
+    text = p.read_text(encoding="utf-8")
+    if p.suffix.lower() == ".json":
+        data = json.loads(text)
+    else:
+        import yaml
+
+        data = yaml.safe_load(text) or {}
+    if isinstance(data, list):
+        kinds = data
+    elif isinstance(data, dict):
+        kinds = data.get("kinds") or data.get("task_kinds") or []
+    else:
+        kinds = []
+    return {_s(k) for k in kinds if _s(k)} or None
+
+
+def validate_tasks(
+    tasks: list[dict[str, Any]],
+    allowed_kinds: set[str] | None = None,
+) -> list[dict[str, Any]]:
+    """逐卡校验：八项必填、ID 唯一、依赖存在且指向自身以外、无环；可选类型清单校验。
 
     返回 [{code, task_id, message}]；空列表即通过。code 用设计方案 §4 里的
-    E_TASK_FIELD / E_TASK_DUP / E_TASK_DEP / E_DEP_CYCLE 一族。
+    E_TASK_FIELD / E_TASK_DUP / E_TASK_DEP / E_DEP_CYCLE 一族；
+    类型不在配置清单内记 E_TASK_KIND。
     """
     errors: list[dict[str, Any]] = []
     if not tasks:
@@ -142,6 +174,16 @@ def validate_tasks(tasks: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 continue
             if not _s(value):
                 errors.append({"code": "E_TASK_FIELD", "task_id": tid, "message": f"{tid} 缺 {field}"})
+
+    # 任务类型清单（来自 task_kinds.yaml）；未配置清单时跳过
+    if allowed_kinds is not None:
+        for task in tasks:
+            tid = _s(task.get("task_id") or task.get("id"))
+            kind = _s(task.get("kind"))
+            if kind and kind not in allowed_kinds:
+                errors.append(
+                    {"code": "E_TASK_KIND", "task_id": tid, "message": f"{tid} 任务类型 {kind} 不在配置清单内"}
+                )
 
     # 依赖合法性
     for task in tasks:
@@ -451,6 +493,7 @@ def build_schedule(
     features: list[str] | None = None,
     meta: dict[str, Any] | None = None,
     max_wave_width: int = DEFAULT_MAX_WAVE_WIDTH,
+    allowed_kinds: set[str] | None = None,
 ) -> dict[str, Any]:
     """把 dev_task_list 排成 schedule：波次、起止日、关键路径、并行度、资源冲突。
 
@@ -458,7 +501,7 @@ def build_schedule(
     valid=False 时不带排期结果，只带错误清单，供闸门拒绝。
     """
     tasks = tasks_of(tasks) if isinstance(tasks, (list, dict)) else []
-    errors = validate_tasks(tasks)
+    errors = validate_tasks(tasks, allowed_kinds=allowed_kinds)
     warnings: list[dict[str, Any]] = []
     if features:
         missing = uncovered_features(tasks, features)
