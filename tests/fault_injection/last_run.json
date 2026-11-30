@@ -8,8 +8,8 @@
     "signals": []
   },
   "summary": {
-    "injected": 7,
-    "detected": 7,
+    "injected": 8,
+    "detected": 8,
     "hit_rate": 1.0,
     "false_positives": 0,
     "max_cost_ms": 0.5
@@ -113,11 +113,44 @@
       "injection": "补第 2~3 轮发言，A1/A2/A3 都说过话，A4 只在第 1 轮发过言（连续沉默 2 轮）"
     },
     {
+      "case": "FI-07",
+      "detected": true,
+      "signal": "CONV-01 假收敛（P3 收敛判据）",
+      "detail": "假收敛：continue（缺趋同证据（条款重合度与发言相似度都不足），不判收敛）；对照组：converge",
+      "cost_ms": 0.3,
+      "false_positive": false,
+      "convergence": {
+        "fake": {
+          "decision": "continue",
+          "reason": "缺趋同证据（条款重合度与发言相似度都不足），不判收敛",
+          "agreement": 1.0,
+          "clause_overlap": 0.0,
+          "checks": {
+            "agreement": true,
+            "stable": true,
+            "no_new_conflict": true,
+            "convergent_evidence": false
+          }
+        },
+        "honest": {
+          "decision": "converge",
+          "clause_overlap": 1.0,
+          "checks": {
+            "agreement": true,
+            "stable": true,
+            "no_new_conflict": true,
+            "convergent_evidence": true
+          }
+        }
+      },
+      "injection": "3 轮 ×4 人全部 accept：假收敛组每人引各自的条款（A1:CON-001、A2:CON-002、A3:CON-003、A4:FEA-001，两两重合 0），对照组四人引同一批条款（重合 1.0）"
+    },
+    {
       "case": "FI-08",
       "detected": true,
       "signal": "OBS-02 阶段停留超时",
       "detail": "1 次阶段停留超时：P3 720000ms（上限 600000ms）",
-      "cost_ms": 0.3,
+      "cost_ms": 0.4,
       "false_positive": false,
       "dwell": {
         "basis": "fallback_ceiling",

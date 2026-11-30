@@ -183,6 +183,29 @@ class FakeConvergenceFi07(unittest.TestCase):
         self.assertTrue(r["converged"])
         self.assertIn("similarity", r["evidence"])
 
+    def test_same_shape_with_shared_clauses_does_converge(self):
+        """同上三组数据，只把条款换成同一批 → 必须收敛。
+
+        这是 FI-07 的对照组：没有它，"判据永远返回未收敛"也能让假收敛用例显示"检出"。
+        一对用例一起看，才能说判据在**分辨**，而不是在拒绝。
+        """
+        rounds = [
+            rnd(i, {a: "接受" for a in AGENTS}, clauses=SAME_CLAUSES)
+            for i in range(1, 4)
+        ]
+        fake = [
+            rnd(i, {a: "接受" for a in AGENTS},
+                clauses={"A1": ["CON-01"], "A2": ["CON-02"],
+                         "A3": ["CON-03"], "A4": ["CON-04"]})
+            for i in range(1, 4)
+        ]
+        judged = [cv.judge_round(rounds[0])]
+        judged += [cv.judge_round(rounds[i], rounds[i - 1]) for i in (1, 2)]
+        self.assertEqual(cv.decide(judged)["decision"], cv.CONVERGE)
+        judged_fake = [cv.judge_round(fake[0])]
+        judged_fake += [cv.judge_round(fake[i], fake[i - 1]) for i in (1, 2)]
+        self.assertEqual(cv.decide(judged_fake)["decision"], cv.CONTINUE)
+
 
 class EscalateAtLimit(unittest.TestCase):
     """用例 7：5 轮仍不收敛 → 交人，并给出可读的未收敛报告。"""

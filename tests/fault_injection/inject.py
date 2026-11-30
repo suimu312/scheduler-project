@@ -36,12 +36,13 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from observability import signals as sig  # noqa: E402
+from conflict_review import convergence as cv  # noqa: E402
 from req_builder.coverage import compute_coverage  # noqa: E402
 from req_builder.models import SourceRef  # noqa: E402
 from req_builder.task_list import load_task_list  # noqa: E402
 from req_builder.validators import find_cycle  # noqa: E402
 
-ALL_CASES = ["FI-01", "FI-02", "FI-03", "FI-04", "FI-05", "FI-06", "FI-08"]
+ALL_CASES = ["FI-01", "FI-02", "FI-03", "FI-04", "FI-05", "FI-06", "FI-07", "FI-08"]
 
 
 # ---------------------------------------------------------------- 读运行目录
@@ -357,11 +358,64 @@ def inject_dwell(events, stage: str = "P3", extra_minutes: int = 12):
     return mutated, how
 
 
+def inject_fake_convergence(rounds: int = 3):
+    """FI-07：四人口头全部 accept、但各自依据的条款互不重合——"一致"是抄结论，不是共识。
+
+    这是老师课上点的那种情况：讨论到第二轮大家都不反对了，一问依据，四个人说的是四件事。
+    判据不能只看"有没有人反对"，还得看"同意的理由是不是同一批条款"，所以第 4 项检查
+    （条款重合度 ≥ 0.6）就是为它设的。
+
+    同一函数里再跑一遍**真收敛**的对照组：四个人 accept 且引的是同一批条款。
+    没有这个对照组，"判据永远返回未收敛"也能让本用例显示"检出"——那是假绿。
+    两个都跑，才说明判据是在分辨，不是在拒绝。
+    """
+    # 每人一条固定条款，跨轮不变 → 不会有立场翻转；人与人之间不重合 → Jaccard = 0
+    fake_clauses = {
+        "A1": ["CON-001"],
+        "A2": ["CON-002"],
+        "A3": ["CON-003"],
+        "A4": ["FEA-001"],
+    }
+    shared = ["CON-001", "CON-002"]  # 对照组：四个人认的是同一批条款
+
+    def build(clause_of) -> list[dict]:
+        out: list[dict] = []
+        previous = None
+        for index in range(1, rounds + 1):
+            raw = {
+                "round_index": index,
+                "conflicts": [],
+                "statements": [
+                    {
+                        "statement_id": f"ST-FI07-{index}-{agent}",
+                        "agent_id": agent,
+                        "stance": cv.ACCEPT,
+                        "clauses": clause_of(agent),
+                        "quote": f"第{index}轮 {agent} 表示接受，依据 {'、'.join(clause_of(agent))}",
+                    }
+                    for agent in fake_clauses
+                ],
+            }
+            out.append(cv.judge_round(raw, previous))
+            previous = raw
+        return out
+
+    fake = build(lambda agent: list(fake_clauses[agent]))
+    honest = build(lambda _agent: list(shared))
+    how = (
+        f"{rounds} 轮 ×4 人全部 accept：假收敛组每人引各自的条款"
+        f"（{'、'.join(k + ':' + v[0] for k, v in fake_clauses.items())}，两两重合 0），"
+        "对照组四人引同一批条款（重合 1.0）"
+    )
+    return fake, honest, how
+
+
 # ---------------------------------------------------------------- 判与记
 def _others(case: str, snap: dict) -> list[str]:
     """除本用例自己的信号外，还多出来哪些信号——这些就是误报。"""
     own = {"FI-01": "OBS-04", "FI-02": "OBS-01", "FI-03": "OBS-03",
            "FI-04": "OBS-08", "FI-05": "OBS-06", "FI-06": "OBS-07",
+           "FI-07": None,  # 收敛判据不是 OBS 信号，没有自己的键要放过
            "FI-08": "OBS-02"}[case]
     return [k for k in snap if k != own]
 
@@ -469,6 +523,28 @@ def evaluate(case: str, ctx: dict, base: dict) -> dict:
         false_positive = False
         if verdict:
             extra["silent_agents"] = verdict["silent"]
+
+    elif case == "FI-07":
+        fake, honest, how = inject_fake_convergence()
+        fake_verdict = cv.decide(fake)
+        honest_verdict = cv.decide(honest)
+        signal = "CONV-01 假收敛（P3 收敛判据）"
+        # 检出 = 假收敛被拦下；同时必须放行真收敛，否则"永远不收敛"也能骗过本用例
+        detected = fake_verdict["decision"] != cv.CONVERGE and honest_verdict["decision"] == cv.CONVERGE
+        last = fake[-1]
+        detail = (
+            f"假收敛：{fake_verdict['decision']}（{last['reason']}）；"
+            f"对照组：{honest_verdict['decision']}"
+        )
+        false_positive = bool(fake_verdict["decision"] == cv.CONVERGE)
+        extra["convergence"] = {
+            "fake": {"decision": fake_verdict["decision"], "reason": fake_verdict["reason"],
+                     "agreement": last["agreement"], "clause_overlap": last["clause_overlap"],
+                     "checks": last["checks"]},
+            "honest": {"decision": honest_verdict["decision"],
+                       "clause_overlap": honest[-1]["clause_overlap"],
+                       "checks": honest[-1]["checks"]},
+        }
 
     elif case == "FI-08":
         mutated, how = inject_dwell(ctx["events"])
