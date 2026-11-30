@@ -446,3 +446,91 @@ def evaluate(
     if verdict["decision"] == ESCALATE:
         out["report"] = unconverged_report(judged)
     return out
+
+
+# ---------------------------------------------------------------- 契约校验（给 B 用）
+
+ROUNDS_CONTRACT = """\
+discussion_minutes.rounds[] 的字段契约（B 产出，D 判）：
+
+  rounds[]                     每轮一条，按时间顺序，round_index 从 1 递增
+    round_index   int          必填，>=1，且严格递增
+    statements[]  list         必填，本轮各角色的发言
+      agent_id    str          必填，A1..A6 之一（同一轮不重复）
+      stance      str          必填，accept / revise / reject（也认 接受/修改后接受/反对）
+      clauses     list[str]    建议填：本轮坚持的约束条款 id（CON-*），用来算重合度
+    conflicts     list[str]    必填，本轮结束时仍未解决的冲突 id（CFL-*）；没有就给 []
+    similarity    float        可选，本轮发言两两相似度均值（0~1）
+
+只给 statements 不给 rounds[] 时，闸门退回旧规则并标 basis=legacy_round_limit——
+不会报错，但也不算收敛。
+"""
+
+
+def validate_rounds(rounds: Any) -> list[str]:
+    """校验 rounds[] 是否满足契约，返回错误列表（空 = 通过）。
+
+    只查"能不能判"，不查"结论对不对"：结论由 `evaluate` 算。
+    报错要能被 B 直接照着改，所以每条都写清第几轮、缺哪个字段。
+    """
+    errors: list[str] = []
+    if not isinstance(rounds, list) or not rounds:
+        return ["rounds[] 不存在或为空：discussion_minutes 需要逐轮记录才判得了收敛"]
+
+    last_index = 0
+    for pos, raw in enumerate(rounds, start=1):
+        where = f"rounds[{pos - 1}]"
+        if not isinstance(raw, dict):
+            errors.append(f"{where}: 必须是对象，实际是 {type(raw).__name__}")
+            continue
+
+        index = raw.get("round_index")
+        if not isinstance(index, int) or index < 1:
+            errors.append(f"{where}: round_index 必须是 >=1 的整数，实际是 {index!r}")
+        elif index <= last_index:
+            errors.append(f"{where}: round_index 必须递增（上一条是 {last_index}，这条是 {index}）")
+        else:
+            last_index = index
+
+        statements = raw.get("statements")
+        if not isinstance(statements, list) or not statements:
+            errors.append(f"{where}: statements 不能为空（本轮谁说了什么）")
+            statements = []
+
+        seen_agents: set[str] = set()
+        for si, stmt in enumerate(statements):
+            if not isinstance(stmt, dict):
+                errors.append(f"{where}.statements[{si}]: 必须是对象")
+                continue
+            agent = str(stmt.get("agent_id") or "").strip()
+            if not agent:
+                errors.append(f"{where}.statements[{si}]: 缺 agent_id")
+            elif agent in seen_agents:
+                errors.append(f"{where}.statements[{si}]: agent_id {agent} 在同一轮重复")
+            else:
+                seen_agents.add(agent)
+
+            if not canon_stance(stmt.get("stance")):
+                errors.append(
+                    f"{where}.statements[{si}]: stance 认不出来（{stmt.get('stance')!r}），"
+                    "只能是 accept/revise/reject 或 接受/修改后接受/反对"
+                )
+
+            clauses = stmt.get("clauses")
+            if clauses is not None and not isinstance(clauses, (list, tuple)):
+                errors.append(f"{where}.statements[{si}]: clauses 必须是列表")
+
+        conflicts = raw.get("conflicts", [])
+        if conflicts is not None and not isinstance(conflicts, (list, tuple)):
+            errors.append(f"{where}: conflicts 必须是列表（没有就写 []）")
+
+        similarity = raw.get("similarity")
+        if similarity is not None:
+            try:
+                value = float(similarity)
+                if not 0.0 <= value <= 1.0:
+                    errors.append(f"{where}: similarity 必须在 0~1 之间，实际是 {value}")
+            except (TypeError, ValueError):
+                errors.append(f"{where}: similarity 不是数字（{similarity!r}）")
+
+    return errors

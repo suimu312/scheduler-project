@@ -37,6 +37,10 @@ def statement(agent_id: str, quote: str) -> dict:
     return {"agent_id": agent_id, "quote": quote}
 
 
+def stage_event(kind: str, stage: str, ts: str) -> dict:
+    return {"event_type": kind, "stage": stage, "ts": ts}
+
+
 class TestBudgetHeadroom(unittest.TestCase):
     """OBS-01：余量 < 20% 报 warn，<= 0 报 block，P7 免 warn。"""
 
@@ -189,6 +193,107 @@ class TestAgentSilence(unittest.TestCase):
         self.assertIsNone(sig.agent_silence([]))
 
 
+class TestStageDwell(unittest.TestCase):
+    """OBS-02：dwell = exit - enter，超时 = dwell > 2 × p95；没有可用基线就按兜底上限，且标出来。"""
+
+    def pair(self, stage: str, enter: str, exit_: str) -> list[dict]:
+        return [stage_event("stage.enter", stage, enter), stage_event("stage.exit", stage, exit_)]
+
+    def test_no_pairs_returns_none(self):
+        """只有 enter 没有 exit（运行还没结束）时判不了，不能返回"没超时"。"""
+        self.assertIsNone(sig.stage_dwell([stage_event("stage.enter", "P3", "2026-01-01T10:00:00+08:00")]))
+
+    def test_orphan_exit_counted_not_guessed(self):
+        """有 exit 没 enter 说明埋点缺了入点——计数报出来，不拿 0 当时长。"""
+        stats = sig.stage_durations([stage_event("stage.exit", "P3", "2026-01-01T10:00:00+08:00")])
+        self.assertEqual(stats["orphan_exits"], 1)
+        self.assertEqual(stats["durations"], {})
+
+    def test_unclosed_enter_counted(self):
+        stats = sig.stage_durations(
+            [
+                stage_event("stage.enter", "P3", "2026-01-01T10:00:00+08:00"),
+                stage_event("stage.enter", "P4", "2026-01-01T10:00:05+08:00"),
+                stage_event("stage.exit", "P3", "2026-01-01T10:00:10+08:00"),
+            ]
+        )
+        self.assertEqual(stats["unclosed"], 1)
+        self.assertEqual(stats["durations"]["P3"], [10_000.0])
+
+    def test_repeated_stage_pairs_fifo(self):
+        """P5 被退回重进是常态：两次进出必须各配各的，不能把第一次的 enter 配给第二次的 exit。"""
+        events = self.pair("P5", "2026-01-01T10:00:00+08:00", "2026-01-01T10:00:02+08:00")
+        events += self.pair("P5", "2026-01-01T10:00:40+08:00", "2026-01-01T10:00:43+08:00")
+        self.assertEqual(sig.stage_durations(events)["durations"]["P5"], [2000.0, 3000.0])
+
+    def test_usable_baseline_doubles(self):
+        """p95 = 1000ms、样本够 → 上限 2000ms；3000ms 超，1500ms 不超。"""
+        baseline = {"P3": {"p95_ms": 1000, "samples": 12}}
+        slow = sig.stage_dwell(self.pair("P3", "2026-01-01T10:00:00+08:00", "2026-01-01T10:00:03+08:00"), baseline)
+        self.assertIsNotNone(slow)
+        self.assertEqual(slow["basis"], "baseline_p95")
+        self.assertEqual(slow["worst"]["limit_ms"], 2000.0)
+        fine = sig.stage_dwell(self.pair("P3", "2026-01-01T10:00:00+08:00", "2026-01-01T10:00:01.5+08:00"), baseline)
+        self.assertIsNone(fine)
+
+    def test_zero_baseline_is_not_used(self):
+        """p95 = 0 时 2×p95 还是 0，任何停留都会"超时"——这不是判据，是除法事故。
+        这种情况必须退回兜底上限，并在结论里标 basis=fallback_ceiling。"""
+        baseline = {"P3": {"p95_ms": 0, "samples": 34}}
+        short = sig.stage_dwell(self.pair("P3", "2026-01-01T10:00:00+08:00", "2026-01-01T10:00:01+08:00"), baseline)
+        self.assertIsNone(short)  # 1 秒的停留不该被 0 基线判成超时
+        long_ = sig.stage_dwell(self.pair("P3", "2026-01-01T10:00:00+08:00", "2026-01-01T10:12:00+08:00"), baseline)
+        self.assertEqual(long_["basis"], "fallback_ceiling")
+
+    def test_yaml_unusable_status_is_respected(self):
+        """signals.yaml 里标了 status=unusable 的阶段，判定层照办，不自己再算一遍。"""
+        baseline = {"P3": {"p95_ms": 1000, "samples": 34, "status": "unusable"}}
+        hit = sig.stage_dwell(self.pair("P3", "2026-01-01T10:00:00+08:00", "2026-01-01T10:12:00+08:00"), baseline)
+        self.assertEqual(hit["basis"], "fallback_ceiling")
+        self.assertEqual(hit["worst"]["limit_ms"], float(sig.FALLBACK_DWELL_CEILING_MS))
+
+    def test_too_few_samples_is_not_a_baseline(self):
+        baseline = {"P3": {"p95_ms": 1000, "samples": sig.MIN_BASELINE_SAMPLES - 1}}
+        hit = sig.stage_dwell(self.pair("P3", "2026-01-01T10:00:00+08:00", "2026-01-01T10:12:00+08:00"), baseline)
+        self.assertEqual(hit["basis"], "fallback_ceiling")
+
+    def test_default_ceiling_is_ten_minutes(self):
+        """没有基线、也没给阈值时，按 yaml 写的 10 分钟兜底；9 分 59 秒不报，10 分 1 秒报。"""
+        just_under = sig.stage_dwell(self.pair("P3", "2026-01-01T10:00:00+08:00", "2026-01-01T10:09:59+08:00"))
+        self.assertIsNone(just_under)
+        over = sig.stage_dwell(self.pair("P3", "2026-01-01T10:00:00+08:00", "2026-01-01T10:10:01+08:00"))
+        self.assertEqual(over["level"], sig.LEVEL_WARN)
+        self.assertEqual(over["ts_resolution"], "second")
+
+    def test_only_hit_stage_is_reported(self):
+        """P3 卡了 12 分钟，P1 正常——只报 P3，不连坐。"""
+        events = self.pair("P1", "2026-01-01T09:59:00+08:00", "2026-01-01T09:59:02+08:00")
+        events += self.pair("P3", "2026-01-01T10:00:00+08:00", "2026-01-01T10:12:00+08:00")
+        hit = sig.stage_dwell(events)
+        self.assertEqual([h["stage"] for h in hit["hits"]], ["P3"])
+
+    def test_bad_ts_is_skipped_not_crashing(self):
+        events = [
+            stage_event("stage.enter", "P3", "not-a-time"),
+            stage_event("stage.exit", "P3", "2026-01-01T10:00:00+08:00"),
+            {"event_type": "stage.enter", "stage": "P3"},
+        ]
+        self.assertIsNone(sig.stage_dwell(events))
+
+    def test_percentile_returns_a_real_sample(self):
+        """最近秩法不插值：结果必须是样本里出现过的值，能指着说"这是哪次运行的数"。"""
+        samples = [0, 0, 0, 0, 1000]
+        self.assertIn(sig.percentile(samples, 0.95), samples)
+        self.assertEqual(sig.percentile([], 0.95), None)
+        self.assertEqual(sig.percentile([7], 0.95), 7)
+
+    def test_stage_dwell_is_repeatable(self):
+        events = self.pair("P3", "2026-01-01T10:00:00+08:00", "2026-01-01T10:12:00+08:00")
+        first = sig.stage_dwell(events)
+        for _ in range(3):
+            self.assertEqual(sig.stage_dwell(events)["worst"]["dwell_ms"], first["worst"]["dwell_ms"])
+
+
 class TestSnapshot(unittest.TestCase):
     """三条判据一起跑：干净的输入必须一条都不报。"""
 
@@ -203,6 +308,16 @@ class TestSnapshot(unittest.TestCase):
         first = sig.budget_headroom(events, ledger)
         for _ in range(5):
             self.assertEqual(sig.budget_headroom(events, ledger)["headroom"], first["headroom"])
+
+    def test_snapshot_carries_dwell(self):
+        """OBS-02 要真的接进统一入口，否则故障注入的误报检查看不见它。"""
+        events = [
+            stage_event("stage.enter", "P3", "2026-01-01T10:00:00+08:00"),
+            stage_event("stage.exit", "P3", "2026-01-01T10:12:00+08:00"),
+        ]
+        snap = sig.snapshot(events, {"global_limit": 30}, [])
+        self.assertIn("OBS-02", snap)
+        self.assertEqual(snap["OBS-02"]["worst"]["stage"], "P3")
 
 
 if __name__ == "__main__":

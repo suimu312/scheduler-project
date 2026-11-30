@@ -1,4 +1,4 @@
-"""故障注入 · FI-01 ~ FI-06（O3 检出表的数据来源）
+"""故障注入 · FI-01 ~ FI-08（O3 检出表的数据来源）
 
 用途：验证判据层能不能把人为造出来的坏情况抓出来，并证明它不会乱抓。
 
@@ -8,8 +8,9 @@
 
 注入分两类：
   A. 产物注入（FI-01 依赖成环 / FI-04 覆盖空缺）——改任务卡集合，跑覆盖率与查环
-  B. 事件与配置注入（FI-02 预算打满 / FI-03 单卡重试 / FI-05 发言趋同 / FI-06 角色沉默）
-     ——改账本限额、拼一段事件流、改角色发言，再由 src/observability/signals.py 判
+  B. 事件与配置注入（FI-02 预算打满 / FI-03 单卡重试 / FI-05 发言趋同 / FI-06 角色沉默 /
+     FI-08 阶段停顿）——改账本限额、拼一段事件流、改角色发言、挪时间戳，
+     再由 src/observability/signals.py 判
 
 用法：
     python tests/fault_injection/inject.py                          # 默认 examples/results/DEMO-WX
@@ -25,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import datetime
 import json
 import sys
 import time
@@ -34,12 +36,13 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from observability import signals as sig  # noqa: E402
+from conflict_review import convergence as cv  # noqa: E402
 from req_builder.coverage import compute_coverage  # noqa: E402
 from req_builder.models import SourceRef  # noqa: E402
 from req_builder.task_list import load_task_list  # noqa: E402
 from req_builder.validators import find_cycle  # noqa: E402
 
-ALL_CASES = ["FI-01", "FI-02", "FI-03", "FI-04", "FI-05", "FI-06"]
+ALL_CASES = ["FI-01", "FI-02", "FI-03", "FI-04", "FI-05", "FI-06", "FI-07", "FI-08"]
 
 
 # ---------------------------------------------------------------- 读运行目录
@@ -315,12 +318,105 @@ def inject_silence(statements, target: str = "A4", rounds: int = 3):
     return base, how, rounds
 
 
-# ---------------------------------------------------------------- 判与记
+def inject_dwell(events, stage: str = "P3", extra_minutes: int = 12):
+    """FI-08：把某阶段的一次停留拉长 12 分钟，模拟「卡在等模型 / 等人签」。
 
+    做法是把这个阶段的 stage.exit 及其后的所有 ts 整体后移——不是只改 exit 一条，
+    否则事件流时间会倒退，等于顺手造了另一种故障，测出来的检出说明不了问题。
+
+    只后移"exit 及其后"这一段，前面的阶段停留完全不变，所以本用例若同时点着了
+    别的阶段超时，就是误报，能测出来。
+
+    阈值走兜底上限（10 分钟）而不是 p95：现网 ts 精度只有秒、mock 运行又在同一秒内
+    跑完，7 个阶段的 P95 全部不可用（见 tools/stage_baseline.py 的输出）。
+    也就是说这一例验证的是「判定式与兜底口径」，不是「P95 基线」——
+    汇报时不能混着说。
+    """
+    index = next(
+        (
+            i
+            for i, e in enumerate(events)
+            if e.get("event_type") == "stage.exit" and e.get("stage") == stage
+        ),
+        None,
+    )
+    if index is None:
+        raise RuntimeError(f"事件流里没有 {stage} 的 stage.exit，无法注入停留超时")
+
+    delta = datetime.timedelta(minutes=extra_minutes)
+    mutated = copy.deepcopy(events)
+    for event in mutated[index:]:
+        try:
+            event["ts"] = (datetime.datetime.fromisoformat(str(event["ts"])) + delta).isoformat()
+        except (KeyError, TypeError, ValueError):
+            continue  # 解析不了的 ts 原样留着，判据层也会跳过它
+
+    how = (
+        f"把 {stage} 的 stage.exit 及其后 {len(mutated) - index} 条事件的 ts 后移 {extra_minutes} 分钟"
+        f"（该阶段停留 → {extra_minutes * 60_000} ms，超过 {sig.FALLBACK_DWELL_CEILING_MS / 60_000:.0f} 分钟兜底上限）"
+    )
+    return mutated, how
+
+
+def inject_fake_convergence(rounds: int = 3):
+    """FI-07：四人口头全部 accept、但各自依据的条款互不重合——"一致"是抄结论，不是共识。
+
+    这是老师课上点的那种情况：讨论到第二轮大家都不反对了，一问依据，四个人说的是四件事。
+    判据不能只看"有没有人反对"，还得看"同意的理由是不是同一批条款"，所以第 4 项检查
+    （条款重合度 ≥ 0.6）就是为它设的。
+
+    同一函数里再跑一遍**真收敛**的对照组：四个人 accept 且引的是同一批条款。
+    没有这个对照组，"判据永远返回未收敛"也能让本用例显示"检出"——那是假绿。
+    两个都跑，才说明判据是在分辨，不是在拒绝。
+    """
+    # 每人一条固定条款，跨轮不变 → 不会有立场翻转；人与人之间不重合 → Jaccard = 0
+    fake_clauses = {
+        "A1": ["CON-001"],
+        "A2": ["CON-002"],
+        "A3": ["CON-003"],
+        "A4": ["FEA-001"],
+    }
+    shared = ["CON-001", "CON-002"]  # 对照组：四个人认的是同一批条款
+
+    def build(clause_of) -> list[dict]:
+        out: list[dict] = []
+        previous = None
+        for index in range(1, rounds + 1):
+            raw = {
+                "round_index": index,
+                "conflicts": [],
+                "statements": [
+                    {
+                        "statement_id": f"ST-FI07-{index}-{agent}",
+                        "agent_id": agent,
+                        "stance": cv.ACCEPT,
+                        "clauses": clause_of(agent),
+                        "quote": f"第{index}轮 {agent} 表示接受，依据 {'、'.join(clause_of(agent))}",
+                    }
+                    for agent in fake_clauses
+                ],
+            }
+            out.append(cv.judge_round(raw, previous))
+            previous = raw
+        return out
+
+    fake = build(lambda agent: list(fake_clauses[agent]))
+    honest = build(lambda _agent: list(shared))
+    how = (
+        f"{rounds} 轮 ×4 人全部 accept：假收敛组每人引各自的条款"
+        f"（{'、'.join(k + ':' + v[0] for k, v in fake_clauses.items())}，两两重合 0），"
+        "对照组四人引同一批条款（重合 1.0）"
+    )
+    return fake, honest, how
+
+
+# ---------------------------------------------------------------- 判与记
 def _others(case: str, snap: dict) -> list[str]:
     """除本用例自己的信号外，还多出来哪些信号——这些就是误报。"""
     own = {"FI-01": "OBS-04", "FI-02": "OBS-01", "FI-03": "OBS-03",
-           "FI-04": "OBS-08", "FI-05": "OBS-06", "FI-06": "OBS-07"}[case]
+           "FI-04": "OBS-08", "FI-05": "OBS-06", "FI-06": "OBS-07",
+           "FI-07": None,  # 收敛判据不是 OBS 信号，没有自己的键要放过
+           "FI-08": "OBS-02"}[case]
     return [k for k in snap if k != own]
 
 
@@ -427,6 +523,46 @@ def evaluate(case: str, ctx: dict, base: dict) -> dict:
         false_positive = False
         if verdict:
             extra["silent_agents"] = verdict["silent"]
+
+    elif case == "FI-07":
+        fake, honest, how = inject_fake_convergence()
+        fake_verdict = cv.decide(fake)
+        honest_verdict = cv.decide(honest)
+        signal = "CONV-01 假收敛（P3 收敛判据）"
+        # 检出 = 假收敛被拦下；同时必须放行真收敛，否则"永远不收敛"也能骗过本用例
+        detected = fake_verdict["decision"] != cv.CONVERGE and honest_verdict["decision"] == cv.CONVERGE
+        last = fake[-1]
+        detail = (
+            f"假收敛：{fake_verdict['decision']}（{last['reason']}）；"
+            f"对照组：{honest_verdict['decision']}"
+        )
+        false_positive = bool(fake_verdict["decision"] == cv.CONVERGE)
+        extra["convergence"] = {
+            "fake": {"decision": fake_verdict["decision"], "reason": fake_verdict["reason"],
+                     "agreement": last["agreement"], "clause_overlap": last["clause_overlap"],
+                     "checks": last["checks"]},
+            "honest": {"decision": honest_verdict["decision"],
+                       "clause_overlap": honest[-1]["clause_overlap"],
+                       "checks": honest[-1]["checks"]},
+        }
+
+    elif case == "FI-08":
+        mutated, how = inject_dwell(ctx["events"])
+        verdict = sig.stage_dwell(mutated)
+        signal = "OBS-02 阶段停留超时"
+        detected = bool(verdict and verdict["level"] == sig.LEVEL_WARN)
+        detail = verdict["detail"] if verdict else "未检出"
+        snap = sig.snapshot(mutated, ctx["ledger"], ctx["statements"])
+        # 只该点着一个阶段；点着两个说明时间戳挪错了范围（顺手把别的阶段也拉长了）
+        extra_stages = [h["stage"] for h in (verdict["hits"] if verdict else [])][1:]
+        false_positive = bool(extra_stages)
+        if verdict:
+            extra["dwell"] = {
+                "basis": verdict["basis"],
+                "worst": verdict["worst"],
+                "target_stage": "P3",
+                "extra_stages_hit": extra_stages,
+            }
 
     else:  # pragma: no cover - argparse 已限制取值范围
         raise ValueError(f"未知用例 {case}")
