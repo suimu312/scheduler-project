@@ -167,8 +167,36 @@ def _is_dropped(challenge: Any) -> bool:
     """§3.1 受理门的两种丢弃：说不清后果、或指不到具体条目。"""
     if not str(_field(challenge, "consequence")).strip():
         return True  # 缺 if_unfixed：不改会怎样都说不清，就不是质疑
-    target = str(_field(challenge, "impact_ref")).strip()
+    target = _bare_ref(_field(challenge, "impact_ref"))
     return not target.startswith(("FEA-", "CFL-") + _FUTURE_PREFIXES)
+
+
+_REF_ARTIFACTS = (
+    "solution_comparison",
+    "conflict_register",
+    "review_sheet",
+    "requirement_spec",
+    "dev_task_list",
+    "coverage_matrix",
+    "schedule",
+    "statement",
+)
+
+
+def _bare_ref(ref: Any) -> str:
+    """把引用还原成裸 id。
+
+    架构 §0.5 规定所有引用统一写 `"<artifact>:<id>"`（例：`solution_comparison:FEA-003.adopted`），
+    但三态判定要看的是 `FEA-003` 本身。之前只认裸 id，导致 mock 与手写质疑的
+    `impact_ref` 全被当成"指不到具体条目"丢掉——产物里永远是空表。这里只剥已知产物前缀，
+    不做模糊匹配：认不出的前缀原样保留，宁可丢一条，也不猜。
+    """
+    text = str(ref or "").strip()
+    if ":" in text:
+        head, _, tail = text.partition(":")
+        if head.strip() in _REF_ARTIFACTS:
+            text = tail.strip()
+    return text.split(".", 1)[0].strip()
 
 
 def build_opinions(
@@ -179,6 +207,7 @@ def build_opinions(
     """把每条意见判成三态，返回可直接落盘的 opinions 列表。
 
     缺 `if_unfixed` 的意见按 §3.1 丢弃，不进返回结果；丢弃条数由 `summarize` 统计。
+    `impact_ref` 支持裸 id 与 `artifact:id` 两种写法，输出统一用裸 id（原写法留在 `target_ref`）。
     """
     rows = _rows_by_feature(comparison or {})
     conflicts = _conflicts_by_id(register or {})
@@ -190,7 +219,8 @@ def build_opinions(
         if _is_dropped(challenge):
             continue
 
-        target = str(_field(challenge, "impact_ref")).strip()
+        raw_ref = str(_field(challenge, "impact_ref")).strip()
+        target = _bare_ref(raw_ref)
         category = str(_field(challenge, "category", "solution")) or "solution"
         seq = len(opinions) + 1
 
@@ -211,6 +241,7 @@ def build_opinions(
                 "id": f"R-{seq:03d}",
                 "author": AUTHOR,
                 "target": target,
+                "target_ref": raw_ref,
                 "problem": str(_field(challenge, "description")),
                 "impact": target,
                 "if_unfixed": str(_field(challenge, "consequence")),
