@@ -233,5 +233,39 @@ class TestSummary(unittest.TestCase):
         self.assertEqual(summary["dropped_unfixable"], 2)
 
 
+class ReferenceFormat(unittest.TestCase):
+    """引用写法兼容：架构 §0.5 要求 `artifact:id`，三态判定要的是裸 id。
+
+    这条以前是坏的：mock 和手写质疑都写 `solution_comparison:FEA-003.adopted`，
+    受理门只认裸 id，于是"指不到具体条目"把所有意见都丢了——产物里永远是空表。
+    """
+
+    def test_prefixed_ref_is_accepted(self):
+        rows = [row("FEA-003")]  # 有候选、没人采纳 → 应判采纳
+        ch = challenge("solution_comparison:FEA-003.adopted")
+        out = op.build_opinions([ch], comparison(rows), register([]))
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["target"], "FEA-003")
+        self.assertEqual(out[0]["target_ref"], "solution_comparison:FEA-003.adopted")
+        self.assertEqual(out[0]["verdict"], op.ACCEPTED)
+
+    def test_prefixed_ref_rejected_when_adopted(self):
+        rows = [row("FEA-001", adopted="SOL_A")]
+        out = op.build_opinions(
+            [challenge("solution_comparison:FEA-001.adopted")], comparison(rows), register([])
+        )
+        self.assertEqual(out[0]["verdict"], op.REJECTED)
+
+    def test_task_ref_is_pending(self):
+        out = op.build_opinions([challenge("TASK-FEA-002")], comparison([]), register([]))
+        self.assertEqual(out[0]["verdict"], op.PENDING)
+        self.assertIn("任务卡", out[0]["reason"])
+
+    def test_unknown_prefix_still_dropped(self):
+        """认不出的前缀不猜，按指不到条目丢弃——宁可少一条，不许乱指。"""
+        out = op.build_opinions([challenge("weird_artifact:FEA-001")], comparison([row("FEA-001")]), register([]))
+        self.assertEqual(out, [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -449,7 +449,10 @@ budget:
   global_llm_calls: 30          # 方案原文：总调用不超过 30 次
   per_stage: {P2: 4, P3: 12, P4: 6, P5: 8, P6: 4, P7: 2}
 limits:
-  max_discussion_rounds: 3      # P3 迭代满三轮
+  max_discussion_rounds: 5      # P3 轮次上限（兜底）；是否收敛由判据决定，不看轮数
+  min_discussion_rounds: 3      # 少于 3 轮的"一致"按假收敛处理
+  agreement_threshold: 0.75     # 立场一致率下限（4 人 ≥3 人同立场）
+  clause_jaccard: 0.6           # 条款重合度下限（挡"抄结论不抄依据"）
   max_p5_revisions: 3           # P5 修改达三次 → 人工
   max_reworks: 2                # P7 同一想法最多打回两次
   max_supplements_per_round: 3
@@ -518,8 +521,9 @@ stateDiagram-v2
     P1 --> P2: G_P1_P2 想法有效
     P2 --> P3: G_P2_P3 问题已分类+召集
     P3 --> P3: 补充窗口 / 相似度无效重说（轮次+1）
-    P3 --> P4: G_P3_P4 无未决冲突 或 满三轮
+    P3 --> P4: G_P3_P4 讨论已收敛（一致率/无翻转/无新增冲突）
     P3 --> HG: 一比一冲突挂起（L3）
+    P3 --> HG: 满 5 轮仍未收敛（G_P3_CONV_HUMAN）
     P4 --> P5: G_P4_P5 三套方案同一功能清单
     P5 --> P6: G_P5_P6 总分>=80 且 无否决 且 标准差<12
     P5 --> P4: 方案层回炉（选型/成本）
@@ -610,6 +614,8 @@ stateDiagram-v2
 | `every_problem_classified` | `(artifacts, args) -> bool` | `problem_list` | A |
 | `low_confidence_all_hands` | `(artifacts, args) -> bool` | `convocation_table` | A |
 | `no_open_conflict` | `(artifacts, args) -> bool` | `conflict_register` | A（读 D 的字段） |
+| `discussion_converged` | `(artifacts, args) -> bool` | `discussion_minutes.convergence.rounds[]`（B 产出 / D 判） + `conflict_register` | A 接线，D 实现判据 |
+| `discussion_escalated` | `(artifacts, args) -> bool` | 同上 | A 接线，D 实现判据 |
 | `has_escalated_conflict` | `(artifacts, args) -> bool` | `conflict_register` | A |
 | `round_limit_reached` | `(ledger, args) -> bool` | ledger | A |
 | `same_feature_set` / `comparison_rows_complete` | `(artifacts, args) -> bool` | `solution_comparison`（C） | A |
@@ -623,7 +629,9 @@ stateDiagram-v2
 | `revision_limit_reached` / `budget_exhausted` / `rework_below_limit` / `round_limit_reached` | `(ledger, args) -> bool` | ledger | A |
 | `human_signed` / `human_rejected` / `human_aborted` / `baseline_frozen` | `(state, args) -> bool` | `human_decisions`、`baseline`（F 写入，A 校验） | A |
 
-> `no_open_conflict` 内部调用 `round_limit_reached` 实现"无未决项 **或** 已满三轮"的或逻辑；上表全部 fn 都是**纯函数**，不产生副作用、不调用 LLM，因此闸门判定不计费。
+> **P3 的出口不再看轮数。** `discussion_converged` 判的是讨论是否真的收敛：立场一致率 ≥ 3/4、相邻两轮无翻转、本轮无新增冲突、且有趋同证据（条款重合度 ≥ 0.6 或发言相似度 ≥ 0.85）；少于 3 轮的"一致"按假收敛处理，满 5 轮仍不收敛由 `discussion_escalated` 交人。判据实现在 `src/conflict_review/convergence.py`（D），闸门只负责接线。
+> 过渡期兼容：`discussion_minutes` 还没有 `rounds[]` 时，`discussion_converged` 退回 `no_open_conflict`（"无未决项 **或** 已满轮"），并在闸门证据里标 `basis: legacy_round_limit`，**不得据此声称已收敛**。
+> 上表全部 fn 都是**纯函数**，不产生副作用、不调用 LLM，因此闸门判定不计费。
 
 ### 4.3 `src/scheduler/gate_rule.yaml` 草案（编码阶段落盘）
 
@@ -663,6 +671,14 @@ gates:
       - {fn: low_confidence_all_hands}
     on_pass: {type: advance}
 
+  - id: G_P3_CONV_HUMAN
+    from: P3
+    to: HUMAN_GATE
+    priority: 45
+    checks:
+      - {fn: discussion_escalated, args: {min_rounds: 3, max_rounds: 5}}
+    on_pass: {type: wait_human, reason: discussion_unconverged}
+
   - id: G_P3_HUMAN
     from: P3
     to: HUMAN_GATE
@@ -676,9 +692,9 @@ gates:
     to: P4
     priority: 10
     checks:
-      - {fn: no_open_conflict, args: {or_round_limit: 3}}
+      - {fn: discussion_converged, args: {min_rounds: 3, max_rounds: 5}}
     on_pass: {type: advance}
-    on_fail: {type: stay, increment_round: true, reason: open_conflicts_remain}
+    on_fail: {type: stay, increment_round: true, reason: discussion_not_converged}
 
   - id: G_P4_P5
     from: P4
@@ -1060,7 +1076,7 @@ python -m src.scheduler.cli start --design-spec examples/design_spec_wechat.json
 | --- | --- | --- | --- |
 | 全局 LLM 调用 | 30 次 | `escalate → HUMAN_GATE` | **A** |
 | 单阶段调用 | P2:4 / P3:12 / P4:6 / P5:8 / P6:4 / P7:2 | 该阶段停止，交闸门判 | **A** |
-| P3 讨论迭代 | 3 轮 | 满足 `G_P3_P4`（即使仍有未决冲突） | **A** |
+| P3 讨论迭代 | 3–5 轮（下限 3、上限 5） | 满足 `discussion_converged` 即进 P4；满 5 轮未收敛 → `G_P3_CONV_HUMAN` 交人 | **A 接线 / D 判据** |
 | P5 修改 | 3 次 | `G_P5_HUMAN` → 人工 | **A** |
 | P7 打回 | 2 次 | 第 3 次 → `escalated` | **A** |
 | 补充发言 | 每轮最多 3 次 / 2 人 / 80 字 | 窗口关闭 | A 调度，B 校验内容 |
@@ -1359,7 +1375,7 @@ FUNCTION step(rt, state) -> None:
 | 七行转移判定表（全部代码化） | §4.1 / §4.3 | `gate_rule.yaml` + `gate_rule.py` | A |
 | YAML 流程解析 | §5 | `flow_loader.py` | A |
 | 控制 Agent 上场 / 不上场 | §6 | `dispatcher.py` | A + B |
-| 全局预算 30 次 / 迭代三轮终止 | §7 | `budget.py` | A |
+| 全局预算 30 次 / P3 收敛判据（3–5 轮兜底） | §7 | `budget.py` + `conflict_review/convergence.py` | A 接线 / D 判据 |
 | 六角色两族、A1 回避、加工族不上场 | §6.1 | `agent_config.yaml` | B |
 | 固定议题词表、相似度 0.85、举手补充 | §0.2 / §6.2 | `agents/` | B |
 | 三套方案共用功能清单、逐行比选 | §0.5.2 / §4.1 `G_P4_P5` | `solution_gen/` | C |
@@ -1399,7 +1415,7 @@ FUNCTION step(rt, state) -> None:
 | Q3 | `coverage_matrix` 的行是否包含 `problem_list` 的问题？ | 包含，避免 P2 的分类结果漏进需求 | 待填 |
 | Q4 | `adopted` 允许"B 的交互 + A 的实现"这种跨方案融合吗？ | 允许，`implementation_from` 字段表达 | 待填 |
 | Q5 | 单阶段预算上限数值（§7.2）是否合理？ | 先按 30 次拆，跑通后再调 | 待填 |
-| Q6 | P3 满三轮但仍有未决冲突时，是进 P4 还是挂起？ | 按方案原文进 P4，但未决项随 `conflict_register` 带到 P5 由人看 | 待填 |
+| Q6 | P3 满轮仍未收敛时，是进 P4 还是挂起？ | **已定：不再按轮数放行。** 收敛由判据算，满 5 轮仍不收敛 → `G_P3_CONV_HUMAN` 交人；未收敛报告随 `conflict_register` 一并给出 | 已定（2026-11-30） |
 | Q7 | P6 覆盖矩阵有空行，退回 P3 还是留在 P6 补需求？ | 优先留在 P6 补需求（省预算），连续两次补不齐再退 P3 | 待填 |
 | Q8 | P5 分级回炉的 `category` 由谁打标？ | D 在 `challenges[]` 里打标，A 只读取 | 待填 |
 
@@ -1417,7 +1433,8 @@ FUNCTION step(rt, state) -> None:
 | --- | --- |
 | 正常全流程 | P1→P7→`BASELINE_FROZEN`，`termination_reason=baseline_signed`，产物齐、追溯链闭合 |
 | P3 一比一冲突 | 进 `HUMAN_GATE`，不自动裁决，`RunResult.status=waiting_human` |
-| P3 满三轮仍有未决 | `G_P3_P4` 通过（按原文），但 `escalated_ids` 保留在产物里 |
+| P3 两轮就"一致" | 按假收敛拦下，继续第 3 轮（轮次下限不可绕过） |
+| P3 满 5 轮仍未收敛 | `G_P3_CONV_HUMAN` 交人，输出未收敛报告（分歧方 / 卡住的冲突 / 每轮趋势） |
 | P4 三套方案功能清单不一致 | `G_P4_P5` false，stay P4，不进入 P5 |
 | P5 总分 85 但标准差 13 | `G_P5_P6` false，按 `category` 分级回炉 |
 | P5 修改第 3 次 / 预算 30 次用尽 | `G_P5_HUMAN` / `T_BUDGET` 优先于 `G_P5_P6`，交人 |

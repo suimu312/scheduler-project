@@ -8,8 +8,8 @@
     "signals": []
   },
   "summary": {
-    "injected": 5,
-    "detected": 5,
+    "injected": 6,
+    "detected": 6,
     "hit_rate": 1.0,
     "false_positives": 0,
     "max_cost_ms": 0.5
@@ -20,7 +20,7 @@
       "detected": true,
       "signal": "OBS-04 依赖成环",
       "detail": "环 2 张：DEV-001 → DEV-002 → DEV-001（find_cycle 另把下游 6 张也算进环里）",
-      "cost_ms": 0.5,
+      "cost_ms": 0.4,
       "false_positive": false,
       "injection": "DEV-001 → DEV-002（原方向 DEV-002 → DEV-001）"
     },
@@ -50,7 +50,7 @@
       "detected": true,
       "signal": "OBS-03 单卡重试超限",
       "detail": "超限任务 DEV-001（5 次调用，retry=4）",
-      "cost_ms": 0.2,
+      "cost_ms": 0.1,
       "false_positive": false,
       "retry_hits": [
         {
@@ -99,6 +99,18 @@
       ],
       "similarity_mode": "lexical_degraded",
       "injection": "把 A4 的发言改成与 A1 完全相同、A3 改成与 A2 完全相同"
+    },
+    {
+      "case": "FI-06",
+      "detected": true,
+      "signal": "OBS-07 角色沉默",
+      "detail": "连续 2 轮以上未发言：A4（2/3 轮）",
+      "cost_ms": 0.5,
+      "false_positive": false,
+      "silent_agents": {
+        "A4": 2
+      },
+      "injection": "补第 2~3 轮发言，A1/A2/A3 都说过话，A4 只在第 1 轮发过言（连续沉默 2 轮）"
     }
   ]
 }

@@ -1,4 +1,4 @@
-"""故障注入 · FI-01 ~ FI-05（O3 检出表的数据来源）
+"""故障注入 · FI-01 ~ FI-06（O3 检出表的数据来源）
 
 用途：验证判据层能不能把人为造出来的坏情况抓出来，并证明它不会乱抓。
 
@@ -8,8 +8,8 @@
 
 注入分两类：
   A. 产物注入（FI-01 依赖成环 / FI-04 覆盖空缺）——改任务卡集合，跑覆盖率与查环
-  B. 事件与配置注入（FI-02 预算打满 / FI-03 单卡重试 / FI-05 发言趋同）——
-     改账本限额、拼一段事件流、改两对角色的话，再由 src/observability/signals.py 判
+  B. 事件与配置注入（FI-02 预算打满 / FI-03 单卡重试 / FI-05 发言趋同 / FI-06 角色沉默）
+     ——改账本限额、拼一段事件流、改角色发言，再由 src/observability/signals.py 判
 
 用法：
     python tests/fault_injection/inject.py                          # 默认 examples/results/DEMO-WX
@@ -39,7 +39,7 @@ from req_builder.models import SourceRef  # noqa: E402
 from req_builder.task_list import load_task_list  # noqa: E402
 from req_builder.validators import find_cycle  # noqa: E402
 
-ALL_CASES = ["FI-01", "FI-02", "FI-03", "FI-04", "FI-05"]
+ALL_CASES = ["FI-01", "FI-02", "FI-03", "FI-04", "FI-05", "FI-06"]
 
 
 # ---------------------------------------------------------------- 读运行目录
@@ -269,11 +269,58 @@ def inject_similarity(statements):
     return mutated, "把 A4 的发言改成与 A1 完全相同、A3 改成与 A2 完全相同"
 
 
+def inject_silence(statements, target: str = "A4", rounds: int = 3):
+    """FI-06：让某个角色只在第 1 轮发过言，后面两轮全程沉默。
+
+    现网每个 run 只有 1 轮讨论，算不出"连续 2 轮"——所以这里补两轮发言，
+    只补除 target 以外的人。各角色用的句子刻意写得不像，免得顺手把 OBS-06 也点着。
+    """
+    base = copy.deepcopy(list(statements))
+    if not base:
+        raise RuntimeError("产物里没有发言，无法注入沉默")
+
+    agents = sorted({str(s.get("agent_id")) for s in base if s.get("agent_id")})
+    if target not in agents:
+        raise RuntimeError(f"发言里没有角色 {target}，无法注入沉默")
+    for row in base:
+        row.setdefault("round", 1)
+
+    lines = {
+        "A1": "范围先收窄到归档检索这一条主链路",
+        "A2": "用户侧要能按项目名直接搜到历史结论",
+        "A3": "复用现有消息组件，减少自研接口面积",
+        "A4": "外部成员不能看到内部文件，权限要隔离",
+    }
+    speakers = [a for a in agents if a != target][:3]
+
+    seq = 0
+    for round_no in range(2, rounds + 1):
+        for agent_id in speakers:
+            seq += 1
+            base.append(
+                {
+                    "statement_id": f"ST-FI06-{seq:03d}",
+                    "agent_id": agent_id,
+                    "round": round_no,
+                    "topic_id": "scope",
+                    "position": "keep_scope_small",
+                    "quote": f"第{round_no}轮 {lines.get(agent_id, '补充一条')}",
+                }
+            )
+
+    how = (
+        f"补第 2~{rounds} 轮发言，{'/'.join(speakers)} 都说过话，"
+        f"{target} 只在第 1 轮发过言（连续沉默 {rounds - 1} 轮）"
+    )
+    return base, how, rounds
+
+
 # ---------------------------------------------------------------- 判与记
 
 def _others(case: str, snap: dict) -> list[str]:
     """除本用例自己的信号外，还多出来哪些信号——这些就是误报。"""
-    own = {"FI-01": "OBS-04", "FI-02": "OBS-01", "FI-03": "OBS-03", "FI-04": "OBS-08", "FI-05": "OBS-06"}[case]
+    own = {"FI-01": "OBS-04", "FI-02": "OBS-01", "FI-03": "OBS-03",
+           "FI-04": "OBS-08", "FI-05": "OBS-06", "FI-06": "OBS-07"}[case]
     return [k for k in snap if k != own]
 
 
@@ -369,6 +416,17 @@ def evaluate(case: str, ctx: dict, base: dict) -> dict:
         if verdict:
             extra["pairs"] = verdict["pairs"]
             extra["similarity_mode"] = verdict["similarity_mode"]
+
+    elif case == "FI-06":
+        mutated, how, total = inject_silence(ctx["statements"])
+        verdict = sig.agent_silence(mutated, rounds=total)
+        signal = "OBS-07 角色沉默"
+        detected = bool(verdict and verdict["level"] == sig.LEVEL_WARN)
+        detail = verdict["detail"] if verdict else "未检出"
+        snap = sig.snapshot(ctx["events"], ctx["ledger"], mutated, rounds=total)
+        false_positive = False
+        if verdict:
+            extra["silent_agents"] = verdict["silent"]
 
     else:  # pragma: no cover - argparse 已限制取值范围
         raise ValueError(f"未知用例 {case}")

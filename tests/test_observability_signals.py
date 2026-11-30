@@ -144,6 +144,51 @@ class TestStatementSimilarity(unittest.TestCase):
         self.assertEqual(hit["similarity_mode"], "lexical_degraded")
 
 
+class TestAgentSilence(unittest.TestCase):
+    """OBS-07：连续 ≥ 2 轮没发言算沉默；轮数不够时不硬判。"""
+
+    def test_single_round_cannot_be_silent(self):
+        """只有 1 轮数据时，谈不上"连续 2 轮"，必须返回 None。"""
+        rows = [statement("A1", "先做最小闭环"), statement("A4", "权限要隔离")]
+        self.assertIsNone(sig.agent_silence(rows))
+
+    def test_last_two_rounds_silent_is_flagged(self):
+        rows = [
+            {"agent_id": "A1", "round": 1, "quote": "范围收窄"},
+            {"agent_id": "A4", "round": 1, "quote": "权限要隔离"},
+            {"agent_id": "A1", "round": 2, "quote": "补一条检索约束"},
+            {"agent_id": "A1", "round": 3, "quote": "再补一条归档约束"},
+        ]
+        hit = sig.agent_silence(rows, rounds=3)
+        self.assertIsNotNone(hit)
+        self.assertEqual(hit["level"], sig.LEVEL_WARN)
+        self.assertEqual(hit["silent"], {"A4": 2})
+
+    def test_spoke_in_last_round_not_flagged(self):
+        rows = [
+            {"agent_id": "A1", "round": 1, "quote": "范围收窄"},
+            {"agent_id": "A4", "round": 1, "quote": "权限要隔离"},
+            {"agent_id": "A1", "round": 2, "quote": "补检索"},
+            {"agent_id": "A1", "round": 3, "quote": "补归档"},
+            {"agent_id": "A4", "round": 3, "quote": "最后补一句风险"},
+        ]
+        self.assertIsNone(sig.agent_silence(rows, rounds=3))
+
+    def test_agent_never_spoke_counts_as_fully_silent(self):
+        """全程没说话的角色按满轮计——这正是最该抓的那种"被忘在门外"。"""
+        rows = [
+            {"agent_id": "A1", "round": 1, "quote": "甲"},
+            {"agent_id": "A1", "round": 2, "quote": "乙"},
+            {"agent_id": "A1", "round": 3, "quote": "丙"},
+            {"agent_id": "A5", "round": 1, "quote": "丁"},  # A5 只出现一次
+        ]
+        hit = sig.agent_silence(rows, rounds=3)
+        self.assertEqual(hit["silent"]["A5"], 2)
+
+    def test_empty_statements_return_none(self):
+        self.assertIsNone(sig.agent_silence([]))
+
+
 class TestSnapshot(unittest.TestCase):
     """三条判据一起跑：干净的输入必须一条都不报。"""
 
