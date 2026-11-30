@@ -305,7 +305,11 @@ DEFAULT_BUDGET: dict[str, Any] = {
 }
 
 DEFAULT_LIMITS: dict[str, Any] = {
-    "max_discussion_rounds": 3,
+    # P3 讨论：轮次只当兜底，收敛由 D 的 convergence 判据决定（见 conflict_review/convergence.py）
+    "max_discussion_rounds": 5,
+    "min_discussion_rounds": 3,
+    "agreement_threshold": 0.75,
+    "clause_jaccard": 0.6,
     "max_task_rounds": 3,
     "max_p5_revisions": 3,
     "max_reworks": 2,

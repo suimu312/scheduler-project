@@ -308,6 +308,114 @@ def no_open_conflict(env: "GateEnv", args: dict[str, Any]) -> tuple[bool, dict[s
     return False, {"open_count": open_count, "reason": "open_conflicts_remain", "rounds_P3": rounds}
 
 
+def _convergence_module() -> Any:
+    """延迟导入：D 的判据模块在 conflict_review 里，不在 scheduler 的依赖方向上。
+
+    两种导入路径都试一遍（测试用 src 上路径，运行时用项目根上路径）。
+    """
+    try:
+        from conflict_review import convergence as cv  # type: ignore
+    except ImportError:  # pragma: no cover - 取决于 PYTHONPATH
+        from src.conflict_review import convergence as cv  # type: ignore
+    return cv
+
+
+def _p3_open_count(env: "GateEnv") -> int:
+    data = env.data("conflict_register")
+    open_count = data.get("open_count")
+    if not isinstance(open_count, int):
+        open_count = sum(1 for c in _conflicts(env) if _conflict_is_open(c))
+    return open_count
+
+
+def _p3_rounds(env: "GateEnv") -> tuple[list[dict[str, Any]], str]:
+    """取 P3 的逐轮判定记录。
+
+    优先 `discussion_minutes.convergence.rounds[]`（D 的判据产出），
+    其次 `discussion_minutes.rounds[]`（B 直接落的原始轮次，就地判）。
+    """
+    data = env.data("discussion_minutes")
+    block = data.get("convergence") or {}
+    rounds = block.get("rounds") or data.get("rounds") or []
+    rounds = [r for r in rounds if isinstance(r, dict)]
+    return rounds, ("convergence" if block.get("rounds") else "minutes")
+
+
+@register(name="discussion_converged")
+def discussion_converged(env: "GateEnv", args: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
+    """P3 → P4 的真正判据：讨论是否**收敛**，而不是轮数是否到点。
+
+    三道同时成立才放行：
+      1. `decide()` 判 converge（一致率 ≥ 3/4、无翻转、无新增冲突、有趋同证据）；
+      2. 未决冲突数 = 0；
+      3. 已到最小轮次（少于 3 轮的"一致"按假收敛处理，decide 内部已拦）。
+
+    过渡期：B 还没产出逐轮立场时（`discussion_minutes` 没有 rounds[]），
+    退回旧规则并在证据里标 `basis: legacy_round_limit`——**不许把降级当收敛**，
+    汇报时必须说"这条 run 走的是旧轮数规则"。
+    """
+    cv = _convergence_module()
+    rounds, source = _p3_rounds(env)
+    open_count = _p3_open_count(env)
+    max_rounds = int(args.get("max_rounds") or env.limit("max_discussion_rounds", 5))
+    min_rounds = int(args.get("min_rounds") or env.limit("min_discussion_rounds", 3))
+
+    if not rounds:
+        ok, detail = no_open_conflict(env, {"or_round_limit": max_rounds})
+        detail.update({
+            "basis": "legacy_round_limit",
+            "note": "discussion_minutes 没有 rounds[]，按旧规则（未决冲突=0 或满轮）判；"
+                    "不能据此声称已收敛",
+        })
+        return ok, detail
+
+    verdict = cv.decide(rounds, min_rounds=min_rounds, max_rounds=max_rounds)
+    passed = verdict["decision"] == cv.CONVERGE and open_count == 0
+    detail = {
+        "basis": "convergence",
+        "source": source,
+        "rounds": len(rounds),
+        "open_count": open_count,
+        "decision": verdict["decision"],
+        "round_index": verdict["round_index"],
+        "reason": verdict["reason"],
+        "agreement": rounds[-1].get("agreement"),
+        "flipped": rounds[-1].get("flipped"),
+        "evidence": rounds[-1].get("evidence"),
+    }
+    if not passed and verdict["decision"] == cv.CONVERGE and open_count:
+        detail["reason"] = "已收敛但仍有 %d 条未决冲突，不许进 P4" % open_count
+    return passed, detail
+
+
+@register(name="discussion_escalated")
+def discussion_escalated(env: "GateEnv", args: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
+    """P3 讨论到上限仍未收敛 → 交人，并带上未收敛报告。
+
+    故意与 `discussion_converged` 分开：两者都由同一份 rounds 算出，
+    但一个进 P4、一个进 HUMAN_GATE，不能靠"先判哪个"来决定去向。
+    """
+    cv = _convergence_module()
+    rounds, source = _p3_rounds(env)
+    if not rounds:
+        return False, {"basis": "legacy_round_limit", "note": "没有 rounds[]，交人路径仍走 has_escalated_conflict"}
+
+    max_rounds = int(args.get("max_rounds") or env.limit("max_discussion_rounds", 5))
+    min_rounds = int(args.get("min_rounds") or env.limit("min_discussion_rounds", 3))
+    verdict = cv.decide(rounds, min_rounds=min_rounds, max_rounds=max_rounds)
+    if verdict["decision"] != cv.ESCALATE:
+        return False, {"decision": verdict["decision"], "rounds": len(rounds)}
+
+    report = cv.unconverged_report(rounds)
+    return True, {
+        "basis": "convergence",
+        "source": source,
+        "rounds": len(rounds),
+        "reason": verdict["reason"],
+        "report": report,
+    }
+
+
 @register(name="has_escalated_conflict")
 def has_escalated_conflict(env: "GateEnv", args: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
     data = env.data("conflict_register")

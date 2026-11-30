@@ -39,6 +39,14 @@ gates:
     on_pass: { type: advance }
     on_fail: { type: stay, reason: reclassify_required }
 
+  - id: G_P3_CONV_HUMAN
+    from: P3
+    to: HUMAN_GATE
+    priority: 45
+    checks:
+      - { fn: discussion_escalated, args: { min_rounds: 3, max_rounds: 5 } }
+    on_pass: { type: wait_human, reason: discussion_unconverged }
+
   - id: G_P3_HUMAN
     from: P3
     to: HUMAN_GATE
@@ -52,9 +60,9 @@ gates:
     to: P4
     priority: 10
     checks:
-      - { fn: no_open_conflict, args: { or_round_limit: 3 } }
+      - { fn: discussion_converged, args: { min_rounds: 3, max_rounds: 5 } }
     on_pass: { type: advance }
-    on_fail: { type: stay, increment_round: true, reason: open_conflicts_remain }
+    on_fail: { type: stay, increment_round: true, reason: discussion_not_converged }
 
   - id: G_P4_P5
     from: P4
