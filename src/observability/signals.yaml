@@ -7,8 +7,10 @@
 #   implemented —— 判定式已写成纯函数，且跑过故障注入（实现位置见 impl）
 #   wired       —— 判定式复用既有模块里的纯函数（validators / coverage），本层只做归一
 #   spec_only   —— 只有规格，缺埋点或缺数据，现在判不出来（缺什么见 blocked_by）
-# 现况：10 条中 6 条可执行、已由 FI-01~FI-06 逐条验证，另 4 条仍为规格。
-#      汇报时不许把 10 条都说成"已实现"——一句话版本见 docs/observability-signals.md §三。
+# 补充：status 说"能不能判"，status_note 说"判得准不准"。OBS-02 就是 status=implemented
+#      但 baseline_pending 的例子——代码能跑，可真实基线立不住，结论里会自动标兜底口径。
+# 现况：10 条中 7 条可执行（5 implemented + 2 wired），已由 FI-01~FI-08 逐条验证；
+#      另 3 条仍为规格。汇报时不许把 10 条都说成"已实现"——一句话版本见 docs/observability-signals.md §三。
 
 version: 1
 meta:
@@ -17,6 +19,7 @@ meta:
   rule_convention: "判定式只读 events.jsonl 与 artifacts/*.json，禁止调用模型"
   level_convention: "info=仅提示 / warn=需人注意 / block=必须干预（进等待人态）"
   status_convention: "implemented=可执行且已验证 / wired=复用既有纯函数 / spec_only=仅规格"
+  status_note_convention: "baseline_pending=判定式可执行但真实基线未立住，运行时走兜底口径；experimental=实验性，接真模型后再启用"
 
 signals:
 
@@ -45,18 +48,37 @@ signals:
   - id: OBS-02
     name: 阶段停留超时
     code: stage_dwell
-    status: spec_only
-    blocked_by: "缺跨 run 的历史 P95 基线；拍一个固定上限不算可复算，所以先不实现"
+    status: implemented
+    status_note: baseline_pending
+    impl: "src/observability/signals.py:stage_dwell（取样器 tools/stage_baseline.py，离线算基线）"
+    blocked_by: "判定式可执行、已过 FI-08；但真实 P95 基线立不住——事件 ts 精度为秒（context.now_iso 截掉微秒），
+      mock 运行又都在同一秒内结束，31 个 run / 210 个样本只取到 0 与 1000ms 两个值，7 个阶段全部不可用。
+      故当前一律走 fallback_ceiling（10 分钟）兜底，结论里标 basis=fallback_ceiling。"
     evidence:
       source: events
-      filter: "event_type in ('stage.enter', 'stage.exit')，按 stage 配对"
+      filter: "event_type in ('stage.enter', 'stage.exit')，按阶段 FIFO 配对"
       field: "ts 差值"
-      note: "基线取历史 run 的该阶段 P95；无历史时用固定上限（首次运行按 10 分钟）"
+      note: "基线取历史 run 的该阶段 P95（最近秩法，不插值，结果必定是某个真实样本）；无可用基线时按 10 分钟兜底。
+        有 exit 无 enter 记 orphan_exits、有 enter 无 exit 记 unclosed，这两个数非 0 先查埋点，不要先怪流程慢。"
     rule: "dwell(stage) = ts(stage.exit) - ts(stage.enter)；超时 = dwell > 2 × p95(stage)"
+    baseline:
+      source: "runs/*/events.jsonl + examples/results/*/events.jsonl"
+      factor: 2
+      min_samples: 5
+      fallback_ceiling_ms: 600000
+      per_stage:  # 由 tools/stage_baseline.py 生成，改基线请重跑该工具，不要手改
+        P1: {samples: 31, p50_ms: 0, p95_ms: 1000, status: unusable}
+        P2: {samples: 30, p50_ms: 0, p95_ms: 1000, status: unusable}
+        P3: {samples: 34, p50_ms: 0, p95_ms: 1000, status: unusable}
+        P4: {samples: 29, p50_ms: 0, p95_ms: 1000, status: unusable}
+        P5: {samples: 27, p50_ms: 0, p95_ms: 0, status: unusable}   # 1 次 1000ms 被 P95 吞掉，见 docs §四
+        P6: {samples: 24, p50_ms: 0, p95_ms: 1000, status: unusable}
+        P7: {samples: 35, p50_ms: 0, p95_ms: 1000, status: unusable}
     thresholds:
       - when: "dwell > 2 × p95(stage)"
         level: warn
         hint: "下钻该阶段最长的 span，看是等模型、等人工，还是卡在校验重试"
+    known_blind_spot: "P95 会把少数长停留平均掉（P5 有 1 次 1000ms，p95 仍是 0）；要抓长尾得看 max，或改用 spans.jsonl 的 duration_ms"
     attribution: 阶段层
     action: 打开单卡瀑布并定位最长 span
     view: 阶段泳道（时长角标）

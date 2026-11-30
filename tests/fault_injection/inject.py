@@ -1,4 +1,4 @@
-"""故障注入 · FI-01 ~ FI-06（O3 检出表的数据来源）
+"""故障注入 · FI-01 ~ FI-08（O3 检出表的数据来源）
 
 用途：验证判据层能不能把人为造出来的坏情况抓出来，并证明它不会乱抓。
 
@@ -8,8 +8,9 @@
 
 注入分两类：
   A. 产物注入（FI-01 依赖成环 / FI-04 覆盖空缺）——改任务卡集合，跑覆盖率与查环
-  B. 事件与配置注入（FI-02 预算打满 / FI-03 单卡重试 / FI-05 发言趋同 / FI-06 角色沉默）
-     ——改账本限额、拼一段事件流、改角色发言，再由 src/observability/signals.py 判
+  B. 事件与配置注入（FI-02 预算打满 / FI-03 单卡重试 / FI-05 发言趋同 / FI-06 角色沉默 /
+     FI-08 阶段停顿）——改账本限额、拼一段事件流、改角色发言、挪时间戳，
+     再由 src/observability/signals.py 判
 
 用法：
     python tests/fault_injection/inject.py                          # 默认 examples/results/DEMO-WX
@@ -25,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import datetime
 import json
 import sys
 import time
@@ -39,7 +41,7 @@ from req_builder.models import SourceRef  # noqa: E402
 from req_builder.task_list import load_task_list  # noqa: E402
 from req_builder.validators import find_cycle  # noqa: E402
 
-ALL_CASES = ["FI-01", "FI-02", "FI-03", "FI-04", "FI-05", "FI-06"]
+ALL_CASES = ["FI-01", "FI-02", "FI-03", "FI-04", "FI-05", "FI-06", "FI-08"]
 
 
 # ---------------------------------------------------------------- 读运行目录
@@ -315,12 +317,52 @@ def inject_silence(statements, target: str = "A4", rounds: int = 3):
     return base, how, rounds
 
 
-# ---------------------------------------------------------------- 判与记
+def inject_dwell(events, stage: str = "P3", extra_minutes: int = 12):
+    """FI-08：把某阶段的一次停留拉长 12 分钟，模拟「卡在等模型 / 等人签」。
 
+    做法是把这个阶段的 stage.exit 及其后的所有 ts 整体后移——不是只改 exit 一条，
+    否则事件流时间会倒退，等于顺手造了另一种故障，测出来的检出说明不了问题。
+
+    只后移"exit 及其后"这一段，前面的阶段停留完全不变，所以本用例若同时点着了
+    别的阶段超时，就是误报，能测出来。
+
+    阈值走兜底上限（10 分钟）而不是 p95：现网 ts 精度只有秒、mock 运行又在同一秒内
+    跑完，7 个阶段的 P95 全部不可用（见 tools/stage_baseline.py 的输出）。
+    也就是说这一例验证的是「判定式与兜底口径」，不是「P95 基线」——
+    汇报时不能混着说。
+    """
+    index = next(
+        (
+            i
+            for i, e in enumerate(events)
+            if e.get("event_type") == "stage.exit" and e.get("stage") == stage
+        ),
+        None,
+    )
+    if index is None:
+        raise RuntimeError(f"事件流里没有 {stage} 的 stage.exit，无法注入停留超时")
+
+    delta = datetime.timedelta(minutes=extra_minutes)
+    mutated = copy.deepcopy(events)
+    for event in mutated[index:]:
+        try:
+            event["ts"] = (datetime.datetime.fromisoformat(str(event["ts"])) + delta).isoformat()
+        except (KeyError, TypeError, ValueError):
+            continue  # 解析不了的 ts 原样留着，判据层也会跳过它
+
+    how = (
+        f"把 {stage} 的 stage.exit 及其后 {len(mutated) - index} 条事件的 ts 后移 {extra_minutes} 分钟"
+        f"（该阶段停留 → {extra_minutes * 60_000} ms，超过 {sig.FALLBACK_DWELL_CEILING_MS / 60_000:.0f} 分钟兜底上限）"
+    )
+    return mutated, how
+
+
+# ---------------------------------------------------------------- 判与记
 def _others(case: str, snap: dict) -> list[str]:
     """除本用例自己的信号外，还多出来哪些信号——这些就是误报。"""
     own = {"FI-01": "OBS-04", "FI-02": "OBS-01", "FI-03": "OBS-03",
-           "FI-04": "OBS-08", "FI-05": "OBS-06", "FI-06": "OBS-07"}[case]
+           "FI-04": "OBS-08", "FI-05": "OBS-06", "FI-06": "OBS-07",
+           "FI-08": "OBS-02"}[case]
     return [k for k in snap if k != own]
 
 
@@ -427,6 +469,24 @@ def evaluate(case: str, ctx: dict, base: dict) -> dict:
         false_positive = False
         if verdict:
             extra["silent_agents"] = verdict["silent"]
+
+    elif case == "FI-08":
+        mutated, how = inject_dwell(ctx["events"])
+        verdict = sig.stage_dwell(mutated)
+        signal = "OBS-02 阶段停留超时"
+        detected = bool(verdict and verdict["level"] == sig.LEVEL_WARN)
+        detail = verdict["detail"] if verdict else "未检出"
+        snap = sig.snapshot(mutated, ctx["ledger"], ctx["statements"])
+        # 只该点着一个阶段；点着两个说明时间戳挪错了范围（顺手把别的阶段也拉长了）
+        extra_stages = [h["stage"] for h in (verdict["hits"] if verdict else [])][1:]
+        false_positive = bool(extra_stages)
+        if verdict:
+            extra["dwell"] = {
+                "basis": verdict["basis"],
+                "worst": verdict["worst"],
+                "target_stage": "P3",
+                "extra_stages_hit": extra_stages,
+            }
 
     else:  # pragma: no cover - argparse 已限制取值范围
         raise ValueError(f"未知用例 {case}")
