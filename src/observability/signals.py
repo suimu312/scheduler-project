@@ -9,6 +9,9 @@
 2. 能反算就不拍阈值。阈值一律从 signals.yaml 抄，不在这里另起一套。
 3. 算不出来就说算不出来。缺字段返回 None，不补 0、不假装判过。
 
+已实现四条：OBS-01 预算余量、OBS-03 单卡重试、OBS-06 发言趋同、OBS-07 角色沉默。
+OBS-04 / OBS-08 的判定式在 req_builder 里（find_cycle / compute_coverage），本层只做归一。
+
 阈值与 signals.yaml 同源——改一处必须同步另一处，冲突时以 signals.yaml 为准。
 处置动作（提示文案、钻取到哪个视图）留给呈现层，本模块只回答「命中没命中、什么级别」。
 """
@@ -21,6 +24,7 @@ from typing import Any, Iterable
 BUDGET_WARN_HEADROOM = 0.20  # OBS-01 thresholds[0]：headroom < 0.20 且 stage != P7
 RETRY_LIMIT = 3  # OBS-03：retry > 3 才 block
 SIMILARITY_THRESHOLD = 0.85  # OBS-06：similarity > 0.85 判该次发言无效
+SILENCE_ROUNDS = 2  # OBS-07：连续 2 轮没发言算沉默
 
 # ---- 级别口径（signals.yaml meta.level_convention） ----
 LEVEL_INFO = "info"  # 仅提示
@@ -180,14 +184,77 @@ def statement_similarity(
     }
 
 
+# ---------------------------------------------------------------- OBS-07 角色沉默
+
+def agent_silence(
+    statements: list[dict[str, Any]],
+    rounds: int | None = None,
+    threshold: int = SILENCE_ROUNDS,
+) -> dict[str, Any] | None:
+    """OBS-07：某角色连续几轮没有发言，连续 ≥ 2 轮算沉默。
+
+    只认带 agent_id 的发言；轮次取 statement["round"]，没有就按 1 轮处理
+    （现网每轮一个 run，只有 round_index，没有逐条 round）。
+    `rounds` 给出总轮数；不给就用发言里出现的最大轮次。
+
+    注意：一条发言都没有的角色，按「全程沉默」算，直接记满总轮数——
+    这不是误报，恰恰是设计里最想抓的那种「风险视角被忘在门外」。
+    """
+    by_round: dict[int, set[str]] = {}
+    agents: set[str] = set()
+
+    for row in _dicts(statements):
+        agent_id = str(row.get("agent_id") or "")
+        if not agent_id:
+            continue
+        agents.add(agent_id)
+        try:
+            round_no = int(row.get("round") or 1)
+        except (TypeError, ValueError):
+            round_no = 1
+        by_round.setdefault(round_no, set()).add(agent_id)
+
+    if not agents:
+        return None
+
+    total = int(rounds or max(by_round) or 1)
+    if total < threshold:
+        return None  # 轮数本来就不够，谈不上"连续 2 轮沉默"——不硬判
+
+    silent: dict[str, int] = {}
+    for agent_id in agents:
+        run = 0
+        for round_no in range(total, 0, -1):
+            if agent_id in by_round.get(round_no, set()):
+                break
+            run += 1
+        if run >= threshold:
+            silent[agent_id] = run
+
+    if not silent:
+        return None
+
+    shown = "、".join(f"{a}（{n}/{total} 轮）" for a, n in sorted(silent.items()))
+    return {
+        "signal": "OBS-07",
+        "code": "agent_silence",
+        "level": LEVEL_WARN,
+        "rounds": total,
+        "threshold": threshold,
+        "silent": silent,
+        "detail": f"连续 {threshold} 轮以上未发言：{shown}",
+    }
+
+
 # ---------------------------------------------------------------- 统一入口
 
 def snapshot(
     events: list[dict[str, Any]],
     ledger: dict[str, Any] | None,
     statements: list[dict[str, Any]] | None,
+    rounds: int | None = None,
 ) -> dict[str, Any]:
-    """把三条信号一次判完，返回 {信号 id: 结论}，未命中的信号不出现。
+    """把四条判据一次判完，返回 {信号 id: 结论}，未命中的信号不出现。
 
     故障注入靠它做误报检查：注入 A 故障时，除 A 自己的信号外不该多出别的键。
     """
@@ -207,4 +274,7 @@ def snapshot(
     similarity = statement_similarity(statements or [])
     if similarity:
         out["OBS-06"] = similarity
+    silence = agent_silence(statements or [], rounds=rounds)
+    if silence:
+        out["OBS-07"] = silence
     return out

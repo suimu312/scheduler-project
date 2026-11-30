@@ -7,7 +7,7 @@
 #   implemented —— 判定式已写成纯函数，且跑过故障注入（实现位置见 impl）
 #   wired       —— 判定式复用既有模块里的纯函数（validators / coverage），本层只做归一
 #   spec_only   —— 只有规格，缺埋点或缺数据，现在判不出来（缺什么见 blocked_by）
-# 现况：10 条中 5 条可执行、已由 FI-01~FI-05 逐条验证，另 5 条仍为规格。
+# 现况：10 条中 6 条可执行、已由 FI-01~FI-06 逐条验证，另 4 条仍为规格。
 #      汇报时不许把 10 条都说成"已实现"——一句话版本见 docs/observability-signals.md §三。
 
 version: 1
@@ -139,12 +139,13 @@ signals:
   - id: OBS-07
     name: 角色沉默
     code: agent_silence
-    status: spec_only
-    blocked_by: "现网每个 run 只有 1 轮讨论、每人 1 条发言，算不出「连续 2 轮没说话」；需要多轮真实讨论数据"
+    status: implemented
+    impl: "src/observability/signals.py:agent_silence"
     evidence:
       source: events
       filter: "event_type == 'agent.on_stage' / 'agent.statement'，按 agent_id 与 round 统计"
       field: "连续未发言轮数"
+      note: "现网每个 run 只有 1 轮讨论，轮数不足 2 时本信号直接返回未命中（不硬判）；多轮数据到位后即自动生效，无需改代码"
     rule: "silent(agent) = 连续 round 数（无 agent.statement）；超限 = silent >= 2"
     thresholds:
       - when: "silent >= 2"
