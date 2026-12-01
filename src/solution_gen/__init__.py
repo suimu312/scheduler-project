@@ -1,14 +1,14 @@
 from .generator import solution_gen_entry
+from .comparison import calc_p4_metrics
 import asyncio
-# 改用A模块统一定义的标准结构，替换原来的导入
 from src.scheduler.context import StageResult, RunEvent, now_iso
 
 
 def run(ctx) -> StageResult:
     requirement: str = ctx.requirement
-    all_events = []  # 用来存本阶段所有埋点事件
+    all_events = []
 
-    # ========== 新增：P4开始事件 ==========
+    # P4开始事件
     all_events.append(RunEvent(
         event_id="",
         run_id=ctx.run_id,
@@ -23,11 +23,14 @@ def run(ctx) -> StageResult:
     loop = asyncio.new_event_loop()
     try:
         result_data, gen_events = loop.run_until_complete(solution_gen_entry(ctx))
-        all_events.extend(gen_events)  # 把生成步骤的事件合并到总事件里
+        all_events.extend(gen_events)
     finally:
         loop.close()
 
-    # ========== 新增：P4结束事件 ==========
+    # 计算指标
+    metrics = calc_p4_metrics(result_data)
+
+    # P4结束事件
     all_events.append(RunEvent(
         event_id="",
         run_id=ctx.run_id,
@@ -35,20 +38,19 @@ def run(ctx) -> StageResult:
         stage=ctx.stage,
         event_type="p4.end",
         actor="solution_gen",
-        payload_ref="solution_and_comparison_done",
-        budget_used=3
+        payload_ref=f"total_tasks:{metrics['p4_total_task_count']},types:{metrics['p4_task_type_count']}",
+        budget_used=1
     ))
 
-    # ========== 改成标准返回结构，把事件和产物都带回去 ==========
     return StageResult(
         stage=ctx.stage,
         status="ok",
         artifacts={
             "solution_comparison": result_data,
-            "solutions": result_data.get("solutions", [])
+            "solutions": result_data.plans
         },
         events=all_events,
-        budget_used=3,
+        budget_used=1,
         guard_signals=[],
-        extensions={}
+        extensions={"metrics": metrics}
     )
