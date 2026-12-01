@@ -155,7 +155,7 @@ P1 为人工输入，P2–P7 为系统执行的六个阶段。每个阶段出口
 | --- | --- | --- | --- | --- |
 | P1 | 设计规格输入与规范化 | 人 + 编排器 | `design_spec` | `G_P1_P2` |
 | P2 | 规格解析与模块划分 | 编排器 + 分类器 | `module_map`、`convocation_table` | `G_P2_P3` |
-| P3 | 分解口径讨论与裁决 | A1–A4 | `discussion_minutes`、`conflict_register` | `G_P3_P4`、`G_P3_HUMAN` |
+| P3 | 分解口径讨论与裁决 | A1–A4 | `discussion_minutes`、`conflict_register` | `G_P3_P4`、`G_P3_HUMAN`、`G_P3_CONV_HUMAN` |
 | P4 | 三套分解方案 | C | `breakdown_a/b/c`、`comparison` | `G_P4_P5` |
 | P5 | 对抗式评审 | A1 回避，A2–A5 打分 | `review_sheet` | `G_P5_P6`、回炉、`G_P5_HUMAN` |
 | P6 | WBS 定稿 | A1 产品经理 + E 校验 | `dev_task_list`、`task_coverage` | `G_P6_P7`、`G_P6_REWORK` |

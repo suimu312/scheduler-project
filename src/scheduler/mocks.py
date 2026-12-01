@@ -26,6 +26,7 @@ SCENARIO: dict[str, Any] = {
     # P3
     "conflict_escalate": False,   # 一比一冲突 → G_P3_HUMAN
     "conflict_open_rounds": 0,    # 前 N 轮保持有未决冲突 → G_P3_P4 stay（满 3 轮后放行）
+    "p3_unconverged": False,      # 逐轮立场僵持（2:2）→ 5 轮不收敛 → G_P3_CONV_HUMAN 交人
     "p3_burn": 4,                 # P3 计费（真实调用数）
     # P4
     "p4_mismatch": False,         # 三套方案功能清单不一致 → G_P4_P5 false
@@ -55,6 +56,7 @@ def reset_scenario() -> None:
         "happy",
         conflict_escalate=False,
         conflict_open_rounds=0,
+        p3_unconverged=False,
         p3_burn=4,
         p4_mismatch=False,
         p5_mode="pass",
@@ -81,6 +83,19 @@ def _opinion_rules() -> Any:
     except ImportError:  # pragma: no cover - 取决于 PYTHONPATH
         from src.conflict_review import opinions as rules  # type: ignore
     return rules
+
+
+def _convergence_module() -> Any:
+    """延迟导入 D 的收敛判据（与 gate_check 同一手法）。
+
+    mock 造"不收敛"的讨论数据时，必须用 D 的 judge/decide 就地判，
+    不能自己手写 agreement/converged——否则演示数据与真实链路两套口径。
+    """
+    try:
+        from conflict_review import convergence as cv  # type: ignore
+    except ImportError:  # pragma: no cover - 取决于 PYTHONPATH
+        from src.conflict_review import convergence as cv  # type: ignore
+    return cv
 
 def _idea_text(ctx: StageContext) -> str:
     return str(ctx.artifact_data("idea_card").get("idea_text") or "（缺想法）")
@@ -265,6 +280,28 @@ def _run_p3(ctx: StageContext) -> StageResult:
         "supplements": [],
         "round_index": round_index,
     }
+
+    if SCENARIO["p3_unconverged"]:
+        # 给 D 的收敛判据喂一份"逐轮僵持"的 rounds[]：四人立场永远是 A1/A3 对 A2/A4 的 2:2，
+        # 一致率 0.5 永远过不了 0.75，翻转为 0、无趋同证据 → decide() 每轮都 continue，
+        # 到第 5 轮（max_rounds）自动 ESCALATE。这是"多轮不收敛 → 交人"路径的演示数据，
+        # 不是编出来的立场——四人各守一个风险视角，本就没有折中方案，正是该交人的情形。
+        # 用 D 的判据模块就地判（与闸门同一套代码），不在这里手写 agreement/converged。
+        cv = _convergence_module()
+        raw_rounds = []
+        for i in range(1, round_index + 1):
+            raw_rounds.append({
+                "round_index": i,
+                "statements": [
+                    {"agent_id": "A1", "stance": "accept", "clauses": ["CON-001"], "quote": f"第{i}轮：范围必须收窄到归档检索"},
+                    {"agent_id": "A2", "stance": "reject", "clauses": ["CON-002"], "quote": f"第{i}轮：外部成员访问必须隔离，不能只做检索"},
+                    {"agent_id": "A3", "stance": "accept", "clauses": ["CON-001"], "quote": f"第{i}轮：同意先跑通最小闭环"},
+                    {"agent_id": "A4", "stance": "reject", "clauses": ["CON-002"], "quote": f"第{i}轮：权限风险没解决就不能收口"},
+                ],
+                "conflicts": ["CFL-001", "CFL-002"],
+                "similarity": 0.4,
+            })
+        minutes["convergence"] = cv.evaluate(raw_rounds)
     arts = {
         "discussion_minutes": make_artifact(minutes, ctx.run_id, "P3", "agents"),
         "conflict_register": make_artifact(

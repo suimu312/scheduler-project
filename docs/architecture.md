@@ -589,7 +589,8 @@ stateDiagram-v2
 | --- | --- | --- | --- | --- | --- |
 | `G_P1_P2` | P1→P2 | `len(idea_text.strip()) >= 10` | `RunConfig` | 代码 | stay P1，提示补充 |
 | `G_P2_P3` | P2→P3 | 每个 `problem` 有 `types[]`、`confidence`、`owner_roles[]`；`confidence == low` 时 `on_stage` 必须等于全员 | `problem_list`, `convocation_table` | 代码 | stay P2，重分类 |
-| `G_P3_P4` | P3→P4 | `conflict_register.open_count == 0` **或** `rounds.P3 >= 3` | `conflict_register`, ledger | 代码 | 继续 P3（+1 轮） |
+| `G_P3_P4` | P3→P4 | 讨论已收敛（`discussion_converged`：一致率 ≥ 3/4、无翻转、无新增冲突、有趋同证据）且未决冲突为零 | `discussion_minutes.convergence.rounds[]`, `conflict_register` | 代码 | 继续 P3（+1 轮） |
+| `G_P3_CONV_HUMAN` | P3→HUMAN_GATE | 满 5 轮仍未收敛（`discussion_escalated`），带未收敛报告 | 同上 | 代码 | 转等待人 |
 | `G_P3_HUMAN` | P3→HUMAN_GATE | 存在 `level == L3_escalate` 且 `status == escalated` | `conflict_register` | 代码 | — |
 | `G_P4_P5` | P4→P5 | 三套方案 `feature_items` 的 ID 集合完全相同且非空，`rows` 覆盖全部 `feature_id` | `solution_comparison` | 代码 | stay P4，重生成缺项 |
 | `G_P5_P6` | P5→P6 | `weighted_total >= 80` **且** `veto == false` **且** `stddev < 12` | `review_sheet` | 代码 | 分级回炉（见下） |
