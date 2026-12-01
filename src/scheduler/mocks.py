@@ -70,6 +70,18 @@ def reset_scenario() -> None:
 
 # ---------------------------------------------------------------- 工具
 
+def _opinion_rules() -> Any:
+    """延迟导入 D 的意见处理表判据（与 gate_check 同一手法，避免写死包路径）。
+
+    mock 不另写一套三态规则：P5 的意见处置必须和真实链路、单测用同一个算式，
+    否则页面上显示"采纳"、代码里算"待议"，两套真相。
+    """
+    try:
+        from conflict_review import opinions as rules  # type: ignore
+    except ImportError:  # pragma: no cover - 取决于 PYTHONPATH
+        from src.conflict_review import opinions as rules  # type: ignore
+    return rules
+
 def _idea_text(ctx: StageContext) -> str:
     return str(ctx.artifact_data("idea_card").get("idea_text") or "（缺想法）")
 
@@ -359,6 +371,36 @@ def run_conflict_review(ctx: StageContext) -> StageResult:
             "verdict": "accepted",
             "category": category,
         })
+    if mode == "pass":
+        # 正常流程也要有意见：否则 P7 确认单上"意见处理"永远是空表，评审看起来像没干活。
+        # 两条都不是编的——一条指向已采纳的功能（产物对不上，判不采纳），
+        # 一条指向 P6 才产出的任务卡（P5 无从核对，判待议）。
+        challenges.append({
+            "challenge_id": "CHG-001",
+            "description": "FEA-001 建议改走经验优先的实现路径",
+            "impact_ref": "solution_comparison:FEA-001.adopted",
+            "severity": "major",
+            "consequence": "若按此改，P6 的任务卡与验收标准要整条重写",
+            "category": "solution",
+        })
+        challenges.append({
+            "challenge_id": "CHG-002",
+            "description": "FEA-002 的验收标准写得太虚，判不了做没做完",
+            "impact_ref": "TASK-FEA-002",
+            "severity": "minor",
+            "consequence": "P6 拆卡时写不出 Given-When-Then，验收会流于形式",
+            "category": "solution",
+        })
+
+    # conflict_register 在 P5 会被更新裁决结果，按 flow.yaml 的 output_artifacts 必须回传
+    prev_conflicts = ctx.artifact_data("conflict_register").get("conflicts") or []
+    open_count = sum(1 for c in prev_conflicts if str(c.get("status")) == "open")
+    register = {"conflicts": prev_conflicts, "open_count": open_count}
+
+    # 三态处置由 D 的判据算，mock 不另写一套：页面、单测、真实链路共用同一个算式
+    rules = _opinion_rules()
+    opinions = rules.build_opinions(challenges, ctx.artifact_data("solution_comparison"), register)
+    summary = rules.summarize(opinions, dropped=len(challenges) - len(opinions))
 
     review = {
         "challenges": challenges,
@@ -369,14 +411,14 @@ def run_conflict_review(ctx: StageContext) -> StageResult:
         "blocker_count": 1 if mode == "veto" else 0,
         "reviewer_absent": ["A1"],
         "recuse_reason": "author_must_not_review_own_work",
+        # 意见处理表：P5 定三态，P7 只负责汇总落盘
+        "opinion_handling": opinions,
+        "opinion_summary": summary,
     }
-    # conflict_register 在 P5 会被更新裁决结果，按 flow.yaml 的 output_artifacts 必须回传
-    prev_conflicts = ctx.artifact_data("conflict_register").get("conflicts") or []
-    open_count = sum(1 for c in prev_conflicts if str(c.get("status")) == "open")
     arts = {
         "review_sheet": make_artifact(review, ctx.run_id, "P5", "conflict_review"),
         "conflict_register": make_artifact(
-            {"conflicts": prev_conflicts, "open_count": open_count, "escalated_ids": []},
+            {**register, "escalated_ids": []},
             ctx.run_id, "P5", "conflict_review",
         ),
     }
@@ -563,6 +605,10 @@ def run_baseline_mgr(ctx: StageContext) -> StageResult:
         "signed_at": now_iso() if signed else None,
         "frozen": bool(signed and SCENARIO["p7_frozen"]),
     }
+    # P5 定的三态在这里落盘；P7 不重新判，只汇总
+    review_data = ctx.artifact_data("review_sheet")
+    opinions = review_data.get("opinion_handling") or []
+    opinion_summary = review_data.get("opinion_summary") or _opinion_rules().summarize(opinions)
     sheet = {
         "run_id": ctx.run_id,
         "requirements": len(req_ids),
@@ -573,11 +619,19 @@ def run_baseline_mgr(ctx: StageContext) -> StageResult:
         "total_days": sched.get("total_days"),
         "critical_path": (sched.get("critical_path") or {}).get("task_ids") or [],
         "parallel_width": sched.get("max_wave_width_actual"),
-        "opinions": [],
+        "opinions": opinion_summary,
     }
     arts = {
         "opinion_handling": make_artifact(
-            {"opinions": [], "note": "P5 意见在 P7 由 F 汇总处理（通过/驳回/待定）"},
+            {
+                "opinions": opinions,
+                "summary": opinion_summary,
+                "note": (
+                    "三态由 P5 按产物复算（D 的 opinions.py），P7 只汇总落盘"
+                    if opinions
+                    else "本次运行 P5 没有产出意见（无质疑或质疑未过受理门）"
+                ),
+            },
             ctx.run_id, "P7", "baseline_mgr",
         ),
         "confirmation_sheet": make_artifact(sheet, ctx.run_id, "P7", "baseline_mgr"),
