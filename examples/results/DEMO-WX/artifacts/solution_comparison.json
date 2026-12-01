@@ -4,23 +4,23 @@
     "run_id": "DEMO-WX",
     "stage": "P4",
     "produced_by": "solution_gen",
-    "created_at": "2026-11-24T10:08:06+08:00"
+    "created_at": "2026-12-01T11:49:50.202+08:00"
   },
   "data": {
     "feature_items": [
       {
         "feature_id": "FEA-001",
-        "title": "项目内讨论频道",
+        "title": "讨论频道的消息收发与存储",
         "source_ref": "problem_list:PRB-001"
       },
       {
         "feature_id": "FEA-002",
-        "title": "讨论归档与检索",
+        "title": "讨论归档与全文检索",
         "source_ref": "problem_list:PRB-002"
       },
       {
         "feature_id": "FEA-003",
-        "title": "文件与结论关联",
+        "title": "文件与结论的关联登记",
         "source_ref": "problem_list:PRB-003"
       }
     ],

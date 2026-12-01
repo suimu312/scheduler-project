@@ -78,8 +78,12 @@ STAGE_OUTPUTS: dict[str, list[str]] = {
 # ---------------------------------------------------------------- 基础工具
 
 def now_iso() -> str:
-    """ISO 8601（+08:00），与产物 meta.created_at 口径一致。"""
-    return datetime.datetime.now(TZ).replace(microsecond=0).isoformat()
+    """ISO 8601（+08:00）毫秒精度：事件流与 spans 的 ts 都走这里。
+
+    不再截到整秒——一秒的量化会把同阶段内的先后顺序和 stage.enter→exit 的
+    停留时长抹平（OBS-02 的 quantized 就是被这个截断逼出来的）。
+    """
+    return datetime.datetime.now(TZ).isoformat(timespec="milliseconds")
 
 
 def new_run_id(seq: int = 1) -> str:
