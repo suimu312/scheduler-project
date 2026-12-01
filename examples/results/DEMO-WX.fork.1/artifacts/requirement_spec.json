@@ -1,0 +1,71 @@
+{
+  "meta": {
+    "schema_version": "1.0",
+    "run_id": "DEMO-WX",
+    "stage": "P6",
+    "produced_by": "req_builder",
+    "created_at": "2026-12-01T11:49:50.263+08:00"
+  },
+  "data": {
+    "requirements": [
+      {
+        "req_id": "REQ-001",
+        "title": "讨论频道的消息收发与存储",
+        "description": "承接 FEA-001：讨论频道的消息收发与存储，按采纳方案的实现口径落地",
+        "acceptance_criteria": [
+          {
+            "given": "用户已完成登录",
+            "when": "用户使用「讨论频道的消息收发与存储」这条能力",
+            "then": "「讨论频道的消息收发与存储」按规格描述返回预期结果"
+          }
+        ],
+        "priority": "must",
+        "depends_on": [],
+        "source_refs": [
+          "solution_comparison:FEA-001.adopted"
+        ],
+        "baseline_version": "v1.0"
+      },
+      {
+        "req_id": "REQ-002",
+        "title": "讨论归档与全文检索",
+        "description": "承接 FEA-002：讨论归档与全文检索，按采纳方案的实现口径落地",
+        "acceptance_criteria": [
+          {
+            "given": "用户已完成登录",
+            "when": "用户使用「讨论归档与全文检索」这条能力",
+            "then": "「讨论归档与全文检索」按规格描述返回预期结果"
+          }
+        ],
+        "priority": "must",
+        "depends_on": [],
+        "source_refs": [
+          "solution_comparison:FEA-002.adopted"
+        ],
+        "baseline_version": "v1.0"
+      },
+      {
+        "req_id": "REQ-003",
+        "title": "文件与结论的关联登记",
+        "description": "承接 FEA-003：文件与结论的关联登记，按采纳方案的实现口径落地",
+        "acceptance_criteria": [
+          {
+            "given": "用户已完成登录",
+            "when": "用户使用「文件与结论的关联登记」这条能力",
+            "then": "「文件与结论的关联登记」按规格描述返回预期结果"
+          }
+        ],
+        "priority": "must",
+        "depends_on": [],
+        "source_refs": [
+          "solution_comparison:FEA-003.adopted"
+        ],
+        "baseline_version": "v1.0"
+      }
+    ],
+    "hard_validation": {
+      "all_have_acceptance_criteria": true
+    }
+  },
+  "extensions": {}
+}

@@ -11,17 +11,40 @@
 4. **P7 排期与冻结**：编排器纯代码排期——查环、分层定波次、算关键路径、处理同一负责人在同一波的资源冲突，产出 `schedule.json`；人签字后基线冻结。
 5. **可视化**：七视图（时间轴 / 讨论 / 冲突 / 门禁预算 / 依赖甘特 / 覆盖矩阵 / 重放）导出静态页，断网可看。
 
-## 模块划分
+## 模块划分与状态
 
-| 阶段 | 负责 | 代码 | 设计文档 | 状态 |
-|---|---|---|---|---|
-| P1 规格输入 / P2 角色讨论 / P7 排期编排 | A | `src/scheduler/` | `docs/architecture.md` | ✅ 引擎跑通（mock 全流程） |
-| P3 三段式讨论与防趋同 | B | `src/agents/` | `docs/role-discussion.md` | ⚠️ 逻辑完成，缺 `run(ctx)` 入口 |
-| P4 三套方案生成与对比 | C | `src/solution_gen/` | `docs/multi-solution.md` | ⬜ 待实现 |
-| P5 冲突裁决与五维打分 | D | `src/conflict_review/` | `docs/review-conflict.md` | ✅ 已并入 main，12 条用例 |
-| P6 任务卡生成与覆盖矩阵 | E | `src/req_builder/` | `docs/require-model.md` | ✅ 已并入 main，30 条用例 |
-| 执行可视化（七视图） | E | `src/req_builder/viz/` | `docs/visualization.md` | ✅ 可渲染真实 `events.jsonl` |
-| 基线变更与冻结 | F | `src/baseline_mgr/` | `docs/baseline-change.md` | ⬜ 待实现 |
+状态只用三态（W2 口径，F 维护）：
+
+- **已实现**：代码/设计文档在库内，自检或单测通过；证据挂源码、用例或文档路径。
+- **已跑通**：`examples/results/` 下有该模块的真实运行产物；证据挂具体 JSON 路径。
+- **已交付**：产物已合入 `main`、对应门验收通过且可从事件流与产物文件追溯；证据挂门验收事件与实际产物。
+
+没有产物的一律降级，不写无法核对的模糊状态词。
+
+| 阶段 | 负责 | 代码 | 设计文档 | 状态 | 产物路径 / 证据 |
+|---|---|---|---|---|---|
+| P1 规格规范化 / P2–P7 编排 / 排期 | A | `src/scheduler/` | `docs/architecture.md` | 已跑通 | `examples/results/REAL/artifacts/schedule.json` |
+| P2 分类召集 / P3 三段式讨论与防趋同 | B | `src/agents/` | `docs/role-discussion.md` | 已跑通 | `examples/results/REAL/artifacts/discussion_minutes.json` |
+| P4 三套方案生成与对比 | C | `src/solution_gen/` | `docs/multi-solution.md` | 已跑通 | `examples/results/REAL/artifacts/solution_comparison.json` |
+| P5 冲突裁决与五维打分 | D | `src/conflict_review/` | `docs/review-conflict.md` | 已跑通 | `examples/results/REAL/artifacts/review_sheet.json` |
+| P6 任务卡、需求条目与覆盖矩阵 | E | `src/req_builder/` | `docs/require-model.md` | 已跑通 | `examples/results/REAL/artifacts/dev_task_list.json` |
+| 执行可视化（七视图） | E | `src/req_builder/viz/` | `docs/visualization.md` | 已交付 | `examples/results/compare.html`；V3 页面在 `origin/feature/E-w7-drawer` 的 `docs/index.html` |
+| P7 确认单、基线与变更 | F | `src/baseline_mgr/` | `docs/baseline-change.md` | 已跑通 | `examples/results/REAL/artifacts/baseline.json` |
+
+### 交付物验收状态（W1–W7 / O1–O3）
+
+| 编号 | 交付物 | 主责 | 状态 | 产物路径 / 证据 | 缺口 |
+|---|---|---|---|---|---|
+| W1 | 产物入库 | A | 已交付 | `examples/results/DEMO-WX/artifacts/`（15 份 JSON） | clone 后子目录口径数得出 15 份，已确认 |
+| W2 | README 状态表重写 | F | 已交付 | 本文件（三态表）+ `examples/results/DEMO-WX/artifacts/baseline.json` | 已合入 `main` |
+| W3 | P4 真实现 | C | 已实现 | `src/solution_gen/` | 门 3 硬阻塞：需 C 按 current main 重写 `run(ctx)` 接口 |
+| W4 | P3 真实产出 | B | 已交付 | `examples/results/OPIN-D/artifacts/discussion_minutes.json`、`conflict_register.json` | 多轮收敛证据已在快照中 |
+| W5 | P7 编排结果补全 | A | 已交付 | `examples/results/DEMO-WX/artifacts/schedule.json` | 波次、关键路径、资源冲突、总工期字段齐备 |
+| W6 | 真实链路一次跑通 | A | 已交付 | `examples/results/DEMO-WX/events.jsonl`、`spans.jsonl` | 已越过 P2，`model.call` 证据接真实模型后由 E 在演示机补 |
+| W7 | 演示页 V3 | E | 已交付 | `origin/feature/E-w7-drawer:docs/index.html`、`drawer.py`、`hydrate.py` | V3 演示页与产物抽屉在 E 分支，需合入 main |
+| O1 | 观测埋点与数据模型 | A + C | 已交付 | `examples/results/DEMO-WX/spans.jsonl`、`src/scheduler/obs.py` | 三类视图校验所需 spans 已落盘 |
+| O2 | 三视图 + 三动作 | E + A | 已交付 | `src/scheduler/commands.py`、`examples/results/DEMO-WX/events.jsonl` | pause/comment/retry 与 fork 命令链路已实现 |
+| O3 | 判据与检出表 | D | 已交付 | `src/observability/signals.yaml`、`tests/fault_injection/` | 故障注入检出表已合入 main |
 
 设计总览见 [`docs/README-设计总览.md`](docs/README-设计总览.md)。
 
@@ -35,50 +58,103 @@ src/
   conflict_review/ 评审、打分、裁决（D）
   req_builder/     任务卡、覆盖矩阵、可视化渲染（E）
   baseline_mgr/    确认单、基线、变更（F）
-docs/                各模块设计文档（定稿放这里）
-examples/            设计规格示例（可直接拿来跑）
+docs/                各模块设计文档
+examples/            设计规格示例 + results/ 基线运行产物（入库，clone 可见）
+  results/DEMO/      mock 全流程产物
+  results/REAL/      real 全流程产物（含 F 的确认单、意见处理表、基线）
+  results/compare.html  跨 run 对比页（F，自包含、断网可看）
 tests/               用例
-runs/                运行产物，不进版本库
+runs/                临时运行产物，不进版本库
 ```
 
 ## 快速开始
 
-编排器（默认 `--provider mock`，不调模型也能跑完整流程）：
+先安装依赖（Python 3.10+）：
 
 ```bash
-# 1. 用设计规格起一次运行（也可以 --idea "一句话想法"）
-python -m src.scheduler.cli start --run-id DEMO --design-spec examples/design_spec_wechat.json
-
-# 2. 跑到阻塞点（P7 等人签字）
-python -m src.scheduler.cli run --run-id DEMO
-
-# 3. 签字并继续
-python -m src.scheduler.cli human --run-id DEMO --action sign --reason "任务分解与排期可接受"
-python -m src.scheduler.cli resume --run-id DEMO
-
-# 4. 自检（16 条验收用例）
-python -m src.scheduler.selfcheck
+python -m pip install -r requirements.txt
 ```
+
+### 1. mock 全流程（不调模型，验状态机与闸门）
+
+```bash
+python -m src.scheduler.cli --run-root examples/results start --run-id DEMO --design-spec examples/design_spec_wechat.json
+python -m src.scheduler.cli --run-root examples/results run --run-id DEMO
+python -m src.scheduler.cli --run-root examples/results human --run-id DEMO --action sign --reason "任务分解与排期可接受（DEMO 基线）"
+python -m src.scheduler.cli --run-root examples/results resume --run-id DEMO
+python -m src.scheduler.cli selfcheck
+```
+
+### 2. real 全流程（真实 B/C/D/E/F + 真实模型）
+
+```bash
+python -m src.scheduler.cli --run-root examples/results start --run-id REALD --design-spec examples/design_spec_wechat.json \
+  --provider real --llm-provider ark
+python -m src.scheduler.cli --run-root examples/results run --run-id REALD
+python -m src.scheduler.cli --run-root examples/results human --run-id REALD --action sign --reason "任务分解与排期可接受（REAL 基线）"
+python -m src.scheduler.cli --run-root examples/results resume --run-id REALD
+python tools/probe.py REALD
+PYTHONPATH=.:src python -m req_builder.viz --run-dir examples/results/REALD --out examples/results/REALD/viz/index.html
+python -m src.baseline_mgr.compare --run-root examples/results --out examples/results/compare.html
+```
+
+`ark` 走真实模型（需配置 `ARK_API_KEY` / `ARK_MODEL`，见下方「接真实模型」）；离线不调模型时用 `--llm-provider offline` 或默认。路线、闸门、冲突裁决、覆盖矩阵与排期仍由各组真实代码计算。
+
+### 3. 多组数据单页切换
+
+先用不同 `--run-id` 跑出多组结果，再生成一个带运行选择器的总页面：
+
+```bash
+export PYTHONPATH=.:src
+
+# 指定若干运行实例
+python -m req_builder.viz --run-root runs --run-ids REAL,VIZREAL
+
+# 或自动扫描 runs/ 下所有含 events.jsonl 的运行目录
+python -m req_builder.viz --run-root runs --all-runs
+
+# 4. 自检（21 条验收用例）
+python -m src.scheduler.selfcheck
+
+# 5. 服务端命令：pause 暂停 / comment 批注 / retry_task 单卡重试（fork 出新运行并排对比）
+python -m src.scheduler.cli command --run-id DEMO --action pause --note "先停在这里核对"
+python -m src.scheduler.cli command --run-id DEMO --action retry_task --task DEV-001 --note "这张卡重做"
+
+# 6. 验收探针：核对越过 P2、model.call 事件与产物、spans 追踪链、命令成对与 fork 血缘
+python tools/probe.py DEMO
+```
+
+离线 happy flow 的固化快照在 `examples/results/DEMO-WX/`：克隆后不用跑命令即可数出 15 个阶段产物 JSON；重新生成快照用 `python tools/export_results.py`。
 
 各模块与可视化：
 
 ```bash
-export PYTHONPATH=src
-python -m req_builder.demo                    # E：生成样例运行并渲染七视图页面
-python -m req_builder.viz --run-dir runs/DEMO # 把编排器的事件流渲染成七视图
-python src/conflict_review/demo.py            # D：冲突裁决 + 打分门禁演示
-python -m unittest discover -s tests -v       # E 的用例
-python src/agents/tests/test_agents.py        # B 的用例
+export PYTHONPATH=.:src
+python -m req_builder.demo                         # E：任务卡 + 七视图样例
+python -m conflict_review.test_rules                # D：12 条规则用例
+python -m unittest discover -s src/agents/tests -v  # B：37 条用例
+python -m unittest discover -s tests -v             # E 与真实模块集成用例
+python -m src.scheduler.cli selfcheck               # A：21 条编排器用例
 ```
 
-Windows PowerShell：先 `$env:PYTHONPATH="src"; $env:PYTHONIOENCODING="utf-8"`，命令同上。
+Windows PowerShell：先 `$env:PYTHONPATH=".;src"; $env:PYTHONIOENCODING="utf-8"`，命令同上。
 
 依赖：Python 3.10+、PyYAML（编排器读取 `flow.yaml` / `gate_rule.yaml` 用）。
+
+### 接真实模型
+
+离线桩默认不联网；接真实模型先配置环境变量（二选一）：`ARK_API_KEY` / `ARK_MODEL`（可选 `ARK_BASE_URL`），或 `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL`，然后：
+
+```bash
+python -m src.scheduler.cli start --run-id REALD --design-spec examples/design_spec_wechat.json --provider real --llm-provider ark
+python -m src.scheduler.cli run --run-id REALD
+python tools/probe.py REALD   # 核对越过 P2、model.call 事件与对应产物
+```
 
 ## 协作约定
 
 - `main` 受保护，特性分支命名 `feature/<组员代号>-<模块名>`，PR 需一名组员评审；
-- 运行产物 `runs/` 不进版本库，演示数据由各模块的 demo 现场生成；
+- 临时运行产物 `runs/` 不进版本库；基线产物放 `examples/results/<run_id>/`，按要求入库供 clone 后直接核对；
 - 产物统一走 `{meta, data, extensions}` 信封，`stage` 与 `produced_by` 由生产模块填写；
 - 五个模块一律在 `src/<模块>/__init__.py` 暴露 `run(ctx) -> StageResult`，供编排器加载。
 
@@ -87,3 +163,4 @@ Windows PowerShell：先 `$env:PYTHONPATH="src"; $env:PYTHONIOENCODING="utf-8"`�
 - 设计总览（入口）：[`docs/README-设计总览.md`](docs/README-设计总览.md)
 - 架构与数据契约：[`docs/architecture.md`](docs/architecture.md)
 - 其余模块文档：`docs/role-discussion.md`、`docs/multi-solution.md`、`docs/review-conflict.md`、`docs/require-model.md`、`docs/visualization.md`、`docs/baseline-change.md`
+- F 的项目内产物：[`examples/results/compare.html`](examples/results/compare.html)（跨 run 对比页）、`src/baseline_mgr/compare.py`（生成器）。答辩、审计、过程表与录屏脚本在桌面交付包，不入库。

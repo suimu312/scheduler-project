@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .context import STAGES, RunConfig, RunState, now_iso
+from .context import CONTROL_PHASES, RunConfig, RunState, now_iso
 
 HUMAN_ACTIONS = ("approve", "reject", "comment", "sign", "adjudicate", "abort")
 
@@ -81,7 +81,7 @@ def resolve_after_decision(state: RunState, config: RunConfig) -> dict[str, Any]
     elif action == "approve":
         target = str((state.pending or {}).get("to") or (state.last_gate_verdict or {}).get("to") or state.phase)
         state.status = "running"
-        state.phase = target if target not in ("HUMAN_GATE", "None") else "P6"
+        state.phase = target if target not in CONTROL_PHASES and target != "None" else "P6"
         effect = {"action": "approve", "phase": state.phase, "status": "running"}
 
     elif action == "reject":
@@ -89,7 +89,7 @@ def resolve_after_decision(state: RunState, config: RunConfig) -> dict[str, Any]
         # 这里只把人送回被阻塞的那个阶段，让闸门看到这条未被消费的人工动作。
         target = str((state.pending or {}).get("from") or "P7")
         state.status = "running"
-        state.phase = target if target in STAGES else "P7"
+        state.phase = target if target and target not in CONTROL_PHASES else "P7"
         effect = {
             "action": "reject",
             "phase": state.phase,

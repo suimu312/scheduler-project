@@ -26,6 +26,7 @@ SCENARIO: dict[str, Any] = {
     # P3
     "conflict_escalate": False,   # 一比一冲突 → G_P3_HUMAN
     "conflict_open_rounds": 0,    # 前 N 轮保持有未决冲突 → G_P3_P4 stay（满 3 轮后放行）
+    "p3_unconverged": False,      # 逐轮立场僵持（2:2）→ 5 轮不收敛 → G_P3_CONV_HUMAN 交人
     "p3_burn": 4,                 # P3 计费（真实调用数）
     # P4
     "p4_mismatch": False,         # 三套方案功能清单不一致 → G_P4_P5 false
@@ -55,6 +56,7 @@ def reset_scenario() -> None:
         "happy",
         conflict_escalate=False,
         conflict_open_rounds=0,
+        p3_unconverged=False,
         p3_burn=4,
         p4_mismatch=False,
         p5_mode="pass",
@@ -70,12 +72,95 @@ def reset_scenario() -> None:
 
 # ---------------------------------------------------------------- 工具
 
+def _opinion_rules() -> Any:
+    """延迟导入 D 的意见处理表判据（与 gate_check 同一手法，避免写死包路径）。
+
+    mock 不另写一套三态规则：P5 的意见处置必须和真实链路、单测用同一个算式，
+    否则页面上显示"采纳"、代码里算"待议"，两套真相。
+    """
+    try:
+        from conflict_review import opinions as rules  # type: ignore
+    except ImportError:  # pragma: no cover - 取决于 PYTHONPATH
+        from src.conflict_review import opinions as rules  # type: ignore
+    return rules
+
+
+def _convergence_module() -> Any:
+    """延迟导入 D 的收敛判据（与 gate_check 同一手法）。
+
+    mock 造"不收敛"的讨论数据时，必须用 D 的 judge/decide 就地判，
+    不能自己手写 agreement/converged——否则演示数据与真实链路两套口径。
+    """
+    try:
+        from conflict_review import convergence as cv  # type: ignore
+    except ImportError:  # pragma: no cover - 取决于 PYTHONPATH
+        from src.conflict_review import convergence as cv  # type: ignore
+    return cv
+
 def _idea_text(ctx: StageContext) -> str:
     return str(ctx.artifact_data("idea_card").get("idea_text") or "（缺想法）")
 
 
-def _feature_ids() -> list[str]:
-    return ["FEA-001", "FEA-002", "FEA-003"]
+AGENT_IDS = ("A1", "A2", "A3", "A4", "A5", "A6")
+
+# 规格里一条 features 都没写时的兜底（老 demo 的三条），保证链路不至于空转
+_FALLBACK_FEATURES = [
+    {"feature_id": "FEA-001", "title": "讨论频道的消息收发与存储"},
+    {"feature_id": "FEA-002", "title": "讨论归档与全文检索"},
+    {"feature_id": "FEA-003", "title": "文件与结论的关联登记"},
+]
+
+
+def _spec(ctx: StageContext) -> dict[str, Any]:
+    """P1 把人给的设计规格原样塞进 idea_card.design_spec，这里是唯一的输入源。"""
+    spec = ctx.artifact_data("idea_card").get("design_spec") or {}
+    return spec if isinstance(spec, dict) else {}
+
+
+def _spec_list(ctx: StageContext, key: str) -> list[str]:
+    """取规格里的字符串数组（scope / non_goals / constraints），元素是对象也能吃。"""
+    raw = _spec(ctx).get(key) or []
+    if isinstance(raw, str):
+        raw = [raw]
+    out: list[str] = []
+    for item in raw:
+        if isinstance(item, dict):
+            text = str(item.get("title") or item.get("name") or item.get("text") or "").strip()
+        else:
+            text = str(item).strip()
+        if text:
+            out.append(text)
+    return out
+
+
+def _spec_features(ctx: StageContext) -> list[dict[str, str]]:
+    """把规格的 features 归一成 [{feature_id, title}]。
+
+    规格里可以写字符串（"讨论归档与全文检索"），也可以写对象
+    （{"feature_id": "FEA-007", "title": "..."}）；一条都取不到才退回兜底三条。
+    """
+    raw = _spec(ctx).get("features") or []
+    out: list[dict[str, str]] = []
+    for i, item in enumerate(raw, start=1):
+        if isinstance(item, dict):
+            title = str(item.get("title") or item.get("name") or item.get("feature") or "").strip()
+            fid = str(item.get("feature_id") or item.get("id") or f"FEA-{i:03d}").strip()
+        else:
+            title, fid = str(item).strip(), f"FEA-{i:03d}"
+        if title:
+            out.append({"feature_id": fid, "title": title})
+    return out or [dict(f) for f in _FALLBACK_FEATURES]
+
+
+def _feature_ids(ctx: StageContext) -> list[str]:
+    return [f["feature_id"] for f in _spec_features(ctx)]
+
+
+def _feature_title(ctx: StageContext, fid: str) -> str:
+    for f in _spec_features(ctx):
+        if f["feature_id"] == fid:
+            return f["title"]
+    return fid
 
 
 def _ok(stage: str, artifacts: dict[str, Any], budget: int, events: list[dict[str, Any]] | None = None) -> StageResult:
@@ -195,6 +280,28 @@ def _run_p3(ctx: StageContext) -> StageResult:
         "supplements": [],
         "round_index": round_index,
     }
+
+    if SCENARIO["p3_unconverged"]:
+        # 给 D 的收敛判据喂一份"逐轮僵持"的 rounds[]：四人立场永远是 A1/A3 对 A2/A4 的 2:2，
+        # 一致率 0.5 永远过不了 0.75，翻转为 0、无趋同证据 → decide() 每轮都 continue，
+        # 到第 5 轮（max_rounds）自动 ESCALATE。这是"多轮不收敛 → 交人"路径的演示数据，
+        # 不是编出来的立场——四人各守一个风险视角，本就没有折中方案，正是该交人的情形。
+        # 用 D 的判据模块就地判（与闸门同一套代码），不在这里手写 agreement/converged。
+        cv = _convergence_module()
+        raw_rounds = []
+        for i in range(1, round_index + 1):
+            raw_rounds.append({
+                "round_index": i,
+                "statements": [
+                    {"agent_id": "A1", "stance": "accept", "clauses": ["CON-001"], "quote": f"第{i}轮：范围必须收窄到归档检索"},
+                    {"agent_id": "A2", "stance": "reject", "clauses": ["CON-002"], "quote": f"第{i}轮：外部成员访问必须隔离，不能只做检索"},
+                    {"agent_id": "A3", "stance": "accept", "clauses": ["CON-001"], "quote": f"第{i}轮：同意先跑通最小闭环"},
+                    {"agent_id": "A4", "stance": "reject", "clauses": ["CON-002"], "quote": f"第{i}轮：权限风险没解决就不能收口"},
+                ],
+                "conflicts": ["CFL-001", "CFL-002"],
+                "similarity": 0.4,
+            })
+        minutes["convergence"] = cv.evaluate(raw_rounds)
     arts = {
         "discussion_minutes": make_artifact(minutes, ctx.run_id, "P3", "agents"),
         "conflict_register": make_artifact(
@@ -212,7 +319,8 @@ def _run_p3(ctx: StageContext) -> StageResult:
 # ---------------------------------------------------------------- P4 solution_gen
 
 def run_solution_gen(ctx: StageContext) -> StageResult:
-    ids = _feature_ids()
+    feats = _spec_features(ctx)
+    ids = [f["feature_id"] for f in feats]
     solutions = [
         {"solution_id": "SOL_A", "strategy": "cost_first", "feature_ids": ids, "constraints_ref": "flow.yaml#shared_constraints"},
         {"solution_id": "SOL_B", "strategy": "experience_first", "feature_ids": ids, "constraints_ref": "flow.yaml#shared_constraints"},
@@ -221,11 +329,11 @@ def run_solution_gen(ctx: StageContext) -> StageResult:
     if SCENARIO["p4_mismatch"]:
         solutions[2]["feature_ids"] = ids[:2]  # 扩展优先漏了一个功能 → 违反 C4
 
-    feature_items = [
-        {"feature_id": "FEA-001", "title": "项目内讨论频道", "source_ref": "problem_list:PRB-001"},
-        {"feature_id": "FEA-002", "title": "讨论归档与检索", "source_ref": "problem_list:PRB-002"},
-        {"feature_id": "FEA-003", "title": "文件与结论关联", "source_ref": "problem_list:PRB-003"},
-    ]
+    problem_count = len(ctx.artifact_data("problem_list").get("problems") or [])
+    feature_items = []
+    for i, f in enumerate(feats, start=1):
+        src = f"problem_list:PRB-{i:03d}" if i <= problem_count else f"idea_card:design_spec#{f['feature_id']}"
+        feature_items.append({"feature_id": f["feature_id"], "title": f["title"], "source_ref": src})
     rows = []
     for i, fid in enumerate(ids, start=1):
         rows.append({
@@ -300,6 +408,36 @@ def run_conflict_review(ctx: StageContext) -> StageResult:
             "verdict": "accepted",
             "category": category,
         })
+    if mode == "pass":
+        # 正常流程也要有意见：否则 P7 确认单上"意见处理"永远是空表，评审看起来像没干活。
+        # 两条都不是编的——一条指向已采纳的功能（产物对不上，判不采纳），
+        # 一条指向 P6 才产出的任务卡（P5 无从核对，判待议）。
+        challenges.append({
+            "challenge_id": "CHG-001",
+            "description": "FEA-001 建议改走经验优先的实现路径",
+            "impact_ref": "solution_comparison:FEA-001.adopted",
+            "severity": "major",
+            "consequence": "若按此改，P6 的任务卡与验收标准要整条重写",
+            "category": "solution",
+        })
+        challenges.append({
+            "challenge_id": "CHG-002",
+            "description": "FEA-002 的验收标准写得太虚，判不了做没做完",
+            "impact_ref": "TASK-FEA-002",
+            "severity": "minor",
+            "consequence": "P6 拆卡时写不出 Given-When-Then，验收会流于形式",
+            "category": "solution",
+        })
+
+    # conflict_register 在 P5 会被更新裁决结果，按 flow.yaml 的 output_artifacts 必须回传
+    prev_conflicts = ctx.artifact_data("conflict_register").get("conflicts") or []
+    open_count = sum(1 for c in prev_conflicts if str(c.get("status")) == "open")
+    register = {"conflicts": prev_conflicts, "open_count": open_count}
+
+    # 三态处置由 D 的判据算，mock 不另写一套：页面、单测、真实链路共用同一个算式
+    rules = _opinion_rules()
+    opinions = rules.build_opinions(challenges, ctx.artifact_data("solution_comparison"), register)
+    summary = rules.summarize(opinions, dropped=len(challenges) - len(opinions))
 
     review = {
         "challenges": challenges,
@@ -310,14 +448,14 @@ def run_conflict_review(ctx: StageContext) -> StageResult:
         "blocker_count": 1 if mode == "veto" else 0,
         "reviewer_absent": ["A1"],
         "recuse_reason": "author_must_not_review_own_work",
+        # 意见处理表：P5 定三态，P7 只负责汇总落盘
+        "opinion_handling": opinions,
+        "opinion_summary": summary,
     }
-    # conflict_register 在 P5 会被更新裁决结果，按 flow.yaml 的 output_artifacts 必须回传
-    prev_conflicts = ctx.artifact_data("conflict_register").get("conflicts") or []
-    open_count = sum(1 for c in prev_conflicts if str(c.get("status")) == "open")
     arts = {
         "review_sheet": make_artifact(review, ctx.run_id, "P5", "conflict_review"),
         "conflict_register": make_artifact(
-            {"conflicts": prev_conflicts, "open_count": open_count, "escalated_ids": []},
+            {**register, "escalated_ids": []},
             ctx.run_id, "P5", "conflict_review",
         ),
     }
@@ -326,10 +464,16 @@ def run_conflict_review(ctx: StageContext) -> StageResult:
 
 # ---------------------------------------------------------------- P6 req_builder（含 PM Agent 的 dev_task 分解）
 
-def _dev_tasks() -> list[dict[str, Any]]:
+def _dev_tasks(ctx: StageContext) -> list[dict[str, Any]]:
     """PM Agent（A6）按设计规格分解出的开发任务清单（WBS）。
 
     八项字段与 taskgraph.REQUIRED_FIELDS 对齐：任务号、模块、标题、依赖、工时、负责人、验收、功能追溯。
+
+    分解口径（跟着输入规格走，不再写死）：
+    - 规格里每个功能点拆两张卡：后端实现（2 人天）+ 界面交互（1 人天）；
+    - 后端按功能点先后串成主链（后一个功能挂在前一个后端后面），前端挂在自己后端后面；
+    - 最后补两张横切卡：主链路联调验收（2 人天）+ 接口说明与部署手册（1 人天）；
+    - 单卡工时封顶 2 人天，不会命中 >3 人天的 oversize 否决项。
     """
     def task(tid, title, module, kind, fea, req, role, days, deps, acceptance):
         return {
@@ -347,7 +491,8 @@ def _dev_tasks() -> list[dict[str, Any]]:
         }
 
     if SCENARIO["p6_wide"]:
-        # 六张卡全部互不依赖 → 一个波次并行 6 张，用于验证并行度上限与资源冲突提示（A-15）
+        # 六张卡全部互不依赖 → 一个波次并行 6 张，用于验证并行度上限与资源冲突提示（A-15）。
+        # 这一组是「故意造出来」的测试夹具，不跟规格走，其他场景才按规格分解。
         return [
             task("DEV-101", "账号与登录", "auth", "backend", ["FEA-001"], ["REQ-001"], "dev_backend", 2, [],
                  ["能注册并登录，会话可续"]),
@@ -363,40 +508,56 @@ def _dev_tasks() -> list[dict[str, Any]]:
                  ["主链路脚本可一键跑"]),
         ]
 
-    tasks = [
-        task("DEV-001", "讨论频道的消息收发与存储", "messaging", "backend",
-             ["FEA-001"], ["REQ-001"], "dev_backend", 3, [],
-             ["发送一条讨论后能在该频道读到", "重启服务后历史消息不丢"]),
-        task("DEV-002", "讨论归档与全文检索", "archive", "backend",
-             ["FEA-002"], ["REQ-002"], "dev_backend", 4, ["DEV-001"],
-             ["能按项目归档讨论", "关键词能命中 90 天内的归档"]),
-        task("DEV-003", "讨论列表与详情页", "web-chat", "frontend",
-             ["FEA-001"], ["REQ-001"], "dev_frontend", 3, ["DEV-001"],
-             ["列表按时间倒序", "详情页可回复"]),
-        task("DEV-004", "归档筛选与搜索框", "web-archive", "frontend",
-             ["FEA-002"], ["REQ-002"], "dev_frontend", 2, ["DEV-003", "DEV-002"],
-             ["可按项目与时间筛选", "搜索无结果有兜底提示"]),
-        task("DEV-005", "文件与结论的关联登记", "attachment", "data",
-             ["FEA-003"], ["REQ-003"], "dev_data", 3, ["DEV-001"],
-             ["文件可挂到某条结论上", "关联关系可反查"]),
-        task("DEV-006", "外部成员的可见性边界", "permission", "integration",
-             ["FEA-003"], ["REQ-003"], "dev_integration", 2, ["DEV-005"],
-             ["外部成员看不到内部文件", "越权请求被拒并留痕"]),
-        task("DEV-007", "主链路验收用例", "tests", "test",
-             ["FEA-001", "FEA-002", "FEA-003"], ["REQ-001", "REQ-002", "REQ-003"], "dev_test", 2,
-             ["DEV-004", "DEV-006"],
-             ["主链路脚本全部通过", "失败用例能定位到具体卡"]),
-        task("DEV-008", "接口说明与部署手册", "docs", "docs",
-             ["FEA-001", "FEA-002", "FEA-003"], ["REQ-001", "REQ-002", "REQ-003"], "dev_docs", 1,
-             ["DEV-007"],
-             ["README 能按步骤跑起来", "接口字段与返回码齐全"]),
-    ]
+    feats = _spec_features(ctx)
+    tasks: list[dict[str, Any]] = []
+    backend_chain: list[str] = []
+    frontend_ids: list[str] = []
+
+    for i, f in enumerate(feats, start=1):
+        fid, title = f["feature_id"], f["title"]
+        module = f"fea{i:02d}"
+        dev_id = f"DEV-{2 * i - 1:03d}"    # 后端卡
+        ui_id = f"DEV-{2 * i:03d}"         # 界面卡
+        tasks.append(task(
+            dev_id, f"{title}：后端实现", module, "backend",
+            [fid], [f"REQ-{i:03d}"], "dev_backend", 2,
+            [backend_chain[-1]] if backend_chain else [],
+            [f"「{title}」的主流程在后端可跑通", "接口返回结构与规格描述一致"],
+        ))
+        tasks.append(task(
+            ui_id, f"{title}：界面与交互", module, "frontend",
+            [fid], [f"REQ-{i:03d}"], "dev_frontend", 1,
+            [dev_id],
+            [f"「{title}」在界面上能走完整流程", "空态、失败提示都有兜底"],
+        ))
+        backend_chain.append(dev_id)
+        frontend_ids.append(ui_id)
+
+    all_fea = [f["feature_id"] for f in feats]
+    all_req = [f"REQ-{i:03d}" for i in range(1, len(feats) + 1)]
+    test_id = f"DEV-{2 * len(feats) + 1:03d}"
+    docs_id = f"DEV-{2 * len(feats) + 2:03d}"
+    tasks.append(task(
+        test_id, "主链路联调与验收用例", "tests", "test",
+        all_fea, all_req, "dev_test", 2, frontend_ids,
+        ["主链路脚本全部通过", "失败用例能定位到具体卡"],
+    ))
+    tasks.append(task(
+        docs_id, "接口说明与部署手册", "docs", "docs",
+        all_fea, all_req, "dev_docs", 1, [test_id],
+        ["README 能按步骤跑起来", "接口字段与返回码齐全"],
+    ))
+
     if SCENARIO["p6_uncovered"]:
-        # FEA-003 没有任何任务承接 → 分解漏项
-        for t in tasks:
-            t["feature_refs"] = [f for f in t["feature_refs"] if f != "FEA-003"]
+        # 最后一个功能点没有任何卡承接 → 分解漏项（把它在卡里的追溯改成第一个功能点，
+        # 这样卡的 feature_refs 仍然非空，只会让 every_feature_has_task 失败）
+        miss = feats[-1]["feature_id"]
+        keep = feats[0]["feature_id"]
+        if miss != keep:
+            for t in tasks:
+                t["feature_refs"] = [keep if x == miss else x for x in t["feature_refs"]]
     if SCENARIO["p6_cycle"]:
-        tasks[0]["depends_on"] = ["DEV-008"]  # 001 → 008 → 007 → 004 → 002 → 001，成环
+        tasks[0]["depends_on"] = [tasks[-1]["task_id"]]  # 第一张卡挂到最后一张卡上 → 成环
     return tasks
 
 
@@ -407,16 +568,17 @@ def run_req_builder(ctx: StageContext) -> StageResult:
             adopted.append(row.get("feature_id"))
 
     reqs = []
-    for i, fid in enumerate(adopted or _feature_ids(), start=1):
+    for i, fid in enumerate(adopted or _feature_ids(ctx), start=1):
+        f_title = _feature_title(ctx, fid)
         ac = [] if (SCENARIO["p6_missing_acceptance"] and i == 1) else [{
-            "given": "用户已在项目内",
-            "when": "用户提交一条讨论",
-            "then": "讨论出现在该项目的归档列表中",
+            "given": "用户已完成登录",
+            "when": f"用户使用「{f_title}」这条能力",
+            "then": f"「{f_title}」按规格描述返回预期结果",
         }]
         reqs.append({
             "req_id": f"REQ-{i:03d}",
-            "title": f"承接 {fid} 的需求",
-            "description": f"依据 {fid} 的采纳实现落地",
+            "title": f_title,
+            "description": f"承接 {fid}：{f_title}，按采纳方案的实现口径落地",
             "acceptance_criteria": ac,
             "priority": "must",
             "depends_on": [],
@@ -425,8 +587,9 @@ def run_req_builder(ctx: StageContext) -> StageResult:
         })
 
     rows = []
-    for i, fid in enumerate(_feature_ids(), start=1):
-        covered = [] if (SCENARIO["p6_gap"] and i == 3) else [f"REQ-{i:03d}"]
+    feature_ids = _feature_ids(ctx)
+    for i, fid in enumerate(feature_ids, start=1):
+        covered = [] if (SCENARIO["p6_gap"] and i == len(feature_ids)) else [f"REQ-{i:03d}"]
         rows.append({
             "source_type": "feature",
             "source_id": fid,
@@ -442,10 +605,10 @@ def run_req_builder(ctx: StageContext) -> StageResult:
         "coverage_rate": round((len(rows) - gap_count) / len(rows), 3),
     }
     dev_tasks = {
-        "tasks": _dev_tasks(),
+        "tasks": _dev_tasks(ctx),
         "source_ref": "idea_card:design_spec",
         "decomposition_by": "A6/pm_agent",
-        "note": "开发任务清单（WBS），与 §4.1 的执行卡 T-P1-01…T-P7-02 不是同一套",
+        "note": "开发任务清单（WBS），按设计规格的 features 逐条分解，与 §4.1 的执行卡 T-P1-01…T-P7-02 不是同一套",
     }
     arts = {
         "requirement_spec": make_artifact(
@@ -479,6 +642,10 @@ def run_baseline_mgr(ctx: StageContext) -> StageResult:
         "signed_at": now_iso() if signed else None,
         "frozen": bool(signed and SCENARIO["p7_frozen"]),
     }
+    # P5 定的三态在这里落盘；P7 不重新判，只汇总
+    review_data = ctx.artifact_data("review_sheet")
+    opinions = review_data.get("opinion_handling") or []
+    opinion_summary = review_data.get("opinion_summary") or _opinion_rules().summarize(opinions)
     sheet = {
         "run_id": ctx.run_id,
         "requirements": len(req_ids),
@@ -489,11 +656,19 @@ def run_baseline_mgr(ctx: StageContext) -> StageResult:
         "total_days": sched.get("total_days"),
         "critical_path": (sched.get("critical_path") or {}).get("task_ids") or [],
         "parallel_width": sched.get("max_wave_width_actual"),
-        "opinions": [],
+        "opinions": opinion_summary,
     }
     arts = {
         "opinion_handling": make_artifact(
-            {"opinions": [], "note": "P5 意见在 P7 由 F 汇总处理（通过/驳回/待定）"},
+            {
+                "opinions": opinions,
+                "summary": opinion_summary,
+                "note": (
+                    "三态由 P5 按产物复算（D 的 opinions.py），P7 只汇总落盘"
+                    if opinions
+                    else "本次运行 P5 没有产出意见（无质疑或质疑未过受理门）"
+                ),
+            },
             ctx.run_id, "P7", "baseline_mgr",
         ),
         "confirmation_sheet": make_artifact(sheet, ctx.run_id, "P7", "baseline_mgr"),

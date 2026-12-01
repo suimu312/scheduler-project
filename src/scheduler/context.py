@@ -78,8 +78,12 @@ STAGE_OUTPUTS: dict[str, list[str]] = {
 # ---------------------------------------------------------------- 基础工具
 
 def now_iso() -> str:
-    """ISO 8601（+08:00），与产物 meta.created_at 口径一致。"""
-    return datetime.datetime.now(TZ).replace(microsecond=0).isoformat()
+    """ISO 8601（+08:00）毫秒精度：事件流与 spans 的 ts 都走这里。
+
+    不再截到整秒——一秒的量化会把同阶段内的先后顺序和 stage.enter→exit 的
+    停留时长抹平（OBS-02 的 quantized 就是被这个截断逼出来的）。
+    """
+    return datetime.datetime.now(TZ).isoformat(timespec="milliseconds")
 
 
 def new_run_id(seq: int = 1) -> str:
@@ -237,9 +241,10 @@ class RunEvent:
     actor: str
     payload_ref: str = ""
     budget_used: int = 0
+    detail: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out = {
             "event_id": self.event_id,
             "run_id": self.run_id,
             "ts": self.ts,
@@ -249,6 +254,9 @@ class RunEvent:
             "payload_ref": self.payload_ref,
             "budget_used": self.budget_used,
         }
+        if self.detail:
+            out["detail"] = dict(self.detail)
+        return out
 
 
 @dataclass
@@ -264,10 +272,17 @@ class StageContext:
     ledger: BudgetLedger
     constraints: list[str] = field(default_factory=list)
     human_decisions: list[dict[str, Any]] = field(default_factory=list)
+    llm: Any = None  # LLMGateway：模型"注入口"，由 Runtime 统一实例化并计数
 
     def artifact_data(self, name: str) -> dict[str, Any]:
         art = self.artifacts.get(name) or {}
         return art.get("data") or {}
+
+    def ask(self, agent_id: str, prompt: str) -> str:
+        """模块调模型的唯一姿势：走 Gateway 计数，不在这里记账、不自己调 SDK。"""
+        if self.llm is None:
+            raise RuntimeError("本阶段没有注入 LLM 网关（Runtime 未初始化 llm）")
+        return self.llm.call(agent_id, prompt, self.stage)
 
 
 @dataclass
@@ -294,7 +309,11 @@ DEFAULT_BUDGET: dict[str, Any] = {
 }
 
 DEFAULT_LIMITS: dict[str, Any] = {
-    "max_discussion_rounds": 3,
+    # P3 讨论：轮次只当兜底，收敛由 D 的 convergence 判据决定（见 conflict_review/convergence.py）
+    "max_discussion_rounds": 5,
+    "min_discussion_rounds": 3,
+    "agreement_threshold": 0.75,
+    "clause_jaccard": 0.6,
     "max_task_rounds": 3,
     "max_p5_revisions": 3,
     "max_reworks": 2,
@@ -320,11 +339,14 @@ class RunConfig:
     flow_ref: str = "flow.yaml"
     gate_ref: str = "gate_rule.yaml"
     agent_ref: str = "../agents/agent_config.yaml"
+    task_kinds_ref: str = "task_kinds.yaml"
     budget: dict[str, Any] = field(default_factory=lambda: dict(DEFAULT_BUDGET))
     limits: dict[str, Any] = field(default_factory=lambda: dict(DEFAULT_LIMITS))
     seed: int = 42
     run_root: str = "runs"
     provider: str = "mock"  # mock | real：决定模块来源（mock 用于离线跑通状态机）
+    llm_provider: str = "offline"  # offline | agents | 自登记名：决定模型来源（见 llm_gateway）
+    parent_run_id: str | None = None  # fork 重跑时指向父运行实例
 
     @property
     def global_llm_calls(self) -> int:
@@ -350,11 +372,14 @@ class RunConfig:
             flow_ref=str(obj.get("flow_ref", "flow.yaml")),
             gate_ref=str(obj.get("gate_ref", "gate_rule.yaml")),
             agent_ref=str(obj.get("agent_ref", "../agents/agent_config.yaml")),
+            task_kinds_ref=str(obj.get("task_kinds_ref", "task_kinds.yaml")),
             budget=budget,
             limits=limits,
             seed=int(obj.get("seed", 42)),
             run_root=str(obj.get("run_root", "runs")),
             provider=str(obj.get("provider", "mock")),
+            llm_provider=str(obj.get("llm_provider", "offline")),
+            parent_run_id=obj.get("parent_run_id"),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -366,11 +391,14 @@ class RunConfig:
             "flow_ref": self.flow_ref,
             "gate_ref": self.gate_ref,
             "agent_ref": self.agent_ref,
+            "task_kinds_ref": self.task_kinds_ref,
             "budget": self.budget,
             "limits": self.limits,
             "seed": self.seed,
             "run_root": self.run_root,
             "provider": self.provider,
+            "llm_provider": self.llm_provider,
+            "parent_run_id": self.parent_run_id,
         }
 
 
@@ -391,6 +419,8 @@ class RunState:
     pending: dict[str, Any] = field(default_factory=dict)
     termination_reason: str | None = None
     updated_at: str = field(default_factory=now_iso)
+    commands: list[dict[str, Any]] = field(default_factory=list)
+    parent_run_id: str | None = None
 
     def touch(self) -> None:
         self.updated_at = now_iso()
@@ -410,6 +440,8 @@ class RunState:
             "pending": dict(self.pending),
             "termination_reason": self.termination_reason,
             "updated_at": self.updated_at,
+            "commands": list(self.commands),
+            "parent_run_id": self.parent_run_id,
         }
 
     @classmethod
@@ -428,6 +460,8 @@ class RunState:
             pending=dict(obj.get("pending") or {}),
             termination_reason=obj.get("termination_reason"),
             updated_at=str(obj.get("updated_at") or now_iso()),
+            commands=list(obj.get("commands") or []),
+            parent_run_id=obj.get("parent_run_id"),
         )
 
 

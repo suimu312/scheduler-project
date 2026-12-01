@@ -10,12 +10,15 @@
     python -m src.scheduler.cli selfcheck
 
 离线跑通用 --provider mock（默认）；接真实模块用 --provider real。
+模型来源用 --llm-provider 选：offline（默认，不联网）/ agents（组员 B 的 HttpModel，
+读 B_MODEL_ENDPOINT）/ 代码里 register_provider 登记的名字。换模型不改流程代码。
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -24,8 +27,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_RUN_ROOT = REPO_ROOT / "runs"
 
 from . import mocks  # noqa: E402
+from .commands import COMMAND_ACTIONS, apply_command, issue_command  # noqa: E402
 from .context import RunConfig, RunState, now_iso  # noqa: E402
-from .events import replay as replay_events  # noqa: E402
+from .events import EventEmitter, replay as replay_events  # noqa: E402
 from .human_gate import apply_human_decision, resolve_after_decision  # noqa: E402
 from .statemachine import ConfigError, Runtime  # noqa: E402
 from .store import RunStore  # noqa: E402
@@ -34,6 +38,7 @@ SCENARIOS: dict[str, dict[str, Any]] = {
     "happy": {},
     "p3_escalate": {"conflict_escalate": True},
     "p3_open": {"conflict_open_rounds": 2},
+    "p3_unconverged": {"p3_unconverged": True, "p3_burn": 2},
     "p4_mismatch": {"p4_mismatch": True},
     "p5_stddev": {"p5_mode": "stddev", "p5_category": "solution"},
     "p5_requirement": {"p5_mode": "low_total", "p5_category": "requirement"},
@@ -96,6 +101,18 @@ def _load_config(run_id: str, run_root: Path) -> RunConfig:
     return RunConfig.from_dict(json.loads(path.read_text(encoding="utf-8")))
 
 
+def _coerce_limit(value: str) -> Any:
+    """--limit KEY=VALUE：尽量转 int/float，其余按字符串；阈值默认走 context.DEFAULT_LIMITS。"""
+    try:
+        return int(value)
+    except ValueError:
+        pass
+    try:
+        return float(value)
+    except ValueError:
+        return value
+
+
 def _new_config(args: argparse.Namespace, run_root: Path) -> RunConfig:
     cfg = RunConfig(
         run_id=args.run_id,
@@ -106,9 +123,17 @@ def _new_config(args: argparse.Namespace, run_root: Path) -> RunConfig:
         agent_ref=str(REPO_ROOT / "src" / "agents" / "agent_config.yaml"),
         run_root=str(run_root),
         provider=args.provider,
+        llm_provider=getattr(args, "llm_provider", "offline") or "offline",
     )
+    if getattr(args, "task_kinds", None):
+        cfg.task_kinds_ref = str(args.task_kinds)
     if args.budget:
         cfg.budget["global_llm_calls"] = int(args.budget)
+    for pair in getattr(args, "limit", []) or []:
+        if "=" not in pair:
+            raise SystemExit(f"--limit 格式应为 KEY=VALUE：{pair}")
+        key, _, raw = pair.partition("=")
+        cfg.limits[key.strip()] = _coerce_limit(raw.strip())
     return cfg
 
 
@@ -116,6 +141,10 @@ def _new_config(args: argparse.Namespace, run_root: Path) -> RunConfig:
 
 def cmd_start(args: argparse.Namespace) -> int:
     run_root = Path(args.run_root)
+    if getattr(args, "llm_endpoint", None):
+        os.environ["B_MODEL_ENDPOINT"] = args.llm_endpoint
+    if getattr(args, "llm_token", None):
+        os.environ["B_MODEL_TOKEN"] = args.llm_token
     cfg = _new_config(args, run_root)
     spec: dict[str, Any] = {}
     if getattr(args, "design_spec", None):
@@ -186,6 +215,44 @@ def cmd_human(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_command(args: argparse.Namespace) -> int:
+    """服务端命令：pause / comment / retry_task，issued 与 applied 成对落事件。"""
+    run_root = Path(args.run_root)
+    cfg = _load_config(args.run_id, run_root)
+    store = RunStore(run_root)
+    state = store.load_state(args.run_id)
+    if state is None:
+        raise SystemExit(f"运行实例 {args.run_id} 不存在")
+
+    cmd = issue_command(
+        state,
+        args.action,
+        target=args.task or "",
+        note=args.note or "",
+        by=args.by,
+    )
+    emitter = EventEmitter(store, args.run_id, state.ledger.global_used)
+    emitter.emit(
+        "command.issued",
+        stage=state.phase,
+        actor=args.by,
+        payload_ref=args.action,
+        detail={"command_id": cmd["command_id"], "target": cmd["target"], "note": cmd["note"]},
+    )
+    effect = apply_command(store, cfg, state, cmd)
+    store.save_state(state)
+    emitter.emit(
+        "command.applied",
+        stage=state.phase,
+        actor="scheduler",
+        payload_ref=args.action,
+        detail={"command_id": cmd["command_id"], "effect": effect},
+    )
+    hint = "retry_task 已 fork 新运行，用 resume --run-id <fork_run_id> 继续" if cmd["fork_run_id"] else "执行 resume 继续"
+    print(_dump({"command": cmd, "effect": effect, "hint": hint}))
+    return 0
+
+
 def cmd_resume(args: argparse.Namespace) -> int:
     args.scenario = getattr(args, "scenario", None)
     return cmd_run(args)
@@ -253,12 +320,19 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--run-id", default=f"R{now_iso()[:10].replace('-', '')}")
     s.add_argument("--author", default="user")
     s.add_argument("--provider", default="mock", choices=["mock", "real"])
+    s.add_argument("--llm-provider", default="offline", choices=["offline", "agents", "ark"],
+                   help="模型来源：offline 不联网；agents 用 B 的 HttpModel；ark 用 Chat Completions（ARK/LLM_* 环境变量）")
+    s.add_argument("--llm-endpoint", default=None, help="模型网关地址（等价 B_MODEL_ENDPOINT）")
+    s.add_argument("--llm-token", default=None, help="模型网关 token（等价 B_MODEL_TOKEN）")
     s.add_argument("--budget", type=int, default=None, help="全局 LLM 调用上限，默认 30")
+    s.add_argument("--limit", action="append", default=[], metavar="KEY=VALUE",
+                   help="覆盖运行阈值（可多次），如 --limit score_pass=85 --limit max_discussion_rounds=5")
+    s.add_argument("--task-kinds", default=None, help="任务类型清单配置文件（默认 src/scheduler/task_kinds.yaml）")
     s.set_defaults(func=cmd_start)
 
     r = sub.add_parser("run", help="跑到阻塞点")
     r.add_argument("--run-id", required=True)
-    r.add_argument("--until", default=None, choices=["P1", "P2", "P3", "P4", "P5", "P6", "P7"])
+    r.add_argument("--until", default=None, help="跑到指定阶段为止；阶段名以 flow.yaml 为准")
     r.add_argument("--max-steps", type=int, default=None)
     r.add_argument("--scenario", default=None, help=f"mock 场景：{sorted(SCENARIOS)}")
     r.add_argument("--script", default=None, help="人工动作脚本 JSON 路径")
@@ -275,6 +349,14 @@ def build_parser() -> argparse.ArgumentParser:
     h.add_argument("--payload", default="")
     h.add_argument("--by", default="user")
     h.set_defaults(func=cmd_human)
+
+    c = sub.add_parser("command", help="服务端命令：pause / comment / retry_task")
+    c.add_argument("--run-id", required=True)
+    c.add_argument("--action", required=True, choices=list(COMMAND_ACTIONS))
+    c.add_argument("--task", default="", help="retry_task 时指定被重试的任务号")
+    c.add_argument("--note", default="")
+    c.add_argument("--by", default="user")
+    c.set_defaults(func=cmd_command)
 
     rs = sub.add_parser("resume", help="人为动作后继续跑")
     rs.add_argument("--run-id", required=True)
