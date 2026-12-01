@@ -1,0 +1,87 @@
+{
+  "run_id": "FORK-A",
+  "status": "waiting_human",
+  "phase": "HUMAN_GATE",
+  "round_index": 1,
+  "artifacts_index": {
+    "idea_card": "artifacts/idea_card.json",
+    "problem_list": "artifacts/problem_list.json",
+    "convocation_table": "artifacts/convocation_table.json",
+    "discussion_minutes": "artifacts/discussion_minutes.json",
+    "conflict_register": "artifacts/conflict_register.json",
+    "solution_comparison": "artifacts/solution_comparison.json",
+    "solutions": "artifacts/solutions.json",
+    "review_sheet": "artifacts/review_sheet.json",
+    "requirement_spec": "artifacts/requirement_spec.json",
+    "coverage_matrix": "artifacts/coverage_matrix.json",
+    "dev_task_list": "artifacts/dev_task_list.json",
+    "opinion_handling": "artifacts/opinion_handling.json",
+    "confirmation_sheet": "artifacts/confirmation_sheet.json",
+    "baseline": "artifacts/baseline.json",
+    "schedule": "artifacts/schedule.json"
+  },
+  "ledger": {
+    "global_limit": 60,
+    "global_used": 20,
+    "per_stage_limit": {
+      "P1": 0,
+      "P2": 4,
+      "P3": 12,
+      "P4": 6,
+      "P5": 8,
+      "P6": 4,
+      "P7": 2
+    },
+    "per_stage_used": {
+      "P1": 0,
+      "P2": 3,
+      "P3": 4,
+      "P4": 4,
+      "P5": 5,
+      "P6": 3,
+      "P7": 1
+    },
+    "rounds": {},
+    "rework_count": 0,
+    "p5_revision_count": 0
+  },
+  "constraints": [],
+  "last_gate_verdict": {
+    "gate_id": "G_P7_BASELINE",
+    "from": "P7",
+    "to": "BASELINE_FROZEN",
+    "action": "wait_human",
+    "reason": "await_human_sign",
+    "checks": [],
+    "transition": {
+      "type": "wait_human",
+      "reason": "await_human_sign"
+    },
+    "evaluated_at": "2026-12-01T11:49:23+08:00"
+  },
+  "human_decisions": [],
+  "guard_signals": [],
+  "pending": {
+    "from": "P7",
+    "to": "BASELINE_FROZEN",
+    "gate_id": "G_P7_BASELINE",
+    "reason": "await_human_sign"
+  },
+  "termination_reason": null,
+  "updated_at": "2026-12-01T11:49:47+08:00",
+  "commands": [
+    {
+      "command_id": "CMD-001",
+      "run_id": "FORK-A",
+      "action": "retry_task",
+      "target": "DEV-005",
+      "note": "重跑该卡：并排对比 fork",
+      "issued_by": "user",
+      "issued_at": "2026-12-01T11:49:47+08:00",
+      "status": "applied",
+      "applied_at": "2026-12-01T11:49:47+08:00",
+      "fork_run_id": "FORK-A.fork.1"
+    }
+  ],
+  "parent_run_id": null
+}

@@ -19,6 +19,7 @@ from typing import Any
 METRICS: tuple[tuple[str, str, str | None], ...] = (
     ("运行状态", "status", None),
     ("阶段", "phase", None),
+    ("父运行", "parent_run_id", None),
     ("模型来源", "provider", None),
     ("产物数", "artifact_count", "high"),
     ("事件数", "event_count", "high"),
@@ -110,6 +111,7 @@ def collect_run(run_dir: Path) -> dict[str, Any]:
         "run_id": run_dir.name,
         "status": state.get("status") or "—",
         "phase": state.get("phase") or "—",
+        "parent_run_id": state.get("parent_run_id") or "—",
         "provider": f"{config.get('provider', '—')} / {config.get('llm_provider', '—')}",
         "artifact_count": len(artifacts),
         "event_count": len(events),
