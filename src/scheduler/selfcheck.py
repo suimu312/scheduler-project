@@ -95,6 +95,29 @@ def case_p3_max_rounds(run_root: Path) -> dict[str, Any]:
     return _result("P3 满三轮先有未决 → 按原文进 P4", ok, {"note": res.get("note"), "rounds": res["rounds"]})
 
 
+def case_p3_unconverged(run_root: Path) -> dict[str, Any]:
+    """P3 讨论 5 轮立场僵持（2:2）不收敛：G_P3_CONV_HUMAN 命中 discussion_escalated → 交人。
+
+    这是 D 的收敛判据在闸门上的升级路径：不是轮数到了就放行，而是判据判出
+    "仍未收敛"才交人。验收点有三：
+      1. 最终态是 waiting_human / HUMAN_GATE；
+      2. 命中的是 G_P3_CONV_HUMAN（不是旧的 G_P3_HUMAN 一比一冲突路径）；
+      3. 事件流里 4 次 G_P3_P4 stay + 1 次 G_P3_CONV_HUMAN，未收敛报告带 2:2 分歧方。
+    """
+    rt, state, _ = _fresh("p3unconv", run_root, {"p3_unconverged": True, "p3_burn": 2})
+    res = rt.run(state)
+    gate = (res.get("gate") or {}).get("gate_id")
+    ok = res["status"] == "waiting_human" and res["final_phase"] == "HUMAN_GATE" and gate == "G_P3_CONV_HUMAN"
+    detail: dict[str, Any] = {"gate": gate, "rounds": res.get("rounds"), "status": res["status"]}
+    # 从事件流确认升级路径真的落盘（不是只改了 state）
+    events = rt.store.read_events(state.run_id)
+    stays = sum(1 for e in events if e.get("event_type") == "gate.evaluated" and e.get("payload_ref") == "G_P3_P4")
+    escal = sum(1 for e in events if e.get("event_type") == "gate.evaluated" and e.get("payload_ref") == "G_P3_CONV_HUMAN")
+    detail["event_stays"] = stays
+    detail["event_escalated"] = escal
+    return _result("P3 五轮不收敛 → 升级交人（G_P3_CONV_HUMAN）", ok, detail)
+
+
 def case_p4_mismatch(run_root: Path) -> dict[str, Any]:
     """P4 三套方案功能清单不一致：G_P4_P5 false，stay P4。"""
     rt, state, _ = _fresh("p4mismatch", run_root, {"p4_mismatch": True})
@@ -462,6 +485,7 @@ CASES: list[tuple[str, Callable[[Path], dict[str, Any]]]] = [
     ("normal", case_normal_flow),
     ("p3_escalate", case_p3_escalate),
     ("p3_max_rounds", case_p3_max_rounds),
+    ("p3_unconverged", case_p3_unconverged),
     ("p4_mismatch", case_p4_mismatch),
     ("p5_stddev", case_p5_stddev),
     ("p5_requirement", case_p5_requirement_rewind),

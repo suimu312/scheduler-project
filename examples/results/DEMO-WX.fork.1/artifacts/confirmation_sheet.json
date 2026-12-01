@@ -1,0 +1,36 @@
+{
+  "meta": {
+    "schema_version": "1.0",
+    "run_id": "DEMO-WX",
+    "stage": "P7",
+    "produced_by": "baseline_mgr",
+    "created_at": "2026-12-01T11:49:50.336+08:00"
+  },
+  "data": {
+    "run_id": "DEMO-WX",
+    "requirements": 3,
+    "coverage_rate": 1.0,
+    "gap_count": 0,
+    "tasks": 8,
+    "waves": 6,
+    "total_days": 10.0,
+    "critical_path": [
+      "DEV-001",
+      "DEV-003",
+      "DEV-005",
+      "DEV-006",
+      "DEV-007",
+      "DEV-008"
+    ],
+    "parallel_width": 2,
+    "opinions": {
+      "total": 2,
+      "ACCEPTED": 0,
+      "REJECTED": 1,
+      "PENDING": 1,
+      "dropped_unfixable": 0,
+      "unhandled": false
+    }
+  },
+  "extensions": {}
+}

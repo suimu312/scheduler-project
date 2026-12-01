@@ -51,9 +51,10 @@ signals:
     status: implemented
     status_note: baseline_pending
     impl: "src/observability/signals.py:stage_dwell（取样器 tools/stage_baseline.py，离线算基线）"
-    blocked_by: "判定式可执行、已过 FI-08；但真实 P95 基线立不住——事件 ts 精度为秒（context.now_iso 截掉微秒），
-      mock 运行又都在同一秒内结束，31 个 run / 210 个样本只取到 0 与 1000ms 两个值，7 个阶段全部不可用。
-      故当前一律走 fallback_ceiling（10 分钟）兜底，结论里标 basis=fallback_ceiling。"
+    blocked_by: "判定式可执行、已过 FI-08；真实 P95 基线尚未立起——时间戳截秒问题已由 A 在 PR #25 修复
+      （now_iso 改 timespec=milliseconds），但 runs/ 里的历史样本仍是旧秒级口径生成的，重扫也还是 0/1000 两个值。
+      要立起有分辨力的基线，得用毫秒口径新跑一批 run 再扫。在那之前走 fallback_ceiling（10 分钟）兜底，
+      结论里标 basis=fallback_ceiling。"
     evidence:
       source: events
       filter: "event_type in ('stage.enter', 'stage.exit')，按阶段 FIFO 配对"

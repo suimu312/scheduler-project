@@ -74,7 +74,7 @@
       "type": "freeze",
       "reason": "baseline_signed"
     },
-    "evaluated_at": "2026-11-24T10:08:06+08:00"
+    "evaluated_at": "2026-12-01T11:49:50.357+08:00"
   },
   "human_decisions": [
     {
@@ -85,14 +85,14 @@
       "reason": "",
       "payload_ref": "",
       "decided_by": "script",
-      "decided_at": "2026-11-24T10:08:06+08:00",
+      "decided_at": "2026-12-01T11:49:50.324+08:00",
       "consumed": true
     }
   ],
   "guard_signals": [],
   "pending": {},
   "termination_reason": "baseline_signed",
-  "updated_at": "2026-11-24T10:13:21+08:00",
+  "updated_at": "2026-12-01T11:49:50.369+08:00",
   "commands": [],
   "parent_run_id": null
 }

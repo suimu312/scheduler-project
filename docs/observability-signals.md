@@ -98,10 +98,15 @@ OBS-02 就是 `implemented` + `baseline_pending`——代码能跑、注入能�
 python tools/stage_baseline.py            # 31 个 run、210 个样本
 ```
 
-结果：7 个阶段、**0 个基线可用**。原因是两个叠在一起——
+结果（截至 A 修复时间戳前）：7 个阶段、**0 个基线可用**。原因是两个叠在一起——
 
-1. `context.now_iso()` 里 `replace(microsecond=0)` 把亚秒截掉了，事件 `ts` 的真实精度是 1 秒；
+1. `context.now_iso()` 当时用 `replace(microsecond=0)` 把亚秒截掉，事件 `ts` 的真实精度只有 1 秒；
 2. mock 运行整条链路都在同一秒内跑完，于是停留时长只取到 `0` 与 `1000` 两个值。
+
+**这两条现已修复**：A 在 PR #25 把 `now_iso()` 改成 `isoformat(timespec="milliseconds")`，
+事件流与 spans 的 `ts` 都保留毫秒精度。重跑 `python tools/stage_baseline.py` 就能立起有
+分辨力的 P95，OBS-02 从 `baseline_pending` 自动转正。下面保留当时判据层的三段式保护，
+是因为"基线不可用"仍是常态（新跑一批 run 前没历史样本），不是一次修完就永远不触发。
 
 `2 × p95` 在 `p95 = 1000` 时是 2 秒，在 `p95 = 0` 时是 0——后者会让任何一次停留都算"超时"，
 这不是判据，是除法事故。所以判定层做了三道保护：`p95 <= 0` 不用、样本少于 5 个不用、
@@ -258,20 +263,21 @@ yaml 里标了 `status: unusable` 的照办不重算；三条都挡回时走 10 
 `wave`），完成或失败时发 `task.completed` / `task.failed`（带 `task_id` / `status` / `attempt`）。
 补上之后 OBS-03 的 fixture 注入就能换成真实链路检出。
 
-### 缺陷 7：事件时间戳精度只有秒，OBS-02 的基线因此立不住（A 修，1 行）
+### 缺陷 7：事件时间戳精度只有秒，OBS-02 的基线因此立不住（已由 A 在 PR #25 修复）
 
-`src/scheduler/context.py:80` 的 `now_iso()` 结尾是 `.replace(microsecond=0)`。
+`src/scheduler/context.py` 的 `now_iso()` 原本结尾是 `.replace(microsecond=0)`。
 同一份口径也用在产物 `meta.created_at` 上，本意是"时间别带一堆没用的微秒"，
 但对事件流来说，这等于**把所有时间测量都做成了 1 秒一格的刻度尺**。
 `stage_baseline.py` 扫 31 个 run、210 个样本，只取到 0 与 1000 两个值就是直接后果。
 
-修法（二选一）：
-- `now_iso()` 去掉 `replace(microsecond=0)`，全仓时间戳一起变毫秒精度（**推荐**，改动最小）；
-- 或给事件单独开一个 `now_iso_precise()`，产物 meta 仍用秒级——但这样两套时间口径又要人记。
+**已修复**：A 把 `now_iso()` 改成 `datetime.now(TZ).isoformat(timespec="milliseconds")`，
+事件流与 spans 的 `ts` 现在都保留毫秒精度。重跑 `python tools/stage_baseline.py` 就能
+算出有分辨力的 P95，OBS-02 从 `baseline_pending` 自动转正，**判定代码一行都不用改**
+（这是把基线做成外部输入的好处）。
 
-补上之后 `python tools/stage_baseline.py` 就能算出有分辨力的 P95，OBS-02 从
-`baseline_pending` 自动转正，**判定代码一行都不用改**（这是把基线做成外部输入的好处）。
-在补上之前，OBS-02 只能按 10 分钟兜底判，别把它说成"按历史 P95 判的"。
+> 尚未重跑取样器的原因：`runs/` 里的历史 run 全是用旧秒级口径生成的，即便重跑也还是
+> 那些 0/1000 的旧样本。要立起新基线，得用毫秒口径**新跑一批 run** 再扫。在这之前，
+> OBS-02 仍按 10 分钟兜底判，别把它说成"按历史 P95 判的"。
 
 另一个顺带发现：`stage.enter` 有 1 处没有配对的 `stage.exit`（`unclosed=1`）。
 判定层把它计数报出来而不是猜一个时长，但这种缺口在演示"全链路可回溯"时会被追问，建议一并查。
@@ -281,7 +287,45 @@ yaml 里标了 `status: unusable` 的照办不重算；三条都挡回时走 10 
 ## 七、汇总口径（汇报时直接念这一句）
 
 > 判据层定义了 10 条信号，全部可复算、不调模型，其中 5 条已写成可执行函数（另有 2 条复用既有纯函数）；
-> 已用 7 例故障注入验证，7 例全部检出、零误报、单例判定耗时 0.5 ms 以内；
+> 已用 8 例故障注入验证，8 例全部检出、零误报、单例判定耗时 0.5 ms 以内；
 > 同时在验证过程中发现 7 处口径或埋点问题，已定位到具体函数与修法。
 > 其中 OBS-02 要单独说明：判定式可执行，但基线受限于事件时间戳的秒级精度而立不住，
 > 当前走兜底上限并自动标注 `basis=fallback_ceiling`。
+
+---
+
+## 八、两条"闸门升级"的验收演示（D 门 2 配套的证据）
+
+判据写得对不对，最终要看**闸门会不会按它动**。这里给两条可复现的演示 run，
+分别对应清单里「G_P5_HUMAN 升级判据可复算」与「意见处理表三态已合」的验收证据。
+
+### 8.1 P3 多轮不收敛 → 升级交人（`G_P3_CONV_HUMAN`）
+
+场景 `p3_unconverged`（`src/scheduler/cli.py`）造一场"四人立场永远 2:2 僵持"的讨论，
+一致率恒为 0.5、翻转为 0、无趋同证据 → 每轮都判 `continue`，第 5 轮 `decide()` 判 `ESCALATE`。
+
+```bash
+python -m src.scheduler.cli start --run-id DEMO-UNCONV --idea "小团队讨论记录与结论归档检索系统"
+python -m src.scheduler.cli run --run-id DEMO-UNCONV --scenario p3_unconverged --max-steps 60
+```
+
+验收点（`runs/DEMO-UNCONV/` 已有成品）：
+
+- `state.json` 落 `phase=HUMAN_GATE` / `status=waiting_human`，`gate.gate_id=G_P3_CONV_HUMAN`，
+  `reason=discussion_unconverged`；
+- `events.jsonl` 里 **4 次 `G_P3_P4`（stay）+ 1 次 `G_P3_CONV_HUMAN`**，证明升级路径真落盘，
+  不是只改了 state；
+- `discussion_minutes.convergence` 五件套齐全：`rounds`（5 轮）/ `decision=escalate` /
+  `curve=[0.5×5]` / `limits` / `report`（未收敛报告带 2:2 分歧方 A2、A4 与卡住的 CFL-001/002）。
+
+这也被收进回归：`src/scheduler/selfcheck.py:case_p3_unconverged`，`python -m src.scheduler.selfcheck`
+现在 21 条全绿，改坏判据或闸门接线会立刻红。
+
+### 8.2 意见处理表三态（`review_sheet.opinion_handling`）
+
+三态判据实现在 `src/conflict_review/opinions.py`，mock 模式也走同一套（`mocks.run_conflict_review`），
+离线快照 `examples/results/OPIN-D/artifacts/opinion_handling.json` 有 2 条成品：
+`R-001`（REJECTED，FEA-001 已采纳 SOL_B，意见与产物不符）/ `R-002`（PENDING，P5 尚查不到 TASK 卡）。
+详见 `docs/review-conflict.md` §3.1.1（已把旧的"空表"提醒改为实现落点）。
+
+> 演示注意：`OPIN-D` 故意停在 `waiting_human`，用于展示意见处理表与确认单，不是没跑完。

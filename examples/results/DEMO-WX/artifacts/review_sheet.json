@@ -4,10 +4,27 @@
     "run_id": "DEMO-WX",
     "stage": "P5",
     "produced_by": "conflict_review",
-    "created_at": "2026-11-24T10:08:06+08:00"
+    "created_at": "2026-12-01T11:49:50.233+08:00"
   },
   "data": {
-    "challenges": [],
+    "challenges": [
+      {
+        "challenge_id": "CHG-001",
+        "description": "FEA-001 建议改走经验优先的实现路径",
+        "impact_ref": "solution_comparison:FEA-001.adopted",
+        "severity": "major",
+        "consequence": "若按此改，P6 的任务卡与验收标准要整条重写",
+        "category": "solution"
+      },
+      {
+        "challenge_id": "CHG-002",
+        "description": "FEA-002 的验收标准写得太虚，判不了做没做完",
+        "impact_ref": "TASK-FEA-002",
+        "severity": "minor",
+        "consequence": "P6 拆卡时写不出 Given-When-Then，验收会流于形式",
+        "category": "solution"
+      }
+    ],
     "scores": [
       {
         "dimension": "completeness",
@@ -47,7 +64,63 @@
     "reviewer_absent": [
       "A1"
     ],
-    "recuse_reason": "author_must_not_review_own_work"
+    "recuse_reason": "author_must_not_review_own_work",
+    "opinion_handling": [
+      {
+        "id": "R-001",
+        "author": "A4",
+        "target": "FEA-001",
+        "target_ref": "solution_comparison:FEA-001.adopted",
+        "problem": "FEA-001 建议改走经验优先的实现路径",
+        "impact": "FEA-001",
+        "if_unfixed": "若按此改，P6 的任务卡与验收标准要整条重写",
+        "severity": "MAJOR",
+        "verdict": "REJECTED",
+        "verdict_label": "不采纳",
+        "reason": "FEA-001 在方案对比里已采纳 SOL_B（候选 3 个），意见与产物不符",
+        "evidence": {
+          "checked": "rows[FEA-001].adopted",
+          "actual": "SOL_B",
+          "expected": "空"
+        },
+        "challenge_id": "CHG-001",
+        "category": "solution",
+        "action": "无需回炉；留档备查，答辩时可作为「意见被证伪」的证据",
+        "handled_by": "A3",
+        "stage": "P5"
+      },
+      {
+        "id": "R-002",
+        "author": "A4",
+        "target": "TASK-FEA-002",
+        "target_ref": "TASK-FEA-002",
+        "problem": "FEA-002 的验收标准写得太虚，判不了做没做完",
+        "impact": "TASK-FEA-002",
+        "if_unfixed": "P6 拆卡时写不出 Given-When-Then，验收会流于形式",
+        "severity": "MINOR",
+        "verdict": "PENDING",
+        "verdict_label": "待议",
+        "reason": "P5 阶段还没有任务卡（dev_task_list 由 P6 产出），TASK-FEA-002 无法核对",
+        "evidence": {
+          "checked": "P5 可读产物",
+          "actual": "无任务卡",
+          "expected": "TASK-FEA-002"
+        },
+        "challenge_id": "CHG-002",
+        "category": "solution",
+        "action": "待 P6 产出任务卡后复核",
+        "handled_by": "A3",
+        "stage": "P5"
+      }
+    ],
+    "opinion_summary": {
+      "total": 2,
+      "ACCEPTED": 0,
+      "REJECTED": 1,
+      "PENDING": 1,
+      "dropped_unfixable": 0,
+      "unhandled": false
+    }
   },
   "extensions": {}
 }
