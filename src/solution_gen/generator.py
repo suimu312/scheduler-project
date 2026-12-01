@@ -7,6 +7,7 @@ from .models import SolutionResult
 from .comparison import validate_compare_table
 from src.scheduler.context import RunEvent, now_iso
 
+
 PROMPT_TPL = """
 你是方案拆解专家。基于下面需求和任务类型约束，输出3套分解方案+对比选型表。
 对比维度固定：实现难度、成本、风险、交付周期、推荐优先级。
@@ -36,23 +37,24 @@ llm_model = HttpModel.from_env()
 llm_gateway.set_provider(llm_model)
 
 
-def load_task_kinds(config_path: str = None) -> dict:
-    """加载任务类型配置，默认读同目录yaml"""
-    if not config_path:
-        config_path = Path(__file__).parent / "task_kinds.yaml"
+def load_task_kinds() -> dict:
+    """读取同目录的任务类型配置文件"""
+    config_path = Path(__file__).parent / "task_kinds.yaml"
     with open(config_path, "r", encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 
 async def generate_solution(ctx, requirement: str):
     events = []
+    run_id = ctx.run_id
+    stage = ctx.stage
 
-    # 1. 加载配置 + 埋点
+    # 1. 加载配置埋点
     events.append(RunEvent(
         event_id="",
-        run_id=ctx.run_id,
+        run_id=run_id,
         ts=now_iso(),
-        stage=ctx.stage,
+        stage=stage,
         event_type="p4.step.load_config",
         actor="solution_gen",
         payload_ref="load_task_kinds_yaml",
@@ -61,19 +63,19 @@ async def generate_solution(ctx, requirement: str):
     task_config = load_task_kinds()
     task_type_names = [v["name"] for v in task_config["task_types"].values()]
 
-    # 2. 方案生成开始 + 埋点
+    # 2. 生成开始埋点
     events.append(RunEvent(
         event_id="",
-        run_id=ctx.run_id,
+        run_id=run_id,
         ts=now_iso(),
-        stage=ctx.stage,
+        stage=stage,
         event_type="p4.step.gen_start",
         actor="solution_gen",
         payload_ref=f"task_types:{','.join(task_type_names)}",
         budget_used=0
     ))
 
-    # 原有生成逻辑，只把任务类型拼进prompt
+    # 3. 原有大模型生成逻辑，只把任务类型拼进prompt
     prompt = PROMPT_TPL.format(
         requirement=requirement,
         task_type_names="、".join(task_type_names)
@@ -82,16 +84,17 @@ async def generate_solution(ctx, requirement: str):
     data = json.loads(raw)
     result = SolutionResult(**data)
 
+    # 校验对比表维度
     if not validate_compare_table(result):
         raise ValueError("返回的对比表维度不全")
 
-    # 3. 生成完成 + 埋点
-    total_tasks = sum(len(p.get("tasks", [])) for p in result.plans)
+    # 4. 生成完成埋点
+    total_tasks = sum(len(getattr(p, "tasks", [])) for p in result.plans)
     events.append(RunEvent(
         event_id="",
-        run_id=ctx.run_id,
+        run_id=run_id,
         ts=now_iso(),
-        stage=ctx.stage,
+        stage=stage,
         event_type="p4.step.gen_done",
         actor="solution_gen",
         payload_ref=f"plan_count:{len(result.plans)},total_tasks:{total_tasks}",
@@ -101,6 +104,5 @@ async def generate_solution(ctx, requirement: str):
     return result, events
 
 
-async def solution_gen_entry(ctx):
-    requirement: str = ctx.requirement
+async def solution_gen_entry(ctx, requirement: str):
     return await generate_solution(ctx, requirement)
