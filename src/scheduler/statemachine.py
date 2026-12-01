@@ -9,12 +9,13 @@
 from __future__ import annotations
 
 import inspect
+from pathlib import Path
 from typing import Any
 
 from . import budget as budget_mod
 from . import taskgraph
 from .context import (
-    STAGES,
+    CONTROL_PHASES,
     RunConfig,
     RunState,
     StageContext,
@@ -361,11 +362,14 @@ class Runtime:
         features = taskgraph.features_of(ctx.artifact_data("solution_comparison"))
         spec_data = ctx.artifact_data("idea_card").get("design_spec") or {}
         title = str(spec_data.get("product_name") or self.config.idea_text or "任务编排")[:24]
+        kinds_dir = Path(self.config.flow_ref).parent
+        allowed_kinds = taskgraph.load_task_kinds(resolve_asset(self.config.task_kinds_ref, default_dir=kinds_dir))
         schedule = taskgraph.build_schedule(
             tasks,
             features,
             meta={"run_id": state.run_id, "title": title, "baseline_version": "v1.0"},
             max_wave_width=int(self.config.limit("max_wave_width", 4)),
+            allowed_kinds=allowed_kinds,
         )
         art = make_artifact(schedule, state.run_id, "P7", "scheduler")
         ctx.artifacts["schedule"] = art
@@ -382,7 +386,7 @@ class Runtime:
         to_phase = str(verdict.get("to") or state.phase)
 
         if action in ("advance", "rework"):
-            if to_phase not in STAGES:
+            if to_phase not in self.flow.stages and to_phase not in CONTROL_PHASES:
                 raise RuntimeError(f"非法转移目标 {to_phase}")
             state.phase = to_phase
             state.status = "running"

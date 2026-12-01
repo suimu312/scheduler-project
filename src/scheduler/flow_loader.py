@@ -11,7 +11,7 @@ from typing import Any
 
 import yaml
 
-from .context import AGENT_IDS, MODULE_OWNERS, STAGES
+from .context import AGENT_IDS, MODULE_OWNERS
 
 HERE = Path(__file__).resolve().parent
 
@@ -88,7 +88,8 @@ class Flow:
         return self.stages[phase]
 
     def order(self) -> list[str]:
-        return [s for s in STAGES if s in self.stages]
+        # 阶段顺序以 flow.yaml 声明为准；内置 STAGES 只作兜底枚举，不再硬性要求七阶段齐全
+        return list(self.stages.keys())
 
     def next_stage(self, phase: str) -> str | None:
         order = self.order()
@@ -139,9 +140,9 @@ def validate_flow(
 ) -> list[str]:
     errors: list[str] = []
 
-    # 1. 阶段齐备且顺序完整
-    if flow.order() != list(STAGES):
-        errors.append(f"阶段必须完整且按 P1..P7 排列，实际 {flow.order()}")
+    # 1. 阶段非空；顺序与增删以 flow.yaml 声明为准（不写死 P1..P7）
+    if not flow.order():
+        errors.append("flow.yaml 没有声明任何阶段（stages 为空）")
 
     gate_ids = {g.get("id") for g in ((gate_rules or {}).get("gates") or [])}
     produced: list[str] = []
@@ -182,7 +183,7 @@ def validate_flow(
             if not g:
                 continue
             to = str(g.get("to") or "")
-            if to in STAGES and to != flow.next_stage(sid):
+            if to in flow.stages and to != flow.next_stage(sid):
                 if flow.stages.get(to) is None:
                     errors.append(f"{gid}: 目标阶段 {to} 不存在")
                 elif spec.max_rounds is None and spec.max_revisions is None and spec.max_reworks is None:
