@@ -9,7 +9,7 @@ from unittest.mock import patch
 from src.agents.agent_signals import build_signals, redact, validate_evidence
 from src.agents.evidence import ObservedProvider, run_package, verify_package
 from src.agents.tests.test_gateway import native, scripted_provider
-from src.scheduler.agents_bridge import run
+from src.scheduler.agents_bridge import _run_round as run
 from src.scheduler.llm_gateway import LLMGateway
 
 

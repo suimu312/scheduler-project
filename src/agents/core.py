@@ -181,7 +181,7 @@ def render_prompt(agent_id, protocol_step, ctx):
             "user": json.dumps(user, ensure_ascii=False), "agent_id": agent_id, "step": protocol_step}
 
 
-def estimate_similarity(a, b, embedder=None):
+def estimate_similarity(a, b, embedder=None, semantic_threshold=0.85, lexical_threshold=0.70):
     """语义 cosine + 字符 bigram Jaccard。无 embedding 时明确降级。"""
     def grams(text):
         text = re.sub(r"[\W_]+", "", text.lower())
@@ -202,7 +202,7 @@ def estimate_similarity(a, b, embedder=None):
         except Exception:
             pass  # 服务失败仍执行字面检测，不能跳过。
     return {"semantic_score": semantic, "lexical_score": lexical, "degraded": degraded,
-            "flagged": lexical >= 0.70 or (semantic is not None and semantic >= 0.85)}
+            "flagged": lexical >= lexical_threshold or (semantic is not None and semantic >= semantic_threshold)}
 
 
 def _check_response(value, aid, step, visible, exclusive, retry=False):
@@ -232,7 +232,16 @@ def run_discussion(ctx, model=None, embedder=None):
     issue = ctx["config"].get("issue", {})
     require(issue.get("issue_id") and issue.get("topic_id") in TOPICS and issue.get("description"), "E_SCHEMA_INVALID", "议题字段不完整")
     round_no = ctx["config"].get("round", 1)
-    require(type(round_no) is int and 1 <= round_no <= 3, "E_SCHEMA_INVALID", "P3 最多三轮，由 A 控制")
+    settings = cfg["discussion"]
+    max_rounds = ctx["config"].get("max_rounds", settings["max_rounds"])
+    require(type(max_rounds) is int and max_rounds >= 1, "E_CONFIG", "max_rounds 必须为正整数")
+    require(type(round_no) is int and 1 <= round_no <= max_rounds, "E_SCHEMA_INVALID", "P3 轮次超过配置上限")
+    semantic_threshold = settings.get("semantic_threshold", 0.85)
+    lexical_threshold = settings.get("lexical_threshold", 0.70)
+    rewrite_threshold = settings.get("rewrite_threshold", 0.6)
+    max_rewrites = settings["max_rewrites"]
+    require(type(max_rewrites) is int and max_rewrites >= 0, "E_CONFIG", "max_rewrites 必须为非负整数")
+    require(all(type(v) in (int, float) and math.isfinite(v) and 0 < v <= 1 for v in (semantic_threshold, lexical_threshold, rewrite_threshold)), "E_CONFIG", "相似度阈值必须在 (0, 1] 内")
     old = ctx.get("artifacts", {}).get("discussion_minutes")
     fingerprint = hashlib.sha256((json.dumps(cfg, sort_keys=True, ensure_ascii=False) + "".join(
         (ROOT / "prompt_templates" / name).read_text(encoding="utf-8")
@@ -324,14 +333,14 @@ def run_discussion(ctx, model=None, embedder=None):
                 continue
             current = statements[aid]
             passed = False
-            for retry_no in range(3):
-                reports = [{"pair": [s["agent_id"], aid], **estimate_similarity(s["claim"], current["claim"], embedder)} for s in accepted]
+            for retry_no in range(max_rewrites + 1):
+                reports = [{"pair": [s["agent_id"], aid], **estimate_similarity(s["claim"], current["claim"], embedder, semantic_threshold, lexical_threshold)} for s in accepted]
                 minutes["similarity_reports"].extend({**r, "retry": retry_no} for r in reports)
                 if not any(r["flagged"] for r in reports):
                     passed = True
                     break
                 signal("GROUPTHINK_FLAGGED", agent_id=aid, reports=reports)
-                if retry_no == 2:
+                if retry_no == max_rewrites:
                     break
                 previous_claim = current["claim"]
                 retry_ctx = copy.deepcopy(ctx)
@@ -343,7 +352,7 @@ def run_discussion(ctx, model=None, embedder=None):
                         change = estimate_similarity(previous_claim, replacement["claim"], embedder)
                         # 降级时用字面 < 0.6，并明确记录；不伪造语义通过。
                         score = change["semantic_score"] if not change["degraded"] else change["lexical_score"]
-                        require(score < 0.6, "E_GROUPTHINK", "补发言仍重复原观点")
+                        require(score < rewrite_threshold, "E_GROUPTHINK", "补发言仍重复原观点")
                         minutes["similarity_reports"].append({"pair": [aid, aid], "kind": "rewrite", **change})
                         current = replacement
                     except AgentError as exc:
@@ -390,7 +399,7 @@ def run_discussion(ctx, model=None, embedder=None):
                 prompt_ctx["config"]["question_task"] = task
                 jobs.append((aid, render_prompt(aid, step, prompt_ctx)))
         for aid, response in collect(jobs).items():
-            qa = {"id": f"QA-{issue['issue_id']}-{round_no}-{aid}", "issue_id": issue["issue_id"], "round": 1, **tasks[aid], **response}
+            qa = {"id": f"QA-{issue['issue_id']}-{round_no}-{aid}", "issue_id": issue["issue_id"], "round": round_no, **tasks[aid], **response}
             minutes["qa"].append(qa)
             events.append({"type": "agent.query", "payload": qa})
         if len(minutes["qa"]) < len(tasks):

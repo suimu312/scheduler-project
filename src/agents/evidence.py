@@ -98,6 +98,43 @@ def write_json(path, obj):
     path.write_text(json.dumps(redact(obj), ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
 
 
+def validate_history(history, minutes, register):
+    """逐轮重算门2证据；不信任导出包自报的 passed/converged。"""
+    errors = []
+    rounds = history.get("rounds", [])
+    if len(rounds) < 2 or [r.get("round") for r in rounds] != list(range(1, len(rounds) + 1)):
+        errors.append("门2要求至少两轮连续讨论记录")
+    for entry in rounds:
+        arts = entry.get("artifacts", {})
+        m = arts.get("discussion_minutes", {}).get("data", {})
+        c = arts.get("conflict_register", {}).get("data", {})
+        errors.extend(validate_evidence(m, c, require_conflict=True))
+        if m.get("round") != entry.get("round"):
+            errors.append("逐轮纪要轮次不一致")
+        by_ref = {"discussion_minutes:" + st["id"]: st for st in m.get("statements", [])}
+        for conflict in c.get("conflicts", []):
+            quotes = conflict.get("extensions", {}).get("original_quotes", [])
+            if not {q.get("position") for q in quotes} >= {"for", "against"}:
+                errors.append("冲突条目缺少对立双方原话")
+            for quote in quotes:
+                st = by_ref.get(quote.get("statement_ref"), {})
+                if not st or quote.get("quote") != st.get("claim") or quote.get("agent_id") != st.get("agent_id"):
+                    errors.append("冲突条目原话与本轮陈述不一致")
+    if rounds:
+        last = rounds[-1]["artifacts"]
+        if last.get("discussion_minutes", {}).get("data") != minutes or last.get("conflict_register", {}).get("data") != register:
+            errors.append("顶层产物与最后一轮记录不一致")
+    ballots = lambda entry: sorted((v["agent_id"], v["ballot"]) for v in entry["artifacts"]["discussion_minutes"]["data"].get("votes", []))
+    if len(rounds) >= 2 and ballots(rounds[-1]) != ballots(rounds[-2]):
+        errors.append("最后两轮票型尚未稳定")
+    if any(c.get("status") != "resolved" for c in register.get("conflicts", [])):
+        errors.append("最后一轮仍有未解决冲突")
+    signal = history.get("convergence", {})
+    if not signal.get("converged") or signal.get("requires_human") or signal.get("rounds_completed") != len(rounds):
+        errors.append("讨论未收敛或收敛信号与历史不一致")
+    return errors
+
+
 def verify_package(output):
     """只读复验已导出的文件，不调用模型，不依赖 acceptance 中的通过标记。"""
     output = Path(output)
@@ -107,6 +144,8 @@ def verify_package(output):
     minutes = read("discussion_minutes.json")["data"]
     register = read("conflict_register.json")["data"]
     errors = validate_evidence(minutes, register, require_conflict=True)
+    if acceptance.get("multiround"):
+        errors.extend(validate_history(read("discussion_history.json")["data"], minutes, register))
     if read("vote_matrix.json")["data"] != minutes["vote_matrix"]:
         errors.append("独立投票矩阵与会议纪要不一致")
     actual = read("agent_signals.json")["data"]
@@ -125,8 +164,9 @@ def verify_package(output):
     return errors
 
 
-def run_package(output, mode="offline", sample="conflict"):
-    from src.scheduler.agents_bridge import run
+def run_package(output, mode="offline", sample="conflict", multiround=False):
+    from src.scheduler.agents_bridge import _run_round, run
+    execute = run if multiround else _run_round
     from src.scheduler.context import BudgetLedger, StageContext
     from src.scheduler.llm_gateway import LLMGateway
     from .providers import ChatCompletionsProvider
@@ -142,15 +182,17 @@ def run_package(output, mode="offline", sample="conflict"):
         provider = ChatCompletionsProvider.from_env()
     else:
         provider = lambda aid, prompt, stage: json.dumps(ScriptedModel()(json.loads(prompt)), ensure_ascii=False)
-    observed = ObservedProvider(provider, run_id, mode)
+    observed = ObservedProvider(provider, run_id, mode, max_calls=30 if multiround else 12)
     gateway = LLMGateway(observed)
     ctx = StageContext(run_id=run_id, stage="P3", round_index=1, dispatch_plan=None,
         artifacts=supplied["artifacts"], config={"agents": supplied["config"]},
-        ledger=BudgetLedger(global_limit=12, per_stage_limit={"P3": 12}))
-    result = run(ctx, gateway=gateway)
+        ledger=BudgetLedger(global_limit=30 if multiround else 12, per_stage_limit={"P3": 30 if multiround else 12}))
+    result = execute(ctx, gateway=gateway)
     minutes = result.artifacts.get("discussion_minutes", {}).get("data", {})
     register = result.artifacts.get("conflict_register", {}).get("data", {})
     errors = validate_evidence(minutes, register, require_conflict=sample in ("conflict", "boundary"))
+    if multiround:
+        errors.extend(validate_history(result.artifacts.get("discussion_history", {}).get("data", {}), minutes, register))
     if result.status != "ok":
         errors.append("P3 StageResult 状态非 ok")
     output.mkdir(parents=True, exist_ok=True)
@@ -166,7 +208,7 @@ def run_package(output, mode="offline", sample="conflict"):
         with (output/name).open("w", encoding="utf-8") as f:
             for i, value in enumerate(values, 1):
                 f.write(json.dumps(redact({**value, "seq": i}), ensure_ascii=False)+"\n")
-    acceptance = {"run_id": run_id, "mode": mode, "status": "passed" if not errors else "failed",
+    acceptance = {"run_id": run_id, "mode": mode, "multiround": multiround, "status": "passed" if not errors else "failed",
                   "errors": errors, "actual_model_attempts": observed.attempts if mode == "real" else 0,
                   "fixture_attempts": observed.attempts if mode != "real" else 0,
                   "evidence": build_signals(minutes, register, run_id),
@@ -200,13 +242,14 @@ def main():
     parser.add_argument("--mode", choices=["offline", "real"], default="offline")
     parser.add_argument("--sample", choices=["conflict", "boundary", "original"], default="conflict")
     parser.add_argument("--output", required=True)
+    parser.add_argument("--single-round", action="store_true", help="仅用于旧 W4 单轮证据；默认导出多轮门2证据")
     parser.add_argument("--verify", action="store_true", help="只读复验已保存包；不联网")
     args = parser.parse_args()
     if args.verify:
         if verify_package(args.output):
             raise SystemExit(1)
         return
-    result = run_package(args.output, args.mode, args.sample)
+    result = run_package(args.output, args.mode, args.sample, multiround=not args.single_round)
     if result["errors"]:
         raise SystemExit(1)
 

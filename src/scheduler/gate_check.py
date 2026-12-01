@@ -295,6 +295,9 @@ def low_confidence_all_hands(env: "GateEnv", args: dict[str, Any]) -> tuple[bool
 
 @register(name="no_open_conflict")
 def no_open_conflict(env: "GateEnv", args: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
+    convergence = env.data("discussion_history").get("convergence")
+    if convergence is not None:
+        return bool(convergence.get("converged")) and not convergence.get("requires_human"), convergence
     data = env.data("conflict_register")
     open_count = data.get("open_count")
     if not isinstance(open_count, int):
@@ -310,6 +313,9 @@ def no_open_conflict(env: "GateEnv", args: dict[str, Any]) -> tuple[bool, dict[s
 
 @register(name="has_escalated_conflict")
 def has_escalated_conflict(env: "GateEnv", args: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
+    convergence = env.data("discussion_history").get("convergence", {})
+    if convergence.get("requires_human"):
+        return True, {"reason": "discussion_not_converged", **convergence}
     data = env.data("conflict_register")
     escalated_ids = [_s(i) for i in (data.get("escalated_ids") or []) if i]
     flagged = [_conflict_id(c) for c in _conflicts(env) if _conflict_is_escalated(c)]
