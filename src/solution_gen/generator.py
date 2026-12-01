@@ -1,11 +1,10 @@
 import json
 import yaml
 from pathlib import Path
-from llm_gateway import llm_gateway
-from agents.core import HttpModel
 from .models import SolutionResult
 from .comparison import validate_compare_table
 from src.scheduler.context import RunEvent, now_iso
+from src.scheduler.model_provider import get_llm_model
 
 
 PROMPT_TPL = """
@@ -32,9 +31,6 @@ PROMPT_TPL = """
 需求：{requirement}
 任务类型约束：{task_type_names}
 """
-
-llm_model = HttpModel.from_env()
-llm_gateway.set_provider(llm_model)
 
 
 def load_task_kinds() -> dict:
@@ -75,12 +71,13 @@ async def generate_solution(ctx, requirement: str):
         budget_used=0
     ))
 
-    # 3. 原有大模型生成逻辑，只把任务类型拼进prompt
+    # 3. 修正：用统一模型入口调用（解决问题1）
+    llm_model = get_llm_model(ctx)
     prompt = PROMPT_TPL.format(
         requirement=requirement,
         task_type_names="、".join(task_type_names)
     )
-    raw = llm_model(prompt)
+    raw = await llm_model.call(prompt)
     data = json.loads(raw)
     result = SolutionResult(**data)
 
