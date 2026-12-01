@@ -1,10 +1,10 @@
-# 任务类型配置：修改此文件即可扩展/缩减执行阶段
+# 任务类型配置：修改此文件即可扩展/缩减执行阶段，无需改动代码
 task_types:
   code:
     name: 编码
     required: true
-    effort_ratio: 0.6      # 占总工时比例
-    depends_on: []         # 前置依赖类型
+    effort_ratio: 0.6
+    depends_on: []
     desc: 功能代码实现
 
   test:
