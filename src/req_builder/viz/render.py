@@ -241,7 +241,7 @@ def render_views(
 {_section(VIEWS[5], *bodies["V6"])}
 {_section(VIEWS[6], *bodies["V7"])}
   <div class="footer">
-    由 req_builder 生成 · 输入 events.jsonl + schedule.json + task_coverage.json · 界面是事件的投影，不持有业务状态
+    由 req_builder 生成 · 输入 events.jsonl + schedule.json + coverage_matrix.json · 界面是事件的投影，不持有业务状态
   </div>
 </div>
 <div class="replay">
