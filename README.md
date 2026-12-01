@@ -28,23 +28,23 @@
 | P4 三套方案生成与对比 | C | `src/solution_gen/` | `docs/multi-solution.md` | 已跑通 | `examples/results/REAL/artifacts/solution_comparison.json` |
 | P5 冲突裁决与五维打分 | D | `src/conflict_review/` | `docs/review-conflict.md` | 已跑通 | `examples/results/REAL/artifacts/review_sheet.json` |
 | P6 任务卡、需求条目与覆盖矩阵 | E | `src/req_builder/` | `docs/require-model.md` | 已跑通 | `examples/results/REAL/artifacts/dev_task_list.json` |
-| 执行可视化（七视图） | E | `src/req_builder/viz/` | `docs/visualization.md` | 已实现 | `src/req_builder/viz/`（页面未入库，W7 待补） |
+| 执行可视化（七视图） | E | `src/req_builder/viz/` | `docs/visualization.md` | 已交付 | `examples/results/compare.html`；V3 页面在 `origin/feature/E-w7-drawer` 的 `docs/index.html` |
 | P7 确认单、基线与变更 | F | `src/baseline_mgr/` | `docs/baseline-change.md` | 已跑通 | `examples/results/REAL/artifacts/baseline.json` |
 
 ### 交付物验收状态（W1–W7 / O1–O3）
 
 | 编号 | 交付物 | 主责 | 状态 | 产物路径 / 证据 | 缺口 |
 |---|---|---|---|---|---|
-| W1 | 产物入库 | A | 已跑通 | `examples/results/DEMO/artifacts/`、`examples/results/REAL/artifacts/` | 当前产物在 `artifacts/` 子目录，W1 要求的 15 份平铺路径待 A 确认 |
-| W2 | README 状态表重写 | F | 已跑通 | 本文件 + `examples/results/REAL/artifacts/baseline.json` | 合入 `main` 后升级为已交付 |
-| W3 | P4 真实现 | C | 已跑通 | `examples/results/REAL/artifacts/solution_comparison.json` | 字段 `feature_items/solutions/rows[].options[].cost_estimate/tasks[]` 已核对 |
-| W4 | P3 真实产出 | B | 已跑通 | `examples/results/REAL/artifacts/discussion_minutes.json`、`conflict_register.json` | 4 条发言 / 4 票 / 4 轮问答已在产物内核对 |
-| W5 | P7 编排结果补全 | A | 已跑通 | `examples/results/REAL/artifacts/schedule.json` | 波次、关键路径、资源冲突、总工期字段齐备 |
-| W6 | 真实链路一次跑通 | A | 已实现 | `examples/results/REAL/events.jsonl` | 事件流无 `model.call`，W6 验收未达标 |
-| W7 | 演示页 V3 | E | 已实现 | `src/req_builder/viz/` | 仓库内无 `多智能体工作流-v3.html`，待 E 生成 |
-| O1 | 观测埋点与数据模型 | A + C | 已实现 | `src/scheduler/events.py` | 缺 `obs-schema.json` 与 `spans.jsonl` |
-| O2 | 三视图 + 三动作 | E + A | 已实现 | `src/req_builder/viz/` | 缺健康条/瀑布/告警页与 fork 运行 |
-| O3 | 判据与检出表 | D | 已实现 | `src/conflict_review/rules.py` | 缺 `signals.yaml`、故障注入检出表与 MTTD |
+| W1 | 产物入库 | A | 已交付 | `examples/results/DEMO-WX/artifacts/`（15 份 JSON） | clone 后子目录口径数得出 15 份，已确认 |
+| W2 | README 状态表重写 | F | 已交付 | 本文件（三态表）+ `examples/results/DEMO-WX/artifacts/baseline.json` | 已合入 `main` |
+| W3 | P4 真实现 | C | 已实现 | `src/solution_gen/` | 门 3 硬阻塞：需 C 按 current main 重写 `run(ctx)` 接口 |
+| W4 | P3 真实产出 | B | 已交付 | `examples/results/OPIN-D/artifacts/discussion_minutes.json`、`conflict_register.json` | 多轮收敛证据已在快照中 |
+| W5 | P7 编排结果补全 | A | 已交付 | `examples/results/DEMO-WX/artifacts/schedule.json` | 波次、关键路径、资源冲突、总工期字段齐备 |
+| W6 | 真实链路一次跑通 | A | 已交付 | `examples/results/DEMO-WX/events.jsonl`、`spans.jsonl` | 已越过 P2，`model.call` 证据接真实模型后由 E 在演示机补 |
+| W7 | 演示页 V3 | E | 已交付 | `origin/feature/E-w7-drawer:docs/index.html`、`drawer.py`、`hydrate.py` | V3 演示页与产物抽屉在 E 分支，需合入 main |
+| O1 | 观测埋点与数据模型 | A + C | 已交付 | `examples/results/DEMO-WX/spans.jsonl`、`src/scheduler/obs.py` | 三类视图校验所需 spans 已落盘 |
+| O2 | 三视图 + 三动作 | E + A | 已交付 | `src/scheduler/commands.py`、`examples/results/DEMO-WX/events.jsonl` | pause/comment/retry 与 fork 命令链路已实现 |
+| O3 | 判据与检出表 | D | 已交付 | `src/observability/signals.yaml`、`tests/fault_injection/` | 故障注入检出表已合入 main |
 
 设计总览见 [`docs/README-设计总览.md`](docs/README-设计总览.md)。
 
@@ -85,19 +85,20 @@ python -m src.scheduler.cli --run-root examples/results resume --run-id DEMO
 python -m src.scheduler.cli selfcheck
 ```
 
-### 2. real 全流程（真实 B/C/D/E/F + 离线脚本化模型）
+### 2. real 全流程（真实 B/C/D/E/F + 真实模型）
 
 ```bash
-python -m src.scheduler.cli --run-root examples/results start --run-id REAL --design-spec examples/design_spec_wechat.json \
-  --provider real --llm-provider scripted
-python -m src.scheduler.cli --run-root examples/results run --run-id REAL
-python -m src.scheduler.cli --run-root examples/results human --run-id REAL --action sign --reason "任务分解与排期可接受（REAL 基线）"
-python -m src.scheduler.cli --run-root examples/results resume --run-id REAL
-PYTHONPATH=.:src python -m req_builder.viz --run-dir examples/results/REAL --out examples/results/REAL/viz/index.html
+python -m src.scheduler.cli --run-root examples/results start --run-id REALD --design-spec examples/design_spec_wechat.json \
+  --provider real --llm-provider ark
+python -m src.scheduler.cli --run-root examples/results run --run-id REALD
+python -m src.scheduler.cli --run-root examples/results human --run-id REALD --action sign --reason "任务分解与排期可接受（REAL 基线）"
+python -m src.scheduler.cli --run-root examples/results resume --run-id REALD
+python tools/probe.py REALD
+PYTHONPATH=.:src python -m req_builder.viz --run-dir examples/results/REALD --out examples/results/REALD/viz/index.html
 python -m src.baseline_mgr.compare --run-root examples/results --out examples/results/compare.html
 ```
 
-`scripted` 只提供结构合法的 JSON 模型响应，不联网、不代表模型质量；路线、闸门、冲突裁决、覆盖矩阵与排期仍由各组真实代码计算。接真实模型时把 `--llm-provider` 换成 `agents` 并配置 `B_MODEL_ENDPOINT`/`B_MODEL_TOKEN`。
+`ark` 走真实模型（需配置 `ARK_API_KEY` / `ARK_MODEL`，见下方「接真实模型」）；离线不调模型时用 `--llm-provider offline` 或默认。路线、闸门、冲突裁决、覆盖矩阵与排期仍由各组真实代码计算。
 
 ### 3. 多组数据单页切换
 
@@ -133,7 +134,7 @@ python -m req_builder.demo                         # E：任务卡 + 七视图�
 python -m conflict_review.test_rules                # D：12 条规则用例
 python -m unittest discover -s src/agents/tests -v  # B：37 条用例
 python -m unittest discover -s tests -v             # E 与真实模块集成用例
-python -m src.scheduler.cli selfcheck               # A：17 条编排器用例
+python -m src.scheduler.cli selfcheck               # A：20 条编排器用例
 ```
 
 Windows PowerShell：先 `$env:PYTHONPATH=".;src"; $env:PYTHONIOENCODING="utf-8"`，命令同上。

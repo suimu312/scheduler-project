@@ -35,6 +35,16 @@ class CompareTest(unittest.TestCase):
         self.assertNotIn("http://", html)
         self.assertNotIn("https://", html)
 
+    def test_fork_side_by_side(self) -> None:
+        runs = discover_runs(RUN_ROOT, ["DEMO-WX", "DEMO-WX.fork.1"])
+        child = next(r for r in runs if r["run_id"] == "DEMO-WX.fork.1")
+        self.assertEqual(child["parent_run_id"], "DEMO-WX")
+        html = render_html(runs, "fork 对比", "2026-12-01T00:00:00+08:00")
+        self.assertIn("fork 前后并排", html)
+        self.assertIn("父运行 DEMO-WX", html)
+        self.assertIn("fork DEMO-WX.fork.1", html)
+        self.assertIn("fork.created", html)
+
 
 if __name__ == "__main__":
     unittest.main()
