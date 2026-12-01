@@ -38,6 +38,7 @@ SCENARIOS: dict[str, dict[str, Any]] = {
     "happy": {},
     "p3_escalate": {"conflict_escalate": True},
     "p3_open": {"conflict_open_rounds": 2},
+    "p3_unconverged": {"p3_unconverged": True, "p3_burn": 2},
     "p4_mismatch": {"p4_mismatch": True},
     "p5_stddev": {"p5_mode": "stddev", "p5_category": "solution"},
     "p5_requirement": {"p5_mode": "low_total", "p5_category": "requirement"},

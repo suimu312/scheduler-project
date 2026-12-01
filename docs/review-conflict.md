@@ -126,10 +126,18 @@
 `impact` / `if_unfixed` / `severity` / `verdict`）严格照 §2.1，枚举也不改名；
 `reason` / `evidence` / `action` / `handled_by` 是本模块追加的扩展字段，排在标准八列之后。
 
-> 现状提醒：`P7` 的 `opinion_handling.json` 仍是空表，原因不在本模块——mock 模式下 P5 走的是
-> `src/scheduler/mocks.py` 的桩（它自己重写一份 `review_sheet`，不含 `opinion_handling`）。
-> 真链路（`provider != mock`）会带上；要让离线快照也有，需要 A 在桩里调一次 `build_opinions`，
-> 或 F 在 P7 从 `review_sheet.opinion_handling` 搬运。
+> 实现落点（已合入 main，PR #21 起生效）：
+> - 三态判据在 `src/conflict_review/opinions.py`（`build_opinions` / `summarize` / `validate_opinions`）；
+> - mock 模式也走同一套判据：`src/scheduler/mocks.py:run_conflict_review` 里 `mode == "pass"` 时
+>   注入两条真实意见（`CHG-001` / `CHG-002`），经 `_opinion_rules()` 调 `build_opinions` 算出三态，
+>   不再重写一套空表；
+> - `flow.yaml` 的 P7 `input_artifacts` 已补 `review_sheet`，F 的确认单与意见处理表才能读到
+>   challenges 与三态结论；
+> - 离线快照 `examples/results/OPIN-D/` 有成品：`opinion_handling.json` 含 2 条
+>   （`R-001` REJECTED / `R-002` PENDING），`review_sheet.opinion_handling` 同源。
+>
+> 演示注意：`OPIN-D` 故意停在 `waiting_human`（用于展示意见处理表与确认单），
+> 不是没跑完，别当成 bug 去"修"。
 
 
 ### 3.2 门禁 G4 判定
