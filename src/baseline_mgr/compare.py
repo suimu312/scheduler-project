@@ -108,6 +108,7 @@ def collect_run(run_dir: Path) -> dict[str, Any]:
 
     return {
         "run_id": run_dir.name,
+        "parent_run_id": state.get("parent_run_id") or config.get("parent_run_id") or "",
         "status": state.get("status") or "—",
         "phase": state.get("phase") or "—",
         "provider": f"{config.get('provider', '—')} / {config.get('llm_provider', '—')}",
@@ -176,6 +177,12 @@ def render_html(runs: list[dict[str, Any]], title: str, generated_at: str) -> st
         "td.best{background:var(--good);font-weight:700}td.warn{background:var(--bad);font-weight:700}"
         ".chips{display:flex;flex-wrap:wrap;gap:8px}.chip{padding:6px 10px;border:1px solid var(--border);border-radius:999px;"
         "background:#f8faff;font-size:12px}.chip a{color:var(--accent);text-decoration:none}"
+        ".fork-grid{display:grid;grid-template-columns:1fr 40px 1fr;gap:12px;align-items:stretch}"
+        ".fork-side{border:1px solid var(--border);border-radius:10px;padding:14px;background:#fbfcff}"
+        ".fork-side h3{margin:0 0 10px;font-size:14px}.fork-side .k{color:var(--sub);font-size:12px}"
+        ".fork-side .v{font-weight:700;font-size:15px;margin-bottom:8px}.fork-arrow{display:flex;align-items:center;justify-content:center;"
+        "font-size:22px;color:var(--accent);font-weight:700}"
+        ".fork-note{margin-top:10px;font-size:12px;color:var(--sub);line-height:1.7}"
         "footer{color:var(--sub);font-size:12px;line-height:1.8}"
         "code{background:#f1f3f8;padding:2px 6px;border-radius:4px;font-size:12px}"
         "</style>\n</head>\n<body>\n"
@@ -223,6 +230,51 @@ def render_html(runs: list[dict[str, Any]], title: str, generated_at: str) -> st
                 parts.append("<td>—</td>")
         parts.append("</tr>\n")
     parts.append("</tbody></table></section>\n")
+
+    # fork 父子并排：凡带 parent_run_id 的运行，和它的父运行左右对照
+    forks = [r for r in runs if r.get("parent_run_id")]
+    if forks:
+        parts.append('<section class="card"><h2>四、fork 前后并排（单卡重试血缘）</h2>')
+        for child in forks:
+            parent_id = child["parent_run_id"]
+            parent = next((r for r in runs if r["run_id"] == parent_id), None)
+            if not parent:
+                continue
+            fields = (
+                ("状态", "status"),
+                ("阶段", "phase"),
+                ("产物数", "artifact_count"),
+                ("事件数", "event_count"),
+                ("任务卡数", "task_count"),
+                ("波次数", "wave_count"),
+                ("总工期（天）", "total_days"),
+                ("基线版本", "baseline_version"),
+            )
+            parts.append('<div class="fork-grid">')
+            parts.append(
+                f'<div class="fork-side"><h3>父运行 {escape(parent_id)}</h3>'
+                + "".join(
+                    f'<div class="k">{escape(label)}</div><div class="v">{_display(parent.get(key, "—"))}</div>'
+                    for label, key in fields
+                )
+                + "</div>"
+            )
+            parts.append('<div class="fork-arrow">→</div>')
+            parts.append(
+                f'<div class="fork-side"><h3>fork {escape(child["run_id"])}</h3>'
+                + "".join(
+                    f'<div class="k">{escape(label)}</div><div class="v">{_display(child.get(key, "—"))}</div>'
+                    for label, key in fields
+                )
+                + "</div>"
+            )
+            parts.append("</div>")
+            parts.append(
+                '<div class="fork-note">血缘来自 <code>state.json.parent_run_id</code> 与 '
+                "<code>events.jsonl</code> 的 <code>fork.created</code> 事件；"
+                "fork 从 P3 重跑被重试卡，父运行状态不回写。</div>"
+            )
+        parts.append("</section>\n")
 
     parts.append(
         '<section class="card"><footer>'
