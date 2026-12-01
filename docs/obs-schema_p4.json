@@ -5,7 +5,8 @@
       {"name": "p4.step.load_config", "desc": "加载任务类型配置文件"},
       {"name": "p4.step.gen_start", "desc": "开始调用大模型生成方案"},
       {"name": "p4.step.gen_done", "desc": "三套方案+对比表生成完成"},
-      {"name": "p4.end", "desc": "P4阶段全部完成"}
+      {"name": "p4.end", "desc": "P4阶段全部完成"},
+      {"name": "p4.error_missing_requirement", "desc": "上游需求缺失，执行失败"}
     ],
     "metrics": [
       {"name": "p4_total_plan_count", "desc": "生成的方案总数"},
