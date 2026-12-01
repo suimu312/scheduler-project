@@ -4,7 +4,7 @@
     "run_id": "DEMO-WX",
     "stage": "P1",
     "produced_by": "scheduler",
-    "created_at": "2026-11-24T10:08:06+08:00"
+    "created_at": "2026-12-01T11:49:50.111+08:00"
   },
   "data": {
     "idea_text": "[design_spec] 微信群讨论归档助手 让一个 50 人以内的小组在微信之外也能把讨论过程沉淀下来、按结论回溯",

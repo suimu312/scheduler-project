@@ -113,7 +113,7 @@ python -m req_builder.viz --run-root runs --run-ids REAL,VIZREAL
 # 或自动扫描 runs/ 下所有含 events.jsonl 的运行目录
 python -m req_builder.viz --run-root runs --all-runs
 
-# 4. 自检（20 条验收用例）
+# 4. 自检（21 条验收用例）
 python -m src.scheduler.selfcheck
 
 # 5. 服务端命令：pause 暂停 / comment 批注 / retry_task 单卡重试（fork 出新运行并排对比）
@@ -134,7 +134,7 @@ python -m req_builder.demo                         # E：任务卡 + 七视图�
 python -m conflict_review.test_rules                # D：12 条规则用例
 python -m unittest discover -s src/agents/tests -v  # B：37 条用例
 python -m unittest discover -s tests -v             # E 与真实模块集成用例
-python -m src.scheduler.cli selfcheck               # A：20 条编排器用例
+python -m src.scheduler.cli selfcheck               # A：21 条编排器用例
 ```
 
 Windows PowerShell：先 `$env:PYTHONPATH=".;src"; $env:PYTHONIOENCODING="utf-8"`，命令同上。

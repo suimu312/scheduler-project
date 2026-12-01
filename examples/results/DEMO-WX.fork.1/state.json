@@ -74,7 +74,7 @@
       "type": "freeze",
       "reason": "baseline_signed"
     },
-    "evaluated_at": "2026-11-24T10:08:06+08:00"
+    "evaluated_at": "2026-12-01T11:49:50.357+08:00"
   },
   "human_decisions": [
     {
@@ -85,7 +85,7 @@
       "reason": "",
       "payload_ref": "",
       "decided_by": "script",
-      "decided_at": "2026-11-24T10:08:06+08:00",
+      "decided_at": "2026-12-01T11:49:50.324+08:00",
       "consumed": true
     }
   ],
@@ -97,7 +97,7 @@
     "command_id": "CMD-001"
   },
   "termination_reason": "baseline_signed",
-  "updated_at": "2026-11-24T10:13:21+08:00",
+  "updated_at": "2026-12-01T11:49:50.369+08:00",
   "commands": [
     {
       "command_id": "CMD-001",
@@ -108,8 +108,8 @@
       "issued_by": "user",
       "status": "applied",
       "fork_run_id": "DEMO-WX.fork.1",
-      "issued_at": "2026-12-01T11:38:29+08:00",
-      "applied_at": "2026-12-01T11:38:29+08:00"
+      "issued_at": "2026-12-01T11:54:47+08:00",
+      "applied_at": "2026-12-01T11:54:47+08:00"
     }
   ],
   "parent_run_id": "DEMO-WX"
