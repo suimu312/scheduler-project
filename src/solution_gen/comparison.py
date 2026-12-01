@@ -7,18 +7,18 @@ def validate_compare_table(res: SolutionResult) -> bool:
     return set(required_dims) == set(got_dims)
 
 
-def calc_p4_metrics(solutions, comparison) -> dict:
-    """计算 P4 核心指标，纯算术，不调模型。"""
-    all_tasks = []
-    for sol in solutions:
-        tasks = getattr(sol, "tasks", None) or []
-        all_tasks.extend(tasks)
+def calc_p4_metrics(result: SolutionResult) -> dict:
+    """计算P4核心观测指标，适配多类型任务"""
+    plan_count = len(result.plans) if result.plans else 0
+    dim_count = len(result.compare_table) if result.compare_table else 0
 
-    conflict_count = 0
-    for row in comparison.get("rows", []):
-        adopted = row.get("adopted") or {}
-        if adopted.get("has_arch_conflict"):
-            conflict_count += 1
+    all_tasks = []
+    task_type_set = set()
+    for plan in result.plans:
+        tasks = getattr(plan, "tasks", None) or []
+        all_tasks.extend(tasks)
+        for t in tasks:
+            task_type_set.add(getattr(t, "type", ""))
 
     total_task_count = len(all_tasks)
     total_days = sum(
@@ -27,8 +27,10 @@ def calc_p4_metrics(solutions, comparison) -> dict:
     )
 
     return {
+        "p4_total_plan_count": plan_count,
+        "p4_compare_dim_count": dim_count,
         "p4_total_task_count": total_task_count,
-        "p4_arch_conflict_count": conflict_count,
+        "p4_task_type_count": len(task_type_set),
         "p4_avg_task_days": round(total_days / total_task_count, 2) if total_task_count else 0,
-        "p4_llm_call_count": 3,
+        "p4_llm_call_count": 1,
     }
