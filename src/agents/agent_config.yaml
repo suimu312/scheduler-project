@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "version": "1.0.1",
   "convocation": {"confidence_threshold": 0.75},
-  "discussion": {"timeout_seconds": 120, "max_workers": 3, "max_rounds": 3, "max_rewrites": 2, "min_rounds": 2, "semantic_threshold": 0.85, "lexical_threshold": 0.70, "rewrite_threshold": 0.6},
+  "discussion": {"timeout_seconds": 120, "max_workers": 3, "max_rounds": 5, "max_rewrites": 2, "min_rounds": 3, "semantic_threshold": 0.85, "lexical_threshold": 0.70, "rewrite_threshold": 0.6},
   "topics": {
     "granularity": {"name": "拆分粒度", "aliases": ["卡太大", "拆分边界", "用户价值", "核心流程"]},
     "dependency": {"name": "依赖方向", "aliases": ["前置条件", "接口依赖", "并行关系"]},

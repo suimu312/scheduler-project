@@ -1,0 +1,155 @@
+{
+  "meta": {
+    "schema_version": "1.0",
+    "run_id": "B-OFFLINE-20261201-141403-c00b8a",
+    "stage": "P3",
+    "produced_by": "conflict_review",
+    "created_at": "2026-12-01T14:14:04+08:00"
+  },
+  "data": {
+    "conflicts": [
+      {
+        "conflict_id": "CFL-001",
+        "issue_id": "ISS",
+        "topic_id": "granularity",
+        "stances": [
+          {
+            "agent_id": "A1",
+            "topic_id": "granularity",
+            "position": "for",
+            "claim": "支持优先交付闭环，并将必要保障列入同批范围；增强项另行安排可控制投入。",
+            "source_refs": [
+              "material_catalog:MAT-002"
+            ],
+            "quote_ref": "discussion_minutes:ST-ISS-001-3-A1"
+          },
+          {
+            "agent_id": "A2",
+            "topic_id": "granularity",
+            "position": "for",
+            "claim": "支持沿场景验收，但要求保留失败反馈；这样能直接观察学生是否完成交易联系。",
+            "source_refs": [
+              "material_catalog:MAT-003"
+            ],
+            "quote_ref": "discussion_minutes:ST-ISS-001-3-A2"
+          },
+          {
+            "agent_id": "A3",
+            "topic_id": "granularity",
+            "position": "for",
+            "claim": "在依赖契约补齐后支持该方向；执行顺序仍须由编排器按真实前置关系计算。",
+            "source_refs": [
+              "material_catalog:MAT-004"
+            ],
+            "quote_ref": "discussion_minutes:ST-ISS-001-3-A3"
+          },
+          {
+            "agent_id": "A4",
+            "topic_id": "granularity",
+            "position": "against",
+            "claim": "仍反对当前未写清风险验收的命题；应补齐负向用例后再交 D 判断。",
+            "source_refs": [
+              "material_catalog:MAT-005"
+            ],
+            "quote_ref": "discussion_minutes:ST-ISS-001-3-A4"
+          }
+        ],
+        "level": "L2_weighted_vote",
+        "status": "resolved",
+        "resolution": {
+          "type": "weighted_vote",
+          "winner": "A1",
+          "proposal": "支持优先交付闭环，并将必要保障列入同批范围；增强项另行安排可控制投入。",
+          "score": 2.0,
+          "decided_by": "rule",
+          "reason": "加权票差 +2.0，达到判定线 1.0"
+        },
+        "extensions": {
+          "original_stances": [
+            {
+              "agent_id": "A1",
+              "topic_id": "granularity",
+              "position": "for",
+              "claim": "采用阶段性交付控制范围，先验证交易闭环的业务收益，增强项单独进入下一批验收。",
+              "source_refs": [
+                "material_catalog:MAT-002"
+              ],
+              "quote_ref": "discussion_minutes:ST-ISS-001-3-A1"
+            },
+            {
+              "agent_id": "A2",
+              "topic_id": "granularity",
+              "position": "for",
+              "claim": "沿学生操作顺序组织验收，让发布商品和联系卖方形成连贯体验，避免只有接口没有完整场景。",
+              "source_refs": [
+                "material_catalog:MAT-003"
+              ],
+              "quote_ref": "discussion_minutes:ST-ISS-001-3-A2"
+            },
+            {
+              "agent_id": "A3",
+              "topic_id": "granularity",
+              "position": "against",
+              "claim": "当前切法遗漏身份认证的接口前置，需先明确公共契约及依赖边，再讨论业务链路如何组合。",
+              "source_refs": [
+                "material_catalog:MAT-004"
+              ],
+              "quote_ref": "discussion_minutes:ST-ISS-001-3-A3"
+            },
+            {
+              "agent_id": "A4",
+              "topic_id": "granularity",
+              "position": "against",
+              "claim": "正常流程演示不足以证明安全，越权拦截与异常输入要列为独立验证工作，不能推迟到增强阶段。",
+              "source_refs": [
+                "material_catalog:MAT-005"
+              ],
+              "quote_ref": "discussion_minutes:ST-ISS-001-3-A4"
+            }
+          ],
+          "original_quotes": [
+            {
+              "statement_ref": "discussion_minutes:ST-ISS-001-3-A1",
+              "agent_id": "A1",
+              "position": "for",
+              "quote": "采用阶段性交付控制范围，先验证交易闭环的业务收益，增强项单独进入下一批验收。",
+              "source_refs": [
+                "material_catalog:MAT-002"
+              ]
+            },
+            {
+              "statement_ref": "discussion_minutes:ST-ISS-001-3-A2",
+              "agent_id": "A2",
+              "position": "for",
+              "quote": "沿学生操作顺序组织验收，让发布商品和联系卖方形成连贯体验，避免只有接口没有完整场景。",
+              "source_refs": [
+                "material_catalog:MAT-003"
+              ]
+            },
+            {
+              "statement_ref": "discussion_minutes:ST-ISS-001-3-A3",
+              "agent_id": "A3",
+              "position": "against",
+              "quote": "当前切法遗漏身份认证的接口前置，需先明确公共契约及依赖边，再讨论业务链路如何组合。",
+              "source_refs": [
+                "material_catalog:MAT-004"
+              ]
+            },
+            {
+              "statement_ref": "discussion_minutes:ST-ISS-001-3-A4",
+              "agent_id": "A4",
+              "position": "against",
+              "quote": "正常流程演示不足以证明安全，越权拦截与异常输入要列为独立验证工作，不能推迟到增强阶段。",
+              "source_refs": [
+                "material_catalog:MAT-005"
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "open_count": 0,
+    "escalated_ids": []
+  },
+  "extensions": {}
+}

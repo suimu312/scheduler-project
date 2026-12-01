@@ -295,6 +295,8 @@ def low_confidence_all_hands(env: "GateEnv", args: dict[str, Any]) -> tuple[bool
 
 @register(name="no_open_conflict")
 def no_open_conflict(env: "GateEnv", args: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
+    if env.data("discussion_minutes").get("rounds"):
+        return discussion_converged(env, args)
     convergence = env.data("discussion_history").get("convergence")
     if convergence is not None:
         return bool(convergence.get("converged")) and not convergence.get("requires_human"), convergence
@@ -602,3 +604,27 @@ def baseline_frozen(env: "GateEnv", args: dict[str, Any]) -> tuple[bool, dict[st
     data = env.data("baseline")
     frozen = bool(data.get("frozen"))
     return frozen, {"frozen": frozen, "version": data.get("version")}
+
+
+@register(name="discussion_converged")
+def discussion_converged(env, args):
+    """按 D 原始 rounds 重算；不信任缓存的 B 成功标记。"""
+    from src.conflict_review import convergence as cv
+    minutes = env.data("discussion_minutes")
+    rounds = minutes.get("rounds")
+    if not rounds:
+        passed, detail = no_open_conflict(env, args)
+        return passed, {**detail, "basis": "legacy_round_limit", "note": "没有rounds，不能据此声称已收敛"}
+    errors = cv.validate_rounds(rounds)
+    if errors:
+        return False, {"basis": "convergence", "errors": errors}
+    limits = minutes.get("convergence", {}).get("limits", {})
+    minimum = int(args.get("min_rounds", limits.get("min_rounds", cv.MIN_ROUNDS)))
+    maximum = int(args.get("max_rounds", limits.get("max_rounds", cv.MAX_ROUNDS)))
+    result = cv.evaluate(rounds, min_rounds=minimum, max_rounds=maximum)
+    data = env.data("conflict_register")
+    unresolved = [c for c in data.get("conflicts", []) if c.get("status") != "resolved"]
+    open_count = max(data.get("open_count", 0), len(unresolved))
+    verdict = result["decision"]
+    return verdict["decision"] == cv.CONVERGE and open_count == 0, {
+        "basis": "convergence", "rounds": len(rounds), "open_count": open_count, **verdict}

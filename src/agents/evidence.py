@@ -100,10 +100,13 @@ def write_json(path, obj):
 
 def validate_history(history, minutes, register):
     """逐轮重算门2证据；不信任导出包自报的 passed/converged。"""
-    errors = []
+    from .rounds_contract import validate_rounds
+    errors = validate_rounds(minutes.get("rounds"))
     rounds = history.get("rounds", [])
-    if len(rounds) < 2 or [r.get("round") for r in rounds] != list(range(1, len(rounds) + 1)):
-        errors.append("门2要求至少两轮连续讨论记录")
+    if len(minutes.get("rounds", [])) != len(rounds):
+        errors.append("discussion_minutes.rounds 与完整历史轮数不一致")
+    if len(rounds) < 3 or [r.get("round") for r in rounds] != list(range(1, len(rounds) + 1)):
+        errors.append("门2要求至少三轮连续讨论记录")
     for entry in rounds:
         arts = entry.get("artifacts", {})
         m = arts.get("discussion_minutes", {}).get("data", {})
@@ -124,9 +127,15 @@ def validate_history(history, minutes, register):
         last = rounds[-1]["artifacts"]
         if last.get("discussion_minutes", {}).get("data") != minutes or last.get("conflict_register", {}).get("data") != register:
             errors.append("顶层产物与最后一轮记录不一致")
-    ballots = lambda entry: sorted((v["agent_id"], v["ballot"]) for v in entry["artifacts"]["discussion_minutes"]["data"].get("votes", []))
-    if len(rounds) >= 2 and ballots(rounds[-1]) != ballots(rounds[-2]):
-        errors.append("最后两轮票型尚未稳定")
+    from src.conflict_review import convergence as cv
+    limits = minutes.get("convergence", {}).get("limits", {})
+    evaluation = cv.evaluate(minutes.get("rounds", []),
+                             min_rounds=limits.get("min_rounds", cv.MIN_ROUNDS),
+                             max_rounds=limits.get("max_rounds", cv.MAX_ROUNDS))
+    if minutes.get("convergence") != evaluation:
+        errors.append("缓存收敛结果与D原始判据重算不一致")
+    if evaluation["decision"]["decision"] != cv.CONVERGE:
+        errors.append("D判定未收敛：" + evaluation["decision"]["reason"])
     if any(c.get("status") != "resolved" for c in register.get("conflicts", [])):
         errors.append("最后一轮仍有未解决冲突")
     signal = history.get("convergence", {})
@@ -182,11 +191,11 @@ def run_package(output, mode="offline", sample="conflict", multiround=False):
         provider = ChatCompletionsProvider.from_env()
     else:
         provider = lambda aid, prompt, stage: json.dumps(ScriptedModel()(json.loads(prompt)), ensure_ascii=False)
-    observed = ObservedProvider(provider, run_id, mode, max_calls=30 if multiround else 12)
+    observed = ObservedProvider(provider, run_id, mode, max_calls=42 if multiround else 12)
     gateway = LLMGateway(observed)
     ctx = StageContext(run_id=run_id, stage="P3", round_index=1, dispatch_plan=None,
         artifacts=supplied["artifacts"], config={"agents": supplied["config"]},
-        ledger=BudgetLedger(global_limit=30 if multiround else 12, per_stage_limit={"P3": 30 if multiround else 12}))
+        ledger=BudgetLedger(global_limit=42 if multiround else 12, per_stage_limit={"P3": 42 if multiround else 12}))
     result = execute(ctx, gateway=gateway)
     minutes = result.artifacts.get("discussion_minutes", {}).get("data", {})
     register = result.artifacts.get("conflict_register", {}).get("data", {})

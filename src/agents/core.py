@@ -161,10 +161,13 @@ def render_prompt(agent_id, protocol_step, ctx):
     common = (ROOT / "prompt_templates" / "common.md").read_text(encoding="utf-8")
     template = (ROOT / "prompt_templates" / (agent_id + ".md")).read_text(encoding="utf-8")
     user = {"issue": issue, "visible_materials": list(visible.values()),
-            "step": protocol_step, "retry": ctx["config"].get("retry_instruction", "")}
+            "step": protocol_step, "round_index": ctx["config"].get("round", 1), "retry": ctx["config"].get("retry_instruction", "")}
+    if user["round_index"] > 1 and ctx["config"].get("previous_public"):
+        user["previous_public"] = copy.deepcopy(ctx["config"]["previous_public"])
     example_ref = sorted(exclusive)[0]
     schemas = {
-        "statement": {"position": "FOR", "claim": "针对议题的主张与理由；position 可为 FOR/AGAINST/NEUTRAL", "source_refs": [example_ref]},
+        "statement": {"position": "FOR", "claim": "针对议题的主张与理由；position 可为 FOR/AGAINST/NEUTRAL",
+                      "stance": "accept/revise/reject；revise 仅表示明确提出修改条件后接受，不能用来代替中立", "source_refs": [example_ref]},
         "query": {"answer": "只回答 question_task，给出适用条件、代价和验证依据", "source_refs": [example_ref]},
         "vote": {"ballot": "FOR", "reason": "实质理由；ballot 可为 FOR/AGAINST/ABSTAIN", "source_refs": [example_ref]},
     }
@@ -213,7 +216,12 @@ def _check_response(value, aid, step, visible, exclusive, retry=False):
         require(value.get("position") in POSITIONS and isinstance(value.get("claim"), str) and value["claim"].strip(), "E_SCHEMA_INVALID", "缺有效立场/主张")
         if retry:
             require(bool(set(refs) & exclusive), "E_GROUPTHINK", "补发言必须引用独占证据")
-        return {"agent_id": aid, "position": value["position"], "claim": value["claim"].strip(), "source_refs": refs}
+        out = {"agent_id": aid, "position": value["position"], "claim": value["claim"].strip(), "source_refs": refs}
+        if "stance" in value:
+            require(value["stance"] in ("accept", "revise", "reject"), "E_SCHEMA_INVALID", "stance 必须为 accept/revise/reject")
+            require(value["position"] == {"accept": "FOR", "revise": "FOR", "reject": "AGAINST"}[value["stance"]], "E_SCHEMA_INVALID", "stance 与 position 不一致")
+            out["stance"] = value["stance"]
+        return out
     if step == "query":
         require(isinstance(value.get("answer"), str) and value["answer"].strip(), "E_EVASIVE", "必须正面回答指定问题")
         # 正确性/是否实质回避由 D 检查；代码只检查结构与引用，不能冒充语义裁决。

@@ -1,33 +1,61 @@
-# B 多轮讨论交付（2026-11-26）
+# B 多轮讨论与 D 收敛判据接入说明
 
-正式集成目录为 `scheduler-project`；外层 B 独立演示目录保留旧版本。
+更新：2026-12-01。正式代码目录为 scheduler-project；本说明替代此前两轮/三轮固定放行及 B 自行按票型稳定判收敛的描述。
 
-P3 集成入口 `src.scheduler.agents_bridge.run` 现执行至少两轮独立陈述、冲突登记、质询与投票。每轮清空上轮讨论输入，保留完整产物到 `discussion_history.data.rounds`；首轮陈述仍互不可见，记录 ID 带轮次，质询的 round 字段也随轮次更新。D 的登记、票重和裁决公式保持原实现。
+## 唯一收敛判据
 
-收敛信号位于 `discussion_history.data.convergence`：步骤完整、四张有效票、达到最低轮数、相邻两轮各角色票型一致、D 登记的冲突全部 resolved，全部满足才收敛。这是 B 的稳定性信号，不证明观点正确，也不替代 P5 的四维评审。
+`src/conflict_review/convergence.py` 从 origin/main 原样引入，文件内容与远端一致。B 每轮输出原始 rounds，调用 D 的 `evaluate(rounds, min_rounds=3, max_rounds=5)`；不再自行按票型稳定判断收敛。模型不决定是否放行。
 
-`agent_config.yaml` 的 discussion 支持 min_rounds、max_rounds、max_rewrites、semantic_threshold、lexical_threshold、rewrite_threshold。StageContext.config.agents 可覆盖轮次上下限；上限必须不小于下限，下限至少 2。
+D 默认要求一致率至少75%、相邻轮无立场翻转、无新增冲突，以及条款重合度至少0.6或发言相似度至少0.85。缺证据不补。状态机在 D 判 converge 后还检查未解决冲突为0，重新计算原始 rounds，不信任缓存的成功标记。
 
-预算跨轮共用，累计调用计入同一个 StageResult。2026-12-01 默认配置更新为 P3 共 30 次、全局共 54 次（各阶段预算之和），flow 中 P3 的 max_llm_calls 同步设为 30。默认至少两轮、最多三轮：含四次质询的两轮共 24 次，余下 6 次供补发言或重试；第三轮仅在未收敛且还有预算时尝试，预算不足就转人工，不承诺预算内完成三轮。已有运行保存的显式预算不会被自动覆盖，新建运行采用新默认值。
+D 返回 continue 时继续，converge 且无未解决冲突才进入 P4，escalate 时转人工。步骤不完整、材料/契约错误或预算不足也转人工；此时保留 D 原始决策和独立的人工移交原因，不把预算耗尽说成已经达到 D 的五轮上限。
 
-达到上限仍不收敛、步骤失败或 D 要求升级时输出 requires_human。状态机在 P3 通过 G_P3_HUMAN 提前转人工并阻止进入 P4/P6；handoff_gate 同步标识 G_P3_HUMAN。P5 的 G_P5_HUMAN 仍由 D/A 原规则处理。
+## 默认轮次与预算
 
-2026-12-01 修复门2导出遗漏：CLI 默认调用多轮入口，30 次调用上限；只有显式 --single-round 才导出旧 W4 单轮包。Python run_package 的旧调用默认保持单轮兼容，门2调用须传 multiround=True。复验器根据 acceptance.multiround 逐轮检查隔离证据、冲突原话、票型稳定、最终产物与历史一致性。原真实单轮包保留，不改成 round=2。
+最少3轮、最多5轮；P3总预算42次，全局66次。完整且含四次质询的一轮最多12次，三轮36次，剩余6次供补发言或重试；不承诺预算内完成五轮。剩余预算不足下一轮最低8次陈述和投票时提前转人工。阶段和全局预算始终共用，不为凑轮数突破上限。
 
-冲突条目 extensions.original_quotes 直接保存双方原始陈述、角色、立场、statement_ref 和 source_refs，复验逐条对照本轮纪要。flow.yaml 顶层 max_rounds 现可被多轮入口读取；config.agents.max_rounds 可显式覆盖。
+旧运行保存的显式预算不自动改写。新配置在 agent_config.yaml、scheduler/flow.yaml、RunConfig 默认预算及证据导出器中同步。
 
-新离线验收包：examples/results/B-MULTIROUND-GATE2-OFFLINE-20261201/。顶层纪要 round=2，discussion_history 保存两轮，24 次固定脚本调用，actual_model_attempts=0；生成和只读复验均通过。真实多轮验收仍未执行。
+## B 给 A/D/E 的输入输出
 
-```powershell
-& ./.venv/Scripts/python.exe -m src.agents.evidence --mode offline --output examples/results/B-MULTIROUND-new
-& ./.venv/Scripts/python.exe -m src.agents.evidence --verify --output examples/results/B-MULTIROUND-GATE2-OFFLINE-20261201
-```
+正式入口：`src.scheduler.agents_bridge.run(ctx, gateway=None) -> StageResult`。ctx 使用 A 的 StageContext，读取 design_spec/material_catalog 或 P2 convocation_table.extensions.b_context 的材料。A 统一落盘、计费和分配事件序号。
 
-验证命令（从 scheduler-project 运行）：
+每轮摘要位于 `discussion_minutes.data.rounds[]`：
+
+- round_index：从1递增。
+- statements：角色不重复；每项含 agent_id、stance、clauses。
+- stance：accept/revise/reject。旧FOR映射accept，AGAINST映射reject；模型也可明确返回stance=revise且position=FOR。中立不自动映射为修改后接受，不合法映射会报错转人工。
+- clauses：放在每条statement中，从实际引用材料的 design_spec:CON-* / FEA-* 来源解析。整份规格的 SPEC-* 引用不冒充共同条款。
+- conflicts：本轮仍未解决的冲突号，没有则为[]。
+- similarity：可选；未接入真实语义均值时不伪造此字段。原有字面降级相似度报告继续保留。
+
+`discussion_minutes.data.convergence` 保存 D 的完整 evaluate 结果：逐轮指标、decision、curve、limits，以及达到上限时的 report。
+
+`discussion_history.data.rounds[]` 保存逐轮完整产物及宿主信号。顶层 convergence 中 D_decision 是 D 原始结论，decision 是加入预算和完整性保护后的实际动作，reason 说明原因，decision_owner 固定为 D.convergence.evaluate。
+
+`discussion_unconverged` 保存人工移交报告，包含分歧、卡住问题、已尝试的过程与移交原因。`conflict_register.data.conflicts[].extensions.original_quotes` 保存原始双方陈述、角色、立场、statement_ref 与 source_refs；不将后续票理由当成原话。
+
+第一轮陈述互不可见；从第二轮起，previous_public 只广播上一轮公开主张、问答、票型、未解决冲突号及 D 的公开指标。本轮尚未公开的陈述仍互不可见。previous_public 不包含他人私有材料全文或证据引用。请求快照记录此前公开轮次和陈述ID，供复核。
+
+## 接入与自测
+
+从 scheduler-project 目录执行（Windows使用-X utf8，避免官方脚本的勾号触发GBK编码错误）：
 
 ```powershell
 & ./.venv/Scripts/python.exe -m unittest discover -s src/agents/tests -q
 & ./.venv/Scripts/python.exe -m unittest discover -s tests -q
+& ./.venv/Scripts/python.exe -X utf8 tests/contracts/check_rounds.py examples/results/B-D-CONSENSUS-OFFLINE-20261201/discussion_minutes.json
+& ./.venv/Scripts/python.exe -m src.agents.evidence --verify --output examples/results/B-D-CONSENSUS-OFFLINE-20261201
 ```
 
-51 项 B 测试及 30 项项目测试通过。新增用例覆盖两轮收敛、逐轮隔离与原话追溯、预算不足、持续冲突转人工及四轮配置。离线产物在 `examples/results/B-MULTIROUND-OFFLINE-20261126/discussion_history.json`，含两轮完整证据，实际模型调用为 0；本次没有执行付费 API，不能当作新版真实模型验收。
+CLI导出默认多轮；--single-round仅用于旧W4协议复验。Python run_package 保留旧调用兼容，必须显式 multiround=True 才导出门2多轮包。固定2:2脚本默认不会收敛，因此 CLI 的失败验收包及退出码1是保留未收敛证据，不应改票或伪造通过。
+
+## 验证结果与范围
+
+58项B测试、43项项目测试（包含D官方13条契约测试）通过；20项整体模拟自检通过。新增测试覆盖2:2稳定但不收敛、五轮转人工、预算不足、公开前轮反馈隔离、篡改缓存不能骗过闸门、正式Runtime与D判据一致。
+
+- examples/results/B-D-CONSENSUS-OFFLINE-20261201/：明确构造的3:1固定脚本，引用共同已有规格条款，三轮36次模拟调用；官方脚本判converge，B复验通过。fixture-note.txt说明样例性质。
+- examples/results/B-D-DEADLOCK-OFFLINE-20261201/：2:2固定脚本，三轮后剩6次不足再开一轮，D仍判continue，宿主转人工；acceptance为failed表示没有证明收敛，不代表故障被忽略。
+- runs/B-D-UNIFIED-AUDIT-20261201/runtime-check.json：P2到P3正式Runtime验证，收敛样例进入P4，僵局样例进入HUMAN_GATE。
+
+上述全部离线，真实模型尝试为0；不冒充新版真实模型验收或P1–P7正式模块全流程完成。旧B单独规则生成的passed包只作历史记录，不代表满足当前D规则。本次更新提交到 feature/B-agents；是否合并 main 以 GitHub PR 状态为准。

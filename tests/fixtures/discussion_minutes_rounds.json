@@ -1,0 +1,44 @@
+{
+  "_comment": "discussion_minutes 的 rounds[] 契约样例（D 提供的靶子，B 照这个形状产出）。三条链路共用：P3 落盘、闸门判定、页面收敛曲线。",
+  "rounds": [
+    {
+      "round_index": 1,
+      "statements": [
+        {"agent_id": "A1", "stance": "accept", "clauses": ["CON-01"], "quote": "先做最小闭环"},
+        {"agent_id": "A2", "stance": "reject", "clauses": ["CON-09"], "quote": "归档检索必须有，不然用户找不到"},
+        {"agent_id": "A3", "stance": "revise", "clauses": ["CON-01", "CON-02"], "quote": "复用组件能覆盖归档，但要加索引"},
+        {"agent_id": "A4", "stance": "reject", "clauses": ["CON-09"], "quote": "外部成员不能看到内部文件"}
+      ],
+      "conflicts": ["CFL-001", "CFL-002"],
+      "similarity": 0.42
+    },
+    {
+      "round_index": 2,
+      "statements": [
+        {"agent_id": "A1", "stance": "accept", "clauses": ["CON-01", "CON-02"], "quote": "索引成本可接受"},
+        {"agent_id": "A2", "stance": "revise", "clauses": ["CON-01", "CON-02"], "quote": "接受复用组件+索引，但验收要写检索时延"},
+        {"agent_id": "A3", "stance": "revise", "clauses": ["CON-01", "CON-02"], "quote": "时延写进验收，我来补"},
+        {"agent_id": "A4", "stance": "revise", "clauses": ["CON-01", "CON-02"], "quote": "权限隔离保留，其余同意"}
+      ],
+      "conflicts": ["CFL-001"],
+      "similarity": 0.86
+    },
+    {
+      "round_index": 3,
+      "statements": [
+        {"agent_id": "A1", "stance": "accept", "clauses": ["CON-01", "CON-02"], "quote": "口径一致，可以定稿"},
+        {"agent_id": "A2", "stance": "revise", "clauses": ["CON-01", "CON-02"], "quote": "同上，验收补时延"},
+        {"agent_id": "A3", "stance": "revise", "clauses": ["CON-01", "CON-02"], "quote": "同上"},
+        {"agent_id": "A4", "stance": "revise", "clauses": ["CON-01", "CON-02"], "quote": "同上"}
+      ],
+      "conflicts": [],
+      "similarity": 0.90
+    }
+  ],
+  "query_pairs": [
+    {"asker": "A4", "responder": "A2", "quote_ref": "statement:ST-002-01", "answer": "权限问题另开一条，不挡归档检索"}
+  ],
+  "votes": [],
+  "supplements": [],
+  "round_index": 3
+}
