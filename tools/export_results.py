@@ -42,6 +42,12 @@ def main() -> int:
     )
     cfg.design_spec = spec
 
+    # 每次导出都从干净状态重跑：不清掉上一次的 runs/_export/DEMO-WX，
+    # load_or_init 会接着旧 state 续跑，导出结果就带着上一版的时间戳和重复事件。
+    stage_dir = STAGE_ROOT / RUN_ID
+    if stage_dir.exists():
+        shutil.rmtree(stage_dir)
+
     rt = Runtime.boot(cfg)
     state = rt.load_or_init()
     result = rt.run(state, human_script=[{"action": "sign"}])
