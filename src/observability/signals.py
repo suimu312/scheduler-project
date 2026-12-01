@@ -93,9 +93,8 @@ def budget_headroom(events: list[dict[str, Any]], ledger: dict[str, Any]) -> dic
 def _ts_ms(value: Any) -> float | None:
     """ISO 8601 → 毫秒时间戳。解析不了的返回 None——不拿 0 顶上。
 
-    现网 ts 由 context.now_iso() 生成，`replace(microsecond=0)` 把亚秒截掉了，
-    所以事件流的真实精度只有 1 秒。这不是本层能修的（属 A 的埋点），
-    只能在这里如实标出来：`quantized=True`，并在取样时把精度带进结论。
+    现网 ts 由 context.now_iso() 生成，`timespec="milliseconds"` 保留毫秒精度，
+    所以事件流的停留时长有真实分辨力。旧的整秒量化（quantized）问题已由 A 修复。
     """
     if not isinstance(value, str) or not value.strip():
         return None
@@ -243,8 +242,8 @@ def stage_dwell(
         "factor": factor,
         "hits": hits,
         "worst": worst,
-        # 事件流 ts 精度只有秒：1s 的下限说明"测得出 1 秒的差，测不出 0.3 秒的差"
-        "ts_resolution": "second",
+        # 事件流 ts 已由 A 改为毫秒精度（timespec="milliseconds"）
+        "ts_resolution": "millisecond",
         "detail": f"{len(hits)} 次阶段停留超时：{shown}",
     }
 

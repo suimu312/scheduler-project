@@ -263,7 +263,7 @@ class TestStageDwell(unittest.TestCase):
         self.assertIsNone(just_under)
         over = sig.stage_dwell(self.pair("P3", "2026-01-01T10:00:00+08:00", "2026-01-01T10:10:01+08:00"))
         self.assertEqual(over["level"], sig.LEVEL_WARN)
-        self.assertEqual(over["ts_resolution"], "second")
+        self.assertEqual(over["ts_resolution"], "millisecond")
 
     def test_only_hit_stage_is_reported(self):
         """P3 卡了 12 分钟，P1 正常——只报 P3，不连坐。"""

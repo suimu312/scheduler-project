@@ -42,10 +42,10 @@ class TestBaselineUsability(unittest.TestCase):
         self.assertEqual(rows["P3"]["p95_ms"], 5000)
 
     def test_two_distinct_values_are_unusable(self):
-        """现网的真实形状：事件 ts 精度秒级，样本只取到 0 与 1000 → 判不可用。"""
+        """历史 run 的真实形状：旧秒级时间戳，样本只取到 0 与 1000 → 判不可用。"""
         rows = tool.summarise({"P3": [0, 0, 0, 1000, 0, 0]})
         self.assertFalse(rows["P3"]["usable"])
-        self.assertIn("ts 精度", rows["P3"]["reason"])
+        self.assertIn("旧秒级", rows["P3"]["reason"])
 
     def test_zero_p95_is_unusable(self):
         """p95 = 0 时 2×p95 还是 0，任何停留都算超时——这种基线不能拿去判。"""

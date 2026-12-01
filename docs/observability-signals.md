@@ -98,10 +98,15 @@ OBS-02 就是 `implemented` + `baseline_pending`——代码能跑、注入能�
 python tools/stage_baseline.py            # 31 个 run、210 个样本
 ```
 
-结果：7 个阶段、**0 个基线可用**。原因是两个叠在一起——
+结果（截至 A 修复时间戳前）：7 个阶段、**0 个基线可用**。原因是两个叠在一起——
 
-1. `context.now_iso()` 里 `replace(microsecond=0)` 把亚秒截掉了，事件 `ts` 的真实精度是 1 秒；
+1. `context.now_iso()` 当时用 `replace(microsecond=0)` 把亚秒截掉，事件 `ts` 的真实精度只有 1 秒；
 2. mock 运行整条链路都在同一秒内跑完，于是停留时长只取到 `0` 与 `1000` 两个值。
+
+**这两条现已修复**：A 在 PR #25 把 `now_iso()` 改成 `isoformat(timespec="milliseconds")`，
+事件流与 spans 的 `ts` 都保留毫秒精度。重跑 `python tools/stage_baseline.py` 就能立起有
+分辨力的 P95，OBS-02 从 `baseline_pending` 自动转正。下面保留当时判据层的三段式保护，
+是因为"基线不可用"仍是常态（新跑一批 run 前没历史样本），不是一次修完就永远不触发。
 
 `2 × p95` 在 `p95 = 1000` 时是 2 秒，在 `p95 = 0` 时是 0——后者会让任何一次停留都算"超时"，
 这不是判据，是除法事故。所以判定层做了三道保护：`p95 <= 0` 不用、样本少于 5 个不用、
@@ -258,20 +263,21 @@ yaml 里标了 `status: unusable` 的照办不重算；三条都挡回时走 10 
 `wave`），完成或失败时发 `task.completed` / `task.failed`（带 `task_id` / `status` / `attempt`）。
 补上之后 OBS-03 的 fixture 注入就能换成真实链路检出。
 
-### 缺陷 7：事件时间戳精度只有秒，OBS-02 的基线因此立不住（A 修，1 行）
+### 缺陷 7：事件时间戳精度只有秒，OBS-02 的基线因此立不住（已由 A 在 PR #25 修复）
 
-`src/scheduler/context.py:80` 的 `now_iso()` 结尾是 `.replace(microsecond=0)`。
+`src/scheduler/context.py` 的 `now_iso()` 原本结尾是 `.replace(microsecond=0)`。
 同一份口径也用在产物 `meta.created_at` 上，本意是"时间别带一堆没用的微秒"，
 但对事件流来说，这等于**把所有时间测量都做成了 1 秒一格的刻度尺**。
 `stage_baseline.py` 扫 31 个 run、210 个样本，只取到 0 与 1000 两个值就是直接后果。
 
-修法（二选一）：
-- `now_iso()` 去掉 `replace(microsecond=0)`，全仓时间戳一起变毫秒精度（**推荐**，改动最小）；
-- 或给事件单独开一个 `now_iso_precise()`，产物 meta 仍用秒级——但这样两套时间口径又要人记。
+**已修复**：A 把 `now_iso()` 改成 `datetime.now(TZ).isoformat(timespec="milliseconds")`，
+事件流与 spans 的 `ts` 现在都保留毫秒精度。重跑 `python tools/stage_baseline.py` 就能
+算出有分辨力的 P95，OBS-02 从 `baseline_pending` 自动转正，**判定代码一行都不用改**
+（这是把基线做成外部输入的好处）。
 
-补上之后 `python tools/stage_baseline.py` 就能算出有分辨力的 P95，OBS-02 从
-`baseline_pending` 自动转正，**判定代码一行都不用改**（这是把基线做成外部输入的好处）。
-在补上之前，OBS-02 只能按 10 分钟兜底判，别把它说成"按历史 P95 判的"。
+> 尚未重跑取样器的原因：`runs/` 里的历史 run 全是用旧秒级口径生成的，即便重跑也还是
+> 那些 0/1000 的旧样本。要立起新基线，得用毫秒口径**新跑一批 run** 再扫。在这之前，
+> OBS-02 仍按 10 分钟兜底判，别把它说成"按历史 P95 判的"。
 
 另一个顺带发现：`stage.enter` 有 1 处没有配对的 `stage.exit`（`unclosed=1`）。
 判定层把它计数报出来而不是猜一个时长，但这种缺口在演示"全链路可回溯"时会被追问，建议一并查。

@@ -97,8 +97,8 @@ def summarise(durations: dict[str, list[float]]) -> dict[str, dict]:
             if len(values) <= 2:
                 usable = False
                 reason = (
-                    f"样本只取到 {sorted(values)} 这几个值（事件 ts 精度为秒，运行又都在同一秒内结束），"
-                    "分位数没有分辨力"
+                    f"样本只取到 {sorted(values)} 这几个值（历史 run 是旧秒级时间戳口径，"
+                    "运行又都在同一秒内结束），分位数没有分辨力"
                 )
             else:
                 usable = True
