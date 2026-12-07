@@ -25,9 +25,22 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+
+      # 站点尚未启用时，configure-pages 默认只读取、不创建，
+      # 会以 "Get Pages site failed ... Not Found" 失败（2026-12-07 两次部署的原因）。
+      # enablement: true 让它在缺失时按 GitHub Actions 方式创建站点，只需要 pages: write 权限。
       - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: 检查演示页存在
+        run: |
+          test -s docs/index.html || { echo "docs/index.html 缺失或为空"; exit 1; }
+          echo "docs/index.html $(wc -c < docs/index.html) 字节"
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs
+
       - id: deployment
         uses: actions/deploy-pages@v4
