@@ -305,7 +305,8 @@ class StageResult:
 
 DEFAULT_BUDGET: dict[str, Any] = {
     "global_llm_calls": 66,
-    "per_stage": {"P1": 0, "P2": 4, "P3": 42, "P4": 6, "P5": 8, "P6": 4, "P7": 2},
+    # P3 = 3 轮下限(36) + 1 轮带 D 反馈的重谈(12) + 6 缓冲；42 只够 3 轮，反馈无处施加。
+    "per_stage": {"P1": 0, "P2": 4, "P3": 54, "P4": 6, "P5": 8, "P6": 4, "P7": 2},
 }
 
 DEFAULT_LIMITS: dict[str, Any] = {

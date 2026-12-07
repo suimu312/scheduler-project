@@ -119,12 +119,14 @@ def build_convocation(ctx):
         require(type(confidence) in (float, int) and math.isfinite(confidence) and 0 <= confidence <= 1, "E_SCHEMA_INVALID", "置信度超范围")
         categories = row.get("categories", [])
         require(categories and set(categories) <= set(mapping), "E_SCHEMA_INVALID", "分类只能为功能/技术/成本/风险，可多选")
-        require(row.get("owner_role", mapping[categories[0]]) in DELIBERATIVE + PROCESSING, "E_SCHEMA_INVALID", "责任角色编号非法")
+        # 模型没给或给了非法编号时，回落到分类对应的默认责任人；不改变分类含义。
+        owner = row.get("owner_role") or mapping[categories[0]]
+        require(owner in DELIBERATIVE + PROCESSING, "E_SCHEMA_INVALID", "责任角色编号非法")
         low = confidence < cfg["convocation"]["confidence_threshold"]
         invited = set(DELIBERATIVE + PROCESSING) if low else {"A1", "A3", "A4"} | {mapping[c] for c in categories}
         rows.append({"source_ref": ref, "categories": categories, "confidence": confidence,
                      "responsibility": row.get("responsibility", "待 A1 明确模块责任"),
-                     "owner_role": row.get("owner_role", mapping[categories[0]]),
+                     "owner_role": owner,
                      "invited": sorted(invited), "reason": "低置信度，全员召集" if low else "按分类召集；A3/A4 必须在场",
                      "participation": {a: "processing" if a in PROCESSING else "deliberative" for a in sorted(invited)}})
     return result({"convocation_table": artifact(ctx["run_id"], "P2", "convocation_table", {"items": rows}),
@@ -172,10 +174,14 @@ def render_prompt(agent_id, protocol_step, ctx):
             "step": protocol_step, "round_index": ctx["config"].get("round", 1), "retry": ctx["config"].get("retry_instruction", "")}
     if user["round_index"] > 1 and ctx["config"].get("previous_public"):
         user["previous_public"] = copy.deepcopy(ctx["config"]["previous_public"])
+    # 人工裁决/打回补充的约束随上下文进来，必须出现在本轮提示词里（各步骤都要看到）。
+    constraints = [str(c).strip() for c in (ctx["config"].get("constraints") or []) if str(c).strip()]
+    if constraints:
+        user["constraints"] = constraints
     example_ref = sorted(exclusive)[0]
     schemas = {
         "statement": {"position": "FOR", "claim": "针对议题的主张与理由；position 可为 FOR/AGAINST/NEUTRAL",
-                      "stance": "accept/revise/reject；revise 仅表示明确提出修改条件后接受，不能用来代替中立", "source_refs": [example_ref],
+                      "stance": "accept/revise/reject，必须与 position 严格对应：accept→FOR；revise→FOR（有条件接受，须在 claim 写明修改条件）；reject→AGAINST。revise 不得与 AGAINST 同时出现，也不能用来代替中立", "source_refs": [example_ref],
                       "clause_refs": ["本轮主张实际采用且有 source_refs 支持的 design_spec:FEA-* 或 design_spec:CON-*；没有则 []"]},
         "query": {"answer": "只回答 question_task，给出适用条件、代价和验证依据", "source_refs": [example_ref]},
         "vote": {"ballot": "FOR", "reason": "实质理由；ballot 可为 FOR/AGAINST/ABSTAIN", "source_refs": [example_ref]},
@@ -288,6 +294,8 @@ def run_discussion(ctx, model=None, embedder=None):
         require(previous in minutes["completed_steps"], "E_PROTOCOL_ORDER", "前一步未完成")
         require(not minutes.get("suspended"), "E_PROTOCOL_ORDER", "议题已挂起，需 A 重开")
     events, attempts, usage = [], 0, 0
+    # 记录每个角色的具体校验失败原因，重试时回灌给模型；只回灌一句话，不带原文。
+    failures = {}
     requested_limit = ctx["config"].get("max_calls", 12)
     require(type(requested_limit) is int and requested_limit >= 0, "E_SCHEMA_INVALID", "调用上限错误")
     limit = min(ctx["budget_left"], requested_limit)
@@ -335,6 +343,7 @@ def run_discussion(ctx, model=None, embedder=None):
                 output[aid] = _check_response(response, aid, step, visible, exclusive)
             except AgentError as exc:
                 signal(exc.code, agent_id=aid)
+                failures[aid] = str(exc)
         return output
 
     def collect(jobs):
@@ -343,7 +352,10 @@ def run_discussion(ctx, model=None, embedder=None):
         for aid, prompt in jobs:
             if aid not in outputs and attempts < limit:
                 user = json.loads(prompt["user"])
-                user["retry"] = "上次输出无效，请按协议与证据范围修正。"
+                note = "上次输出无效，请按协议与证据范围修正。"
+                if failures.get(aid):
+                    note += "校验未通过的原因：" + failures[aid]
+                user["retry"] = note
                 retry.append((aid, {**prompt, "user": json.dumps(user, ensure_ascii=False)}))
         if retry:
             outputs.update(invoke(retry))

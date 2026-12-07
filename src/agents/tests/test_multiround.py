@@ -209,6 +209,8 @@ class MultiRoundTest(unittest.TestCase):
                 rt.step(state)
                 rt.step(state)
                 self.assertEqual(state.phase, "P4" if consensus else "HUMAN_GATE")
-                self.assertEqual(state.ledger.used_of("P3"), 36)
+                # 收敛在第 3 轮就停（36）；不收敛时会用掉 D 反馈那一轮（48），
+                # 之后剩 6 < 8 才转人工——P3 预算 54 就是为这一轮留的。
+                self.assertEqual(state.ledger.used_of("P3"), 36 if consensus else 48)
                 decision = rt._all_artifacts(state)["discussion_minutes"]["data"]["convergence"]["decision"]
                 self.assertEqual(decision["decision"], "converge" if consensus else "continue")
