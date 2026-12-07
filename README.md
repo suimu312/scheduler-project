@@ -38,7 +38,7 @@
 | W1 | 产物入库 | A | 已交付 | `examples/results/DEMO-WX/artifacts/`（15 份 JSON） | clone 后子目录口径数得出 15 份，已确认 |
 | W2 | README 状态表重写 | F | 已交付 | 本文件（三态表）+ `examples/results/DEMO-WX/artifacts/baseline.json` | 已合入 `main` |
 | W3 | P4 真实现 | C | 已实现（未合入 main） | `origin/feature/C-solution-gen:src/solution_gen/`（generator / models / comparison，25 笔） | 两处硬依赖 main 没有：`src.scheduler.model_provider.get_llm_model`、`pydantic`；改走 `llm_gateway` 的 `register_provider` 即可被 `--provider real` 解析 |
-| W4 | P3 真实产出 | B | 已交付 | `examples/results/OPIN-D/artifacts/discussion_minutes.json`、`conflict_register.json` | 多轮收敛证据已在快照中 |
+| W4 | P3 真实产出 | B | 已交付 | `examples/results/OPIN-D/artifacts/discussion_minutes.json`、`conflict_register.json` | B 三轮一致样例未验证分歧收敛；见 [口径修订](docs/B口径修订-20261207.md) |
 | W5 | P7 编排结果补全 | A | 已交付 | `examples/results/DEMO-WX/artifacts/schedule.json` | 波次、关键路径、资源冲突、总工期字段齐备 |
 | W6 | 真实链路一次跑通 | A | 已交付 | `examples/results/REALD/events.jsonl`（130 事件，50 次 `model.call`）、`spans.jsonl`（58 条） | qwen-max 真实调用跑到 P3 人工闸门；`ark` 是 Chat Completions 适配器名，本次 base_url 指向阿里云百炼 compatible-mode |
 | W7 | 演示页 V3 | E | 已交付 | `docs/index.html`（七视图总览 + 阶段产物抽屉 + G1–G7 闸门灯 + 预算条）、`src/req_builder/viz/drawer.py`、`hydrate.py` | 已合入 `main`；fork 对比页见 `examples/results/compare-fork.html` |
