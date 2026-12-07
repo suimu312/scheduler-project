@@ -1,0 +1,208 @@
+{
+  "meta": {
+    "schema_version": "1.0",
+    "run_id": "REALD",
+    "stage": "P3",
+    "produced_by": "agents",
+    "created_at": "2026-12-07T11:02:57.843+08:00"
+  },
+  "data": {
+    "schema_version": "1.0",
+    "run_id": "REALD",
+    "stage": "P3",
+    "records": [
+      {
+        "record_ref": "discussion_minutes:ST-ISS-001-3-A1",
+        "kind": "statement",
+        "agent_id": "A1",
+        "source_refs": [
+          "material_catalog:MAT-A1-BIZ-01",
+          "material_catalog:MAT-A1-BUD-01"
+        ],
+        "target_ref": null,
+        "conflict_ref": null
+      },
+      {
+        "record_ref": "discussion_minutes:ST-ISS-001-3-A2",
+        "kind": "statement",
+        "agent_id": "A2",
+        "source_refs": [
+          "material_catalog:MAT-A2-UF-01",
+          "material_catalog:MAT-A2-UF-02"
+        ],
+        "target_ref": null,
+        "conflict_ref": null
+      },
+      {
+        "record_ref": "discussion_minutes:ST-ISS-001-3-A3",
+        "kind": "statement",
+        "agent_id": "A3",
+        "source_refs": [
+          "material_catalog:MAT-A3-ARCH-01",
+          "material_catalog:MAT-A3-ARCH-02"
+        ],
+        "target_ref": null,
+        "conflict_ref": null
+      },
+      {
+        "record_ref": "discussion_minutes:ST-ISS-001-3-A4",
+        "kind": "statement",
+        "agent_id": "A4",
+        "source_refs": [
+          "material_catalog:MAT-A4-RISK-01",
+          "material_catalog:MAT-A4-RISK-02"
+        ],
+        "target_ref": null,
+        "conflict_ref": null
+      },
+      {
+        "record_ref": "discussion_minutes:QA-ISS-001-3-A1",
+        "kind": "query",
+        "agent_id": "A1",
+        "source_refs": [
+          "material_catalog:MAT-A1-BIZ-01",
+          "material_catalog:MAT-A1-BUD-01"
+        ],
+        "target_ref": "discussion_minutes:ST-ISS-001-3-A1",
+        "conflict_ref": "conflict_register:CFL-001"
+      },
+      {
+        "record_ref": "discussion_minutes:QA-ISS-001-3-A2",
+        "kind": "query",
+        "agent_id": "A2",
+        "source_refs": [
+          "material_catalog:MAT-A2-UF-01",
+          "material_catalog:MAT-A2-UF-02"
+        ],
+        "target_ref": "discussion_minutes:ST-ISS-001-3-A2",
+        "conflict_ref": "conflict_register:CFL-001"
+      },
+      {
+        "record_ref": "discussion_minutes:QA-ISS-001-3-A3",
+        "kind": "query",
+        "agent_id": "A3",
+        "source_refs": [
+          "material_catalog:MAT-A3-ARCH-01"
+        ],
+        "target_ref": "discussion_minutes:ST-ISS-001-3-A3",
+        "conflict_ref": "conflict_register:CFL-001"
+      },
+      {
+        "record_ref": "discussion_minutes:QA-ISS-001-3-A4",
+        "kind": "query",
+        "agent_id": "A4",
+        "source_refs": [
+          "material_catalog:MAT-A4-RISK-01"
+        ],
+        "target_ref": "discussion_minutes:ST-ISS-001-3-A4",
+        "conflict_ref": "conflict_register:CFL-001"
+      },
+      {
+        "record_ref": "discussion_minutes:VOTE-ISS-001-3-A1",
+        "kind": "vote",
+        "agent_id": "A1",
+        "source_refs": [
+          "material_catalog:MAT-A1-BIZ-01",
+          "material_catalog:MAT-A1-BUD-01"
+        ],
+        "target_ref": null,
+        "conflict_ref": null
+      },
+      {
+        "record_ref": "discussion_minutes:VOTE-ISS-001-3-A2",
+        "kind": "vote",
+        "agent_id": "A2",
+        "source_refs": [
+          "material_catalog:MAT-A2-UF-01",
+          "material_catalog:MAT-A2-UF-02"
+        ],
+        "target_ref": null,
+        "conflict_ref": null
+      },
+      {
+        "record_ref": "discussion_minutes:VOTE-ISS-001-3-A3",
+        "kind": "vote",
+        "agent_id": "A3",
+        "source_refs": [
+          "material_catalog:MAT-A3-ARCH-01",
+          "material_catalog:MAT-A3-ARCH-02"
+        ],
+        "target_ref": null,
+        "conflict_ref": null
+      },
+      {
+        "record_ref": "discussion_minutes:VOTE-ISS-001-3-A4",
+        "kind": "vote",
+        "agent_id": "A4",
+        "source_refs": [
+          "material_catalog:MAT-A4-RISK-01",
+          "material_catalog:MAT-A4-RISK-02"
+        ],
+        "target_ref": null,
+        "conflict_ref": null
+      }
+    ],
+    "conflict_evidence": [
+      {
+        "conflict_ref": "conflict_register:CFL-001",
+        "status": "resolved",
+        "quotes": [
+          {
+            "statement_ref": "discussion_minutes:ST-ISS-001-3-A1",
+            "agent_id": "A1",
+            "quote": "支持按照可验收的核心用户流程来组织首批开发任务，同时显式列出依赖、工时依据和必要保障。根据业务需求（material_catalog:MAT-A1-BIZ-01），产品侧希望首版解决「发得出、存得住、查得到」的功能。这与设计规格中的消息收发与存储（design_spec:FEA-001）以及讨论归档与全文检索（design_spec:FEA-002）相对应。预算方面也明确了首版按2人月估算，并且不新增对外采购，复用现有对象存储与数据库实例（material_catalog:MAT-A1-BUD-01）。这样的任务分解有助于确保项目在成本控制范围内按时交付有价值的功能。尽管存在索引同步延迟窗口的风险，但可以通过增加缓存机制或优化索引同步策略来缓解这一问题。",
+            "source_refs": [
+              "material_catalog:MAT-A1-BIZ-01",
+              "material_catalog:MAT-A1-BUD-01"
+            ]
+          },
+          {
+            "statement_ref": "discussion_minutes:ST-ISS-001-3-A2",
+            "agent_id": "A2",
+            "quote": "根据用户反馈（material_catalog:MAT-A2-UF-01, material_catalog:MAT-A2-UF-02），当前最紧迫的需求是改善消息密集时的频道列表滚动性能和实现按文件类型筛选消息的功能。同时，复盘时直接搜索结论关键词的需求也非常重要。这些需求与设计规格中的讨论频道的消息收发与存储（design_spec:FEA-001）、讨论归档与全文检索（design_spec:FEA-002）以及文件与结论的关联登记功能（design_spec:FEA-003）紧密相关。因此，首批开发任务应该优先考虑这些核心用户流程，确保它们能够顺利走通，并且提供可观察的用户价值。",
+            "source_refs": [
+              "material_catalog:MAT-A2-UF-01",
+              "material_catalog:MAT-A2-UF-02"
+            ]
+          },
+          {
+            "statement_ref": "discussion_minutes:ST-ISS-001-3-A3",
+            "agent_id": "A3",
+            "quote": "根据架构材料（material_catalog:MAT-A3-ARCH-01, material_catalog:MAT-A3-ARCH-02），讨论频道的消息收发与存储（design_spec:FEA-001）和归档检索功能（design_spec:FEA-002）之间存在明确的数据流和模块边界，这支持了我们按核心流程划分任务的做法。同时，考虑到单项目成员上限（design_spec:CON-002）的约束条件，我们在设计初期就可以避免过早引入分片等复杂性，从而保持系统稳定性和技术可行性。虽然存在索引同步延迟窗口的风险，但可以通过增加缓存机制或优化索引同步策略来缓解这一问题。",
+            "source_refs": [
+              "material_catalog:MAT-A3-ARCH-01",
+              "material_catalog:MAT-A3-ARCH-02"
+            ]
+          },
+          {
+            "statement_ref": "discussion_minutes:ST-ISS-001-3-A4",
+            "agent_id": "A4",
+            "quote": "当前提议的任务分解方式存在未充分考虑的风险和验收问题。档案检索的索引同步延迟窗口可能导致用户在搜索刚发出的消息时遇到问题，这直接影响到讨论归档与全文检索功能的设计规格（design_spec:FEA-002）。此外，成员上限一旦从100放开，将面临存储结构与检索索引迁移的需求，而首版并未为此预留资源，违反了单项目成员上限100的约束条件（design_spec:CON-002）。这些风险因素需要被明确列出，并且应有相应的故障回退措施及验收标准来确保任务的安全性和可测试性。",
+            "source_refs": [
+              "material_catalog:MAT-A4-RISK-01",
+              "material_catalog:MAT-A4-RISK-02"
+            ]
+          }
+        ],
+        "traceable_to_opposing_quotes": true
+      }
+    ],
+    "interruptions": [
+      {
+        "code": "SIMILARITY_DEGRADED",
+        "agent_id": null,
+        "issue_id": "ISS-001",
+        "step": "statement",
+        "action": "lexical_detection_active",
+        "signal_ref": "guard_signals:0",
+        "requires_scheduler_action": false
+      }
+    ],
+    "privacy": {
+      "raw_prompts_exported": false,
+      "private_material_text_exported": false,
+      "policy": "字段凭据与常见密钥/手机号/邮箱脱敏；非任意个人信息识别器，发布前仍需审阅"
+    }
+  },
+  "extensions": {}
+}

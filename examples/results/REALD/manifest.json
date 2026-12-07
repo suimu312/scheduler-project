@@ -1,0 +1,26 @@
+{
+  "run_id": "REALD",
+  "exported_at": "2026-12-07T11:03:55.674+08:00",
+  "source": "真实模型链路 qwen-max（OpenAI 兼容端点）+ 示例角色材料，跑到 P3 人工闸门",
+  "status": "waiting_human",
+  "baseline_ref": null,
+  "artifact_count": 10,
+  "artifacts": [
+    "agent_signals",
+    "conflict_register",
+    "convocation_table",
+    "discussion_history",
+    "discussion_minutes",
+    "discussion_unconverged",
+    "guard_signals",
+    "idea_card",
+    "problem_list",
+    "role_cards"
+  ],
+  "files": [
+    "events.jsonl",
+    "state.json",
+    "config.json",
+    "spans.jsonl"
+  ]
+}
