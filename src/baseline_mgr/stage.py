@@ -52,6 +52,19 @@ class StageResult:
     errors: list[dict[str, Any]] = field(default_factory=list)
 
 
+def resolve_opinion_handling(ctx: Any) -> Any:
+    """意见处理表以 D 在 P5 落进 review_sheet 的为准，F 不再自造意见。
+
+    只有旧产物没有该字段时才回退到人审理由，保证旧 run 仍可读。
+    """
+    review = ctx.artifact_data("review_sheet") if hasattr(ctx, "artifact_data") else {}
+    if "opinion_handling" in review:
+        return review.get("opinion_handling") or []
+    decisions = getattr(ctx, "human_decisions", None) or []
+    last = decisions[-1] if decisions and isinstance(decisions[-1], dict) else {}
+    return manager.apply_human_decision(last)["artifacts"]["opinion_handling"]
+
+
 def run(ctx: Any) -> StageResult:
     stage = str(getattr(ctx, "stage", "") or "")
     run_id = str(getattr(ctx, "run_id", "R0001"))
@@ -66,9 +79,7 @@ def run(ctx: Any) -> StageResult:
     sheet = manager.build_confirmation_sheet(ctx)["artifacts"]["confirmation_sheet"]
     result.artifacts["confirmation_sheet"] = make_artifact(sheet, run_id, "P7", "confirmation_sheet")
 
-    decisions = getattr(ctx, "human_decisions", None) or []
-    last = decisions[-1] if decisions and isinstance(decisions[-1], dict) else {}
-    opinion = manager.apply_human_decision(last)["artifacts"]["opinion_handling"]
+    opinion = resolve_opinion_handling(ctx)
     result.artifacts["opinion_handling"] = make_artifact(opinion, run_id, "P7", "opinion_handling")
 
     try:
