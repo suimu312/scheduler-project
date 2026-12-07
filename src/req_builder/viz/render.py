@@ -66,6 +66,45 @@ def _counters(window: ReplayWindow) -> dict[str, Any]:
     }
 
 
+def _replay_timeline(events: Iterable[RunEvent]) -> list[dict[str, Any]]:
+    """回放时间轴：每个截止序号对应的页头四个数字。
+
+    页头原本由 Python 一次算完写死，拖进度条时纹丝不动，
+    于是画面会出现「底部 EVT-00020、页头 EVT-00068 · P7」的自相矛盾。
+    这里把「第几条事件时阶段是什么、调用了几个、判了几次」摊平成数组交给 JS，
+    实时态与回放态就用同一套数字口径。
+    """
+    ordered = sorted(events, key=lambda e: e.seq)
+    has_model_events = any(e.event_type == "model.call" for e in ordered)
+    out: list[dict[str, Any]] = []
+    model_events = 0
+    charged = 0
+    rules = 0
+    for index, event in enumerate(ordered, start=1):
+        if event.event_type == "model.call":
+            model_events += 1
+        if event.event_type == "budget.charged":
+            payload = getattr(event, "payload", None) or {}
+            try:
+                charged = max(charged, int(payload.get("global_used") or 0))
+            except (TypeError, ValueError):
+                pass
+        try:
+            charged = max(charged, int(getattr(event, "budget_used", 0) or 0))
+        except (TypeError, ValueError):
+            pass
+        if event.event_type == "gate.evaluated":
+            rules += 1
+        out.append({
+            "s": int(event.seq),
+            "n": index,
+            "st": str(getattr(event, "stage", "") or "—"),
+            "c": model_events if has_model_events else charged,
+            "r": rules,
+        })
+    return out
+
+
 def _header(window: ReplayWindow, run_id: str, until_seq: int) -> str:
     stages = sorted({str(e.stage) for e in window.events if e.stage}, key=lambda s: s)
     last_stage = str(window.last("stage.enter").get("stage")) if window.last("stage.enter") else "—"
@@ -78,10 +117,10 @@ def _header(window: ReplayWindow, run_id: str, until_seq: int) -> str:
 <header class="page-head">
   <div class="head-left">
     <div class="title">多智能体任务分解与编排系统 · 执行可视化</div>
-    <div class="sub">run_id <b>{run_id}</b> · 截止序号 <b>EVT-{until_seq:05d}</b> · 当前阶段 <b>{last_stage}</b> · 事件 {len(window.events)} 条</div>
+    <div class="sub">run_id <b>{run_id}</b> · 截止序号 <b id="hdr-seq">EVT-{until_seq:05d}</b> · 当前阶段 <b id="hdr-stage">{last_stage}</b> · 事件 <b id="hdr-events">{len(window.events)}</b> 条</div>
     <div class="counters" title="{tip}">
-      <span class="ctr"><b>{counts['model_calls']}</b> 次模型调用</span>
-      <span class="ctr sep"><b>{counts['rules']}</b> 次规则判定</span>
+      <span class="ctr"><b id="hdr-calls">{counts['model_calls']}</b> 次模型调用</span>
+      <span class="ctr sep"><b id="hdr-rules">{counts['rules']}</b> 次规则判定</span>
       <span class="ctr-note">闸门不计费</span>
     </div>
   </div>
@@ -137,6 +176,7 @@ def render_views(
 </section>"""
 
     anomalies = [event.seq for event in window.anomalies()]
+    timeline = _replay_timeline(hydrated)
 
     html = f"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -258,6 +298,7 @@ def render_views(
 (function () {{
   var total = {max_total};
   var anomalies = {json.dumps(anomalies)};
+  var TL = {json.dumps(timeline, ensure_ascii=False)};
   var slider = document.getElementById('replay-range');
   var label = document.getElementById('replay-label');
   function pad(n) {{ return ('00000' + n).slice(-5); }}
@@ -265,11 +306,24 @@ def render_views(
     v = Math.max(0, Math.min(total, v));
     slider.value = v;
     label.textContent = 'EVT-' + pad(v) + ' / EVT-' + pad(total);
+    // 页头四个数字跟着截止序号走，否则会出现「底部 EVT-00020、页头 EVT-00068」的矛盾
+    var cur = null;
+    for (var k = 0; k < TL.length; k++) {{ if (TL[k].s <= v) {{ cur = TL[k]; }} else {{ break; }} }}
+    var box = document.getElementById('hdr-seq');
+    if (box) {{
+      box.textContent = 'EVT-' + pad(v);
+      document.getElementById('hdr-stage').textContent = cur ? cur.st : '—';
+      document.getElementById('hdr-events').textContent = cur ? cur.n : 0;
+      document.getElementById('hdr-calls').textContent = cur ? cur.c : 0;
+      document.getElementById('hdr-rules').textContent = cur ? cur.r : 0;
+    }}
     var nodes = document.querySelectorAll('[data-seq]');
     for (var i = 0; i < nodes.length; i++) {{
       var s = parseInt(nodes[i].getAttribute('data-seq'), 10);
       nodes[i].style.display = (s <= v) ? '' : 'none';
     }}
+    // 抽屉也回到那一刻：回放到 P3 就不该还挂着 P7 的产物
+    if (window.__drawerSync) {{ window.__drawerSync(v); }}
   }}
   function next() {{
     var v = parseInt(slider.value, 10);

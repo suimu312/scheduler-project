@@ -145,7 +145,7 @@ def render_drawer(window: ReplayWindow, artifacts: dict[str, Any] | None) -> str
         return ""
 
     chips = "".join(
-        f'<button class="stage-chip" data-stage="{item["id"]}" type="button">'
+        f'<button class="stage-chip" data-stage="{item["id"]}" data-seq="{item["seq_from"]}" type="button">'
         f'<b>{item["id"]}</b><span>{item["label"]}</span>'
         f'<i>{len(item["outputs"])} 产出</i></button>'
         for item in stages
@@ -264,5 +264,16 @@ def drawer_script() -> str:
     chips[q].addEventListener('click', function () { show(this.getAttribute('data-stage')); });
   }
   show(data.default_stage || (data.stages[0] || {}).id);
+
+  // 回放联动：拖进度条时抽屉跟着切到「该序号所在的阶段」。
+  // 否则回放到 P3 时下方还挂着 P7 的产物，页头说 P3、抽屉说 P7，自相矛盾。
+  window.__drawerSync = function (v) {
+    var pick = null;
+    for (var i = 0; i < data.stages.length; i++) {
+      if (data.stages[i].seq_from <= v) { pick = data.stages[i].id; }
+    }
+    if (pick) { show(pick); }
+    else { panel.innerHTML = '<div class="drawer-empty">该序号之前还没有阶段产物</div>'; }
+  };
 })();
 """

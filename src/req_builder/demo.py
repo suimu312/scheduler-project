@@ -204,6 +204,7 @@ def build_events() -> list[dict[str, Any]]:
     add("stage.enter", "P1", "scheduler", from_stage=None)
     add("human.decision", "P1", "human", action="comment", scope="design_spec",
         text="规格补了 CON-002 的性能指标")
+    add("budget.charged", "P1", "scheduler", global_used=1, limit=30)
     add("gate.evaluated", "P1", "scheduler", gate_id="G_P1_P2", action="advance",
         reason="功能点与约束齐全，均可追溯到规格条目")
     add("stage.exit", "P1", "scheduler", to_stage="P2")
@@ -212,6 +213,7 @@ def build_events() -> list[dict[str, Any]]:
     add("agent.on_stage", "P2", "A1", family="deliberative")
     add("agent.statement", "P2", "A1", stance="功能点分四类，模块归到 5 个",
         word_count=118)
+    add("budget.charged", "P2", "scheduler", global_used=3, limit=30)
     add("gate.evaluated", "P2", "scheduler", gate_id="G_P2_P3", action="advance", reason="每功能点有类型与责任人")
     add("stage.exit", "P2", "scheduler", to_stage="P3")
 
@@ -238,6 +240,7 @@ def build_events() -> list[dict[str, Any]]:
     add("agent.vote", "P3", "A2", vote="M", reason="用户价值优先，卡要小")
     add("agent.vote", "P3", "A3", vote="S", reason="接口完整性也要保")
     add("agent.vote", "P3", "A4", vote="M", reason="小卡才可验收")
+    add("budget.charged", "P3", "scheduler", global_used=12, limit=30)
     add("conflict.resolved", "P3", "scheduler", conflict_id="CFL-001",
         resolution={"type": "weighted_vote", "winner": "A2", "reason": "1.5 对 1.0，差值达 1.0"})
     add("gate.evaluated", "P3", "scheduler", gate_id="G_P3_P4", action="advance", reason="未决冲突为零")
@@ -246,6 +249,7 @@ def build_events() -> list[dict[str, Any]]:
     add("stage.enter", "P4", "scheduler", from_stage="P3")
     add("agent.statement", "P4", "A3", stance="三套方案共用同一份功能清单，只改切法",
         word_count=154)
+    add("budget.charged", "P4", "scheduler", global_used=14, limit=30)
     add("gate.evaluated", "P4", "scheduler", gate_id="G_P4_P5", action="advance",
         reason="三套功能点集合一致，比选表覆盖全部功能点")
     add("stage.exit", "P4", "scheduler", to_stage="P5")
@@ -266,6 +270,7 @@ def build_events() -> list[dict[str, Any]]:
         ("A5", "M", "验收可测性 13/15"),
     ):
         add("agent.vote", "P5", agent, vote=vote, reason=reason)
+    add("budget.charged", "P5", "scheduler", global_used=18, limit=30)
     add("gate.evaluated", "P5", "scheduler", gate_id="G_P5_P6", action="advance",
         reason="加权总分 83.6，标准差 6.8，无否决项")
     add("stage.exit", "P5", "scheduler", to_stage="P6")
