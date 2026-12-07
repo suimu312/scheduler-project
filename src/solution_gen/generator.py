@@ -97,6 +97,7 @@ def _extract_features(ctx: Any) -> list[dict[str, str]]:
             fid = str(scope_in[index - 1])
         if fid:
             problem_by_feature[fid] = problem
+
     features: list[dict[str, str]] = []
     for index, item in enumerate(raw_features, start=1):
         if isinstance(item, dict):
@@ -178,6 +179,8 @@ def _conflict_context(ctx: Any) -> list[dict[str, str]]:
             "resolution": str(resolution.get("reason") or resolution.get("proposal") or ""),
         })
     return result
+
+
 def _parse_json(text: str) -> dict[str, Any]:
     if not isinstance(text, str):
         raise P4GenerationError("模型返回值不是字符串")
@@ -293,6 +296,28 @@ def _prompt_for_strategy(
     {{"feature_id": "{features[0]['feature_id'] if features else 'FEA-001'}", "description": "实现取舍", "cost_estimate": 2, "risk": "low"}}
   ]
 }}"""
+
+
+def _generate_one(ctx: Any, item: tuple[str, str, str], features: list[dict[str, str]],
+                  constraints: list[str], conflicts: list[dict[str, str]],
+                  kinds: list[str], required_kinds: list[str], events: list[RunEvent]) -> tuple[dict[str, Any], dict[str, dict[str, Any]], int]:
+    solution_id, strategy, label = item
+    feature_ids = [feature["feature_id"] for feature in features]
+    last_error = ""
+    calls = 0
+
+    for attempt in range(1, 3):  # 每套方案最多尝试两次，P4 总调用不超过 6 次
+        prompt = _prompt_for_strategy(
+            solution_id, strategy, label, features, constraints, conflicts,
+            kinds, required_kinds, retry_error=last_error,
+        )
+        events.append(_event(ctx, "p4.solution.requested", solution_id, budget_used=0,
+                             detail={"strategy": strategy, "attempt": attempt}))
+        try:
+            raw_text = ctx.ask("A3", prompt)
+            calls += 1
+            payload = _parse_json(raw_text)
+            solution = normalize_solution(payload, solution_id=solution_id, feature_ids=feature_ids)
             options = _normalize_feature_options(payload.get("feature_options"), feature_ids, solution_id)
             actual_kinds = {str(task.get("kind") or "").strip() for task in solution["tasks"]}
             missing_kinds = sorted(set(required_kinds) - actual_kinds)
@@ -381,6 +406,7 @@ async def solution_gen_entry(ctx: Any, requirement: str | None = None) -> tuple[
             "implementation_from": baseline_id,
             "rationale": baseline_score_note,
         })
+
     feature_items = [
         {"feature_id": f["feature_id"], "title": f["title"], "source_ref": f["source_ref"]}
         for f in features
