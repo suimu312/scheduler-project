@@ -95,8 +95,13 @@ def _matrix_from_tasks(artifacts: dict[str, Any]) -> dict[str, Any]:
 
 
 def render(window: ReplayWindow, artifacts: dict, width: float = 1180) -> tuple[str, float]:
-    # 优先用任务卡现算（列 = 任务），算不出来再退回引擎产的 coverage_matrix
-    coverage = _matrix_from_tasks(artifacts) or _coverage_of(artifacts)
+    # 优先用任务卡现算（列 = 任务），算不出来再退回引擎产的 coverage_matrix。
+    # 注意：任务卡存在但 feature_refs 全空时，_matrix_from_tasks 会返回一个
+    # rows 为空、columns 非空的 dict —— 它是 truthy，用 `or` 会把后面的产物兜底短路掉，
+    # 结果是"有覆盖矩阵却显示未读到"。所以这里按 rows 判空，不按整体真值。
+    coverage = _matrix_from_tasks(artifacts)
+    if not (coverage.get("rows") or []):
+        coverage = _coverage_of(artifacts)
     rows = coverage.get("rows") or []
     columns = coverage.get("columns") or []
     gap_count = int(coverage.get("gap_count") or 0)

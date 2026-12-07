@@ -204,6 +204,8 @@ def build_events() -> list[dict[str, Any]]:
     add("stage.enter", "P1", "scheduler", from_stage=None)
     add("human.decision", "P1", "human", action="comment", scope="design_spec",
         text="规格补了 CON-002 的性能指标")
+    add("gate.evaluated", "P1", "scheduler", gate_id="G_P1_P2", action="advance",
+        reason="功能点与约束齐全，均可追溯到规格条目")
     add("stage.exit", "P1", "scheduler", to_stage="P2")
 
     add("stage.enter", "P2", "scheduler", from_stage="P1")
