@@ -119,12 +119,14 @@ def build_convocation(ctx):
         require(type(confidence) in (float, int) and math.isfinite(confidence) and 0 <= confidence <= 1, "E_SCHEMA_INVALID", "置信度超范围")
         categories = row.get("categories", [])
         require(categories and set(categories) <= set(mapping), "E_SCHEMA_INVALID", "分类只能为功能/技术/成本/风险，可多选")
-        require(row.get("owner_role", mapping[categories[0]]) in DELIBERATIVE + PROCESSING, "E_SCHEMA_INVALID", "责任角色编号非法")
+        # 模型没给或给了非法编号时，回落到分类对应的默认责任人；不改变分类含义。
+        owner = row.get("owner_role") or mapping[categories[0]]
+        require(owner in DELIBERATIVE + PROCESSING, "E_SCHEMA_INVALID", "责任角色编号非法")
         low = confidence < cfg["convocation"]["confidence_threshold"]
         invited = set(DELIBERATIVE + PROCESSING) if low else {"A1", "A3", "A4"} | {mapping[c] for c in categories}
         rows.append({"source_ref": ref, "categories": categories, "confidence": confidence,
                      "responsibility": row.get("responsibility", "待 A1 明确模块责任"),
-                     "owner_role": row.get("owner_role", mapping[categories[0]]),
+                     "owner_role": owner,
                      "invited": sorted(invited), "reason": "低置信度，全员召集" if low else "按分类召集；A3/A4 必须在场",
                      "participation": {a: "processing" if a in PROCESSING else "deliberative" for a in sorted(invited)}})
     return result({"convocation_table": artifact(ctx["run_id"], "P2", "convocation_table", {"items": rows}),
