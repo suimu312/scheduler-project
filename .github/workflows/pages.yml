@@ -2,10 +2,11 @@ name: Deploy demo page
 
 # 目的：把 docs/index.html（七视图演示页）发布成可以点开的链接，
 # 让评审不必 clone 仓库、不必装 Python 就能看到页面。
+#
+# 2026-12-07 起只保留手动触发：仓库 owner 以外的人没有 Pages 站点创建权限
+# （POST /pages 需要 admin），push 触发每次改 docs/ 都会必然失败，
+# 失败红灯反而干扰评审。等 owner 在 Settings → Pages 开好站点或授权后再考虑恢复 push。
 on:
-  push:
-    branches: [main]
-    paths: ["docs/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
