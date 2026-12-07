@@ -1,0 +1,147 @@
+{
+  "run_id": "CFL-REAL",
+  "idea_text": "[design_spec] 审核中心附件预览加速 让审核员在详情页 2 秒内看到附件内容，同时下线服务端转码队列",
+  "author": "user",
+  "design_spec": {
+    "spec_id": "SPEC-002",
+    "product_name": "审核中心附件预览加速",
+    "goal": "让审核员在详情页 2 秒内看到附件内容，同时下线服务端转码队列",
+    "scope": [
+      "PDF 附件在详情页直接用浏览器渲染，支持翻页、页内搜索与缩放",
+      "Word(.docx) 与 Excel(.xlsx) 在详情页转为只读视图，保留服务端下发的水印与只读限制",
+      "解析失败自动降级为下载原文并记录埋点，不再进入转码队列排队"
+    ],
+    "constraints": [
+      "只支持 PDF、.docx、.xlsx 三种格式，.doc/.xls 老格式与压缩包不在本期",
+      "浏览器只支持 Edge 与 Chrome 最近两个大版本",
+      "水印与只读限制仍由服务端下发，前端不得绕过",
+      "本期前端人力 1.5 人月，不新增服务端渲染服务"
+    ],
+    "features": [
+      "附件预览的浏览器端解析与渲染",
+      "转码队列下线与存量任务清理",
+      "预览失败的降级与埋点"
+    ],
+    "non_goals": [
+      "不做移动端预览",
+      "不做附件在线编辑与批注"
+    ],
+    "note": "演示用示例材料：为触发 P3 冲突升级分支而编写的规格，不是真实用户访谈或调研记录",
+    "material_disclaimer": "本文件的 role_materials 是为打通「P3 冲突登记 → 三级裁决 → 人工升级」真实链路而编写的示例输入，四个角色只能看到各自类别的材料（A1 business/budget、A2 user_feedback、A3 architecture、A4 risk），立场由此产生而不是由提示词指定。内容不代表任何真实用户、客户或供应商的说法；正式交付需替换为真实材料。",
+    "role_materials": [
+      {
+        "source_ref": "material_catalog:MAT-A1-BIZ-01",
+        "category": "business",
+        "text": "审核中心日均附件预览 3201 次，服务端转码队列常驻 4 台 8C16G 机器，月成本约 1.2 万元；审核 SLA 要求 30 分钟内出结论，预览等待占了审核总时长大约 35%。",
+        "source_refs": [
+          "design_spec:FEA-001",
+          "design_spec:FEA-002",
+          "design_spec:CON-004"
+        ]
+      },
+      {
+        "source_ref": "material_catalog:MAT-A1-BUD-01",
+        "category": "budget",
+        "text": "本期只批前端 1.5 人月，复用现有 React 工程与 CDN 资源；若要新增服务端渲染或转码服务需另立项，本迭代不预留该额度。",
+        "source_refs": [
+          "design_spec:FEA-002",
+          "design_spec:CON-004"
+        ]
+      },
+      {
+        "source_ref": "material_catalog:MAT-A2-UF-01",
+        "category": "user_feedback",
+        "text": "审核员反馈 PDF 平均要等 40 秒才出图，队列积压时超过 2 分钟；部分审核员索性下载原文用本地软件看，反而绕过了服务端水印。",
+        "source_refs": [
+          "design_spec:FEA-001",
+          "design_spec:CON-003"
+        ]
+      },
+      {
+        "source_ref": "material_catalog:MAT-A2-UF-02",
+        "category": "user_feedback",
+        "text": "审核员希望 Word 能看到批注、Excel 能切换 sheet；但访谈里也明确说了「首版只要能快速看到正文就够，批注和公式可以后置」。",
+        "source_refs": [
+          "design_spec:FEA-001",
+          "design_spec:CON-003"
+        ]
+      },
+      {
+        "source_ref": "material_catalog:MAT-A3-ARCH-01",
+        "category": "architecture",
+        "text": "详情页前端主包现在是 1.8MB(gzip)，pdf.js + mammoth.js + SheetJS 三个库 gzip 后合计约 1.1MB，必须按路由动态分包；当前 Vite 4 构建没有配 manualChunks，也没有任何分包体积预算。",
+        "source_refs": [
+          "design_spec:FEA-001",
+          "design_spec:CON-002"
+        ]
+      },
+      {
+        "source_ref": "material_catalog:MAT-A3-ARCH-02",
+        "category": "architecture",
+        "text": "转码队列除了转码，还承担病毒扫描（ClamAV）与格式归一（.doc 先转 .docx）；本次方案只写了「下线队列」，没有说明这两项能力由谁承接，依赖闭环是断的。",
+        "source_refs": [
+          "design_spec:FEA-002",
+          "design_spec:CON-001"
+        ]
+      },
+      {
+        "source_ref": "material_catalog:MAT-A4-RISK-01",
+        "category": "risk",
+        "text": "附件全部来自外部提交方，前端解析等于把不可信文件交给审核员浏览器里的解析器执行；pdf.js 与 SheetJS 都有公开的解析型漏洞历史，方案里没有写沙箱隔离，也没有版本回退开关。",
+        "source_refs": [
+          "design_spec:FEA-001",
+          "design_spec:FEA-003"
+        ]
+      },
+      {
+        "source_ref": "material_catalog:MAT-A4-RISK-02",
+        "category": "risk",
+        "text": "三种格式的验收标准没有逐条给出：.xlsx 的合并单元格与图表、.docx 的分栏与页眉，浏览器端渲染结果与 Office 并不一致，无法判定「渲染正确」这条验收怎么算过。",
+        "source_refs": [
+          "design_spec:FEA-001",
+          "design_spec:CON-001"
+        ]
+      }
+    ]
+  },
+  "flow_ref": "C:\\Users\\z2098\\Doubao\\chats\\2026-11-16\\new-chat\\multi-agent-se-workflow\\src\\scheduler\\flow.yaml",
+  "gate_ref": "C:\\Users\\z2098\\Doubao\\chats\\2026-11-16\\new-chat\\multi-agent-se-workflow\\src\\scheduler\\gate_rule.yaml",
+  "agent_ref": "C:\\Users\\z2098\\Doubao\\chats\\2026-11-16\\new-chat\\multi-agent-se-workflow\\src\\agents\\agent_config.yaml",
+  "task_kinds_ref": "task_kinds.yaml",
+  "budget": {
+    "global_llm_calls": 66,
+    "per_stage": {
+      "P1": 0,
+      "P2": 4,
+      "P3": 54,
+      "P4": 6,
+      "P5": 8,
+      "P6": 4,
+      "P7": 2
+    }
+  },
+  "limits": {
+    "max_discussion_rounds": 5,
+    "min_discussion_rounds": 3,
+    "agreement_threshold": 0.75,
+    "clause_jaccard": 0.6,
+    "max_task_rounds": 3,
+    "max_p5_revisions": 3,
+    "max_reworks": 2,
+    "max_supplements_per_round": 3,
+    "max_supplement_speakers": 2,
+    "supplement_max_chars": 80,
+    "similarity_threshold": 0.85,
+    "score_pass": 80,
+    "score_stddev_max": 12,
+    "idea_min_chars": 10,
+    "challenge_reject_rate": 0.6,
+    "max_wave_width": 4,
+    "max_steps": 60
+  },
+  "seed": 42,
+  "run_root": "C:\\Users\\z2098\\Doubao\\chats\\2026-11-16\\new-chat\\multi-agent-se-workflow\\runs",
+  "provider": "real",
+  "llm_provider": "ark",
+  "parent_run_id": null
+}

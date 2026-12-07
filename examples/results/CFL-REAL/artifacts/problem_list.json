@@ -1,0 +1,51 @@
+{
+  "meta": {
+    "schema_version": "1.0",
+    "run_id": "CFL-REAL",
+    "stage": "P2",
+    "produced_by": "agents",
+    "created_at": "2026-12-07T14:23:27.238+08:00"
+  },
+  "data": {
+    "problems": [
+      {
+        "problem_id": "PRB-001",
+        "summary": "附件预览的浏览器端解析与渲染",
+        "types": [
+          "technical"
+        ],
+        "confidence": "high",
+        "owner_roles": [
+          "A3"
+        ],
+        "source_ref": "design_spec:FEA-001"
+      },
+      {
+        "problem_id": "PRB-002",
+        "summary": "转码队列下线与存量任务清理",
+        "types": [
+          "functional"
+        ],
+        "confidence": "high",
+        "owner_roles": [
+          "A2"
+        ],
+        "source_ref": "design_spec:FEA-002"
+      },
+      {
+        "problem_id": "PRB-003",
+        "summary": "预览失败的降级与埋点",
+        "types": [
+          "functional"
+        ],
+        "confidence": "high",
+        "owner_roles": [
+          "A2"
+        ],
+        "source_ref": "design_spec:FEA-003"
+      }
+    ],
+    "idea_ref": "idea_card:IDEA-001"
+  },
+  "extensions": {}
+}
