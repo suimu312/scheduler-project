@@ -295,6 +295,11 @@ def low_confidence_all_hands(env: "GateEnv", args: dict[str, Any]) -> tuple[bool
 
 @register(name="no_open_conflict")
 def no_open_conflict(env: "GateEnv", args: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
+    if env.data("discussion_minutes").get("rounds"):
+        return discussion_converged(env, args)
+    convergence = env.data("discussion_history").get("convergence")
+    if convergence is not None:
+        return bool(convergence.get("converged")) and not convergence.get("requires_human"), convergence
     data = env.data("conflict_register")
     open_count = data.get("open_count")
     if not isinstance(open_count, int):
@@ -369,6 +374,16 @@ def discussion_converged(env: "GateEnv", args: dict[str, Any]) -> tuple[bool, di
         })
         return ok, detail
 
+    raw_rounds = env.data("discussion_minutes").get("rounds")
+    if raw_rounds:
+        errors = cv.validate_rounds(raw_rounds)
+        if errors:
+            return False, {"basis": "convergence", "errors": errors}
+        rounds = cv.evaluate(raw_rounds, min_rounds=min_rounds, max_rounds=max_rounds)["rounds"]
+        source = "minutes"
+    data = env.data("conflict_register")
+    unresolved = [c for c in data.get("conflicts", []) if c.get("status") != "resolved"]
+    open_count = max(open_count, len(unresolved))
     verdict = cv.decide(rounds, min_rounds=min_rounds, max_rounds=max_rounds)
     passed = verdict["decision"] == cv.CONVERGE and open_count == 0
     detail = {
@@ -418,6 +433,9 @@ def discussion_escalated(env: "GateEnv", args: dict[str, Any]) -> tuple[bool, di
 
 @register(name="has_escalated_conflict")
 def has_escalated_conflict(env: "GateEnv", args: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
+    convergence = env.data("discussion_history").get("convergence", {})
+    if convergence.get("requires_human"):
+        return True, {"reason": "discussion_not_converged", **convergence}
     data = env.data("conflict_register")
     escalated_ids = [_s(i) for i in (data.get("escalated_ids") or []) if i]
     flagged = [_conflict_id(c) for c in _conflicts(env) if _conflict_is_escalated(c)]

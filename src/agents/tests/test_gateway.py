@@ -11,7 +11,7 @@ from src.agents.core import AgentError
 from src.agents.examples.fixture import ScriptedModel, make_context
 from src.agents.providers import ChatCompletionsProvider, SchedulerGatewayModel, parse_object
 from src.agents.stage import run, remaining
-from src.scheduler.agents_bridge import run as run_bridge
+from src.scheduler.agents_bridge import _run_round as run_bridge
 from src.scheduler.context import BudgetLedger, RunConfig, StageContext, StageResult, make_artifact, validate_stage_result
 from src.scheduler.llm_gateway import LLMGateway
 from src.scheduler.modules import resolve

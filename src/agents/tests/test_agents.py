@@ -49,7 +49,7 @@ class RolesTest(unittest.TestCase):
         self.assertNotIn("published_claims", body)
         self.assertNotIn("SHOULD_NOT_APPEAR", request["user"])
         self.assertEqual({m["category"] for m in body["visible_materials"]}, {"spec", "user_feedback"})
-        self.assertEqual(set(body["output_schema"]), {"position", "claim", "source_refs"})
+        self.assertEqual(set(body["output_schema"]), {"position", "claim", "source_refs", "stance"})
         self.assertEqual(body["allowed_source_refs"], ["material_catalog:MAT-001", "material_catalog:MAT-003"])
         with self.assertRaises(AgentError):
             render_prompt("A5", "statement", ctx)
@@ -204,13 +204,13 @@ class DiscussionTest(unittest.TestCase):
         self.assertEqual(out["usage"], 3)
         self.assertEqual(len(out["artifacts"]["discussion_minutes"]["data"]["statements"]), 3)
 
-    def test_no_cross_run_or_fourth_round(self):
+    def test_no_cross_run_or_sixth_round(self):
         ctx = make_context()
         ctx["artifacts"]["design_spec"]["meta"]["run_id"] = "OTHER"
         with self.assertRaises(AgentError):
             run_discussion(ctx, ScriptedModel())
         ctx = make_context()
-        ctx["config"]["round"] = 4
+        ctx["config"]["round"] = 6
         with self.assertRaises(AgentError):
             run_discussion(ctx, ScriptedModel())
 

@@ -36,8 +36,8 @@ stages:
     input_artifacts: [idea_card, problem_list, convocation_table]
     output_artifacts: [discussion_minutes, conflict_register]
     gates: [G_P3_HUMAN, G_P3_P4]
-    max_llm_calls: 12
-    max_rounds: 3
+    max_llm_calls: 42
+    max_rounds: 5
     protocol: [parallel_statement, directed_query, structured_vote, supplement_window]
     limits: { max_query_pairs: 4, query_max_chars: 200, vote_reason_max_chars: 40, supplement_max_chars: 80 }
 

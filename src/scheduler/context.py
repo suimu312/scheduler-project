@@ -153,7 +153,7 @@ def validate_artifact(artifact: Any, expected_stage: str | None = None) -> list[
 
 @dataclass
 class BudgetLedger:
-    global_limit: int = 30
+    global_limit: int = 66
     global_used: int = 0
     per_stage_limit: dict[str, int] = field(default_factory=dict)
     per_stage_used: dict[str, int] = field(default_factory=dict)
@@ -206,7 +206,7 @@ class BudgetLedger:
     def from_dict(cls, obj: dict[str, Any] | None) -> "BudgetLedger":
         obj = obj or {}
         return cls(
-            global_limit=int(obj.get("global_limit", 30)),
+            global_limit=int(obj.get("global_limit", 66)),
             global_used=int(obj.get("global_used", 0)),
             per_stage_limit=dict(obj.get("per_stage_limit") or {}),
             per_stage_used=dict(obj.get("per_stage_used") or {}),
@@ -304,8 +304,8 @@ class StageResult:
 # ---------------------------------------------------------------- 配置（§2.1）
 
 DEFAULT_BUDGET: dict[str, Any] = {
-    "global_llm_calls": 30,
-    "per_stage": {"P1": 0, "P2": 4, "P3": 12, "P4": 6, "P5": 8, "P6": 4, "P7": 2},
+    "global_llm_calls": 66,
+    "per_stage": {"P1": 0, "P2": 4, "P3": 42, "P4": 6, "P5": 8, "P6": 4, "P7": 2},
 }
 
 DEFAULT_LIMITS: dict[str, Any] = {
@@ -350,7 +350,7 @@ class RunConfig:
 
     @property
     def global_llm_calls(self) -> int:
-        return int(self.budget.get("global_llm_calls", 30))
+        return int(self.budget.get("global_llm_calls", 66))
 
     @property
     def per_stage_budget(self) -> dict[str, int]:

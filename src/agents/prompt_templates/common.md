@@ -11,3 +11,5 @@
 source_refs 必须逐字选自 allowed_source_refs，不得把材料内指向上游规格的 source_refs 当作本次证据 ID。
 
 FOR/AGAINST 始终针对 issue.description 中同一个命题。投票一人一票且无权重，弃权也必须给理由。
+
+第1轮独立陈述互不可见。从第2轮开始可读取 previous_public 中上一轮已公开的主张、问答、票型与待解决问题；应解释是否改变立场及原因，不复述或猜测他人私有材料。本轮 statement 仍不可读取本轮其他角色尚未公开的陈述。stance=revise 表示你明确提出修改条件后接受，不能把 NEUTRAL 或弃权当作 revise。

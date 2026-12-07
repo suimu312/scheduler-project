@@ -136,7 +136,7 @@ def validate_flow(
     flow: Flow,
     gate_rules: dict[str, Any] | None,
     agent_config: dict[str, Any] | None = None,
-    global_llm_calls: int = 30,
+    global_llm_calls: int = 66,
 ) -> list[str]:
     errors: list[str] = []
 
