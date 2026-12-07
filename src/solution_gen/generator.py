@@ -93,7 +93,70 @@ def _extract_features(ctx: Any) -> list[dict[str, str]]:
         if not isinstance(problem, dict):
             continue
         fid = _feature_id_from_ref(problem.get("source_ref"))
-        if not fid and index <= len(scope_in): 
+        if not fid and index <= len(scope_in):
+            fid = str(scope_in[index - 1])
+        if fid:
+            problem_by_feature[fid] = problem
+    features: list[dict[str, str]] = []
+    for index, item in enumerate(raw_features, start=1):
+        if isinstance(item, dict):
+            fid = str(item.get("feature_id") or item.get("id") or "").strip()
+            title = str(item.get("title") or item.get("name") or item.get("description") or "").strip()
+            description = str(item.get("description") or title).strip()
+        else:
+            fid = str(scope_in[index - 1]) if index <= len(scope_in) else ""
+            title = str(item).strip()
+            description = title
+        if not fid:
+            fid = f"FEA-{index:03d}"
+        if not title:
+            title = f"功能点 {index}"
+        problem = problem_by_feature.get(fid, {})
+        source_ref = str(problem.get("source_ref") or f"idea_card:design_spec#{fid}")
+        if not problem:
+            pid = str(problem.get("problem_id") or "")
+            if pid:
+                source_ref = f"problem_list:{pid}"
+        features.append({
+            "feature_id": fid,
+            "title": title,
+            "description": description,
+            "source_ref": source_ref,
+        })
+
+    if not features:
+        for index, problem in enumerate(problems, start=1):
+            if not isinstance(problem, dict):
+                continue
+            fid = _feature_id_from_ref(problem.get("source_ref")) or f"FEA-{index:03d}"
+            title = str(problem.get("summary") or f"功能点 {index}").strip()
+            features.append({
+                "feature_id": fid,
+                "title": title,
+                "description": title,
+                "source_ref": f"problem_list:{problem.get('problem_id', f'PRB-{index:03d}')}",
+            })
+
+    if not features:
+        raise P4GenerationError("P4 缺少可用功能清单：idea_card.design_spec.features / problem_list.problems 均为空")
+    ids = [item["feature_id"] for item in features]
+    if len(ids) != len(set(ids)):
+        raise P4GenerationError("设计规格中 feature_id 重复")
+    return features
+
+
+def _constraints(ctx: Any) -> list[str]:
+    result: list[str] = []
+    config = getattr(ctx, "config", {}) or {}
+    if isinstance(config, dict):
+        result.extend(str(x) for x in (config.get("shared_constraints") or []) if str(x).strip())
+    result.extend(str(x) for x in (getattr(ctx, "constraints", []) or []) if str(x).strip())
+    idea = _artifact_data(ctx, "idea_card")
+    spec = idea.get("design_spec") if isinstance(idea.get("design_spec"), dict) else idea
+    for item in spec.get("constraints") or []:
+        if isinstance(item, dict):
+            text = item.get("title") or item.get("description") or item.get("constraint_id")
+        else:
             text = item
         if text and str(text).strip():
             result.append(str(text).strip())
@@ -115,8 +178,6 @@ def _conflict_context(ctx: Any) -> list[dict[str, str]]:
             "resolution": str(resolution.get("reason") or resolution.get("proposal") or ""),
         })
     return result
-
-
 def _parse_json(text: str) -> dict[str, Any]:
     if not isinstance(text, str):
         raise P4GenerationError("模型返回值不是字符串")
@@ -232,28 +293,6 @@ def _prompt_for_strategy(
     {{"feature_id": "{features[0]['feature_id'] if features else 'FEA-001'}", "description": "实现取舍", "cost_estimate": 2, "risk": "low"}}
   ]
 }}"""
-
-
-def _generate_one(ctx: Any, item: tuple[str, str, str], features: list[dict[str, str]],
-                  constraints: list[str], conflicts: list[dict[str, str]],
-                  kinds: list[str], required_kinds: list[str], events: list[RunEvent]) -> tuple[dict[str, Any], dict[str, dict[str, Any]], int]:
-    solution_id, strategy, label = item
-    feature_ids = [feature["feature_id"] for feature in features]
-    last_error = ""
-    calls = 0
-
-    for attempt in range(1, 3):  # 每套方案最多尝试两次，P4 总调用不超过 6 次
-        prompt = _prompt_for_strategy(
-            solution_id, strategy, label, features, constraints, conflicts,
-            kinds, required_kinds, retry_error=last_error,
-        )
-        events.append(_event(ctx, "p4.solution.requested", solution_id, budget_used=0,
-                             detail={"strategy": strategy, "attempt": attempt}))
-        try:
-            raw_text = ctx.ask("A3", prompt)
-            calls += 1
-            payload = _parse_json(raw_text)
-            solution = normalize_solution(payload, solution_id, feature_ids)
             options = _normalize_feature_options(payload.get("feature_options"), feature_ids, solution_id)
             actual_kinds = {str(task.get("kind") or "").strip() for task in solution["tasks"]}
             missing_kinds = sorted(set(required_kinds) - actual_kinds)
@@ -271,6 +310,7 @@ def _generate_one(ctx: Any, item: tuple[str, str, str], features: list[dict[str,
                 raise P4GenerationError(f"{solution_id} 连续两次生成/校验失败：{last_error}") from exc
 
     raise P4GenerationError(f"{solution_id} 生成失败")
+
 
 def _select_baseline(solutions: list[dict[str, Any]], options_by_solution: dict[str, dict[str, dict[str, Any]]]) -> str:
     """P4 给出可复算的临时基准：总成本 70% + 风险 30%；P5 仍负责正式评审。"""
@@ -341,7 +381,6 @@ async def solution_gen_entry(ctx: Any, requirement: str | None = None) -> tuple[
             "implementation_from": baseline_id,
             "rationale": baseline_score_note,
         })
-
     feature_items = [
         {"feature_id": f["feature_id"], "title": f["title"], "source_ref": f["source_ref"]}
         for f in features
