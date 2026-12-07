@@ -253,5 +253,58 @@ class ValueTest(unittest.TestCase):
             evaluate_user_value(ctx)
 
 
+class ConstraintInjectionTest(unittest.TestCase):
+    """人工裁决/打回给的约束必须真的进提示词，否则重谈等于原样重跑。"""
+
+    REASON = "A4 要求先给出索引同步延迟的量化上限与回滚方案，否则不接受放宽成员上限。"
+
+    def test_constraints_reach_every_step_prompt(self):
+        for step in ("statement", "query", "vote"):
+            ctx = make_context() if step == "statement" else next_context(step)
+            ctx["config"]["constraints"] = [self.REASON]
+            body = json.loads(render_prompt("A4", step, ctx)["user"])
+            self.assertEqual(body["constraints"], [self.REASON], step)
+
+    def test_no_constraint_no_key_and_blank_ones_dropped(self):
+        ctx = make_context()
+        self.assertNotIn("constraints", json.loads(render_prompt("A1", "statement", ctx)["user"]))
+        ctx["config"]["constraints"] = ["   ", ""]
+        self.assertNotIn("constraints", json.loads(render_prompt("A1", "statement", ctx)["user"]))
+
+
+class StageContextConstraintTest(unittest.TestCase):
+    """A 的 StageContext.constraints → B 的 ctx.config → 提示词，整条链不能断。"""
+
+    def _stage_ctx(self, constraints):
+        from src.agents.examples.fixture import make_context as fixture_ctx
+        from src.scheduler.context import BudgetLedger, StageContext
+        low = fixture_ctx()
+        return StageContext(
+            run_id="B-DEMO-001", stage="P3", round_index=1, dispatch_plan=None,
+            artifacts=low["artifacts"], config={"agents": low["config"], "max_llm_calls": 54},
+            ledger=BudgetLedger(global_limit=66, per_stage_limit={"P3": 54}),
+            constraints=list(constraints),
+        )
+
+    def test_prepare_context_carries_human_constraints(self):
+        from src.agents.stage import prepare_context
+        reason = "人工裁决：先补齐回滚方案，再讨论成员上限。"
+        low = prepare_context(self._stage_ctx([reason, "  "]))
+        self.assertEqual(low["config"]["constraints"], [reason])
+        body = json.loads(render_prompt("A2", "statement", low)["user"])
+        self.assertEqual(body["constraints"], [reason])
+        self.assertNotIn("constraints", prepare_context(self._stage_ctx([]))["config"])
+
+    def test_p3_budget_funds_one_round_after_d_feedback(self):
+        """预算必须覆盖「3 轮下限 + 一次带 D 反馈的重谈」，否则反馈永远无处施加。"""
+        from src.scheduler.context import DEFAULT_BUDGET
+        import yaml
+        from pathlib import Path
+        flow = yaml.safe_load((Path(__file__).resolve().parents[2] / "scheduler" / "flow.yaml").read_text(encoding="utf-8"))
+        self.assertGreaterEqual(flow["stages"]["P3"]["max_llm_calls"], 3 * 12 + 12)
+        self.assertEqual(flow["stages"]["P3"]["max_llm_calls"], DEFAULT_BUDGET["per_stage"]["P3"])
+        self.assertLessEqual(DEFAULT_BUDGET["per_stage"]["P3"] + 4 + 6, DEFAULT_BUDGET["global_llm_calls"])
+
+
 if __name__ == "__main__":
     unittest.main()

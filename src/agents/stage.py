@@ -77,6 +77,11 @@ def prepare_context(ctx):
     require(config["issue"]["topic_id"] in TOPICS, "E_SCHEMA_INVALID", "未知分解议题")
     dispatch_step = (ctx.dispatch_plan or {}).get("protocol_step", "parallel_statement")
     config.setdefault("protocol_step", {"parallel_statement": "statement", "directed_query": "query", "structured_vote": "vote"}.get(dispatch_step, "statement"))
+    # 人工裁决/打回写入的约束必须进提示词：否则「带约束重谈」和原样重跑没有区别，
+    # 模型看不到人要求它回应的点，只会给出同一份立场。
+    constraints = [str(item).strip() for item in ((ctx.get("constraints") if isinstance(ctx, dict) else getattr(ctx, "constraints", None)) or []) if str(item).strip()]
+    if constraints:
+        config["constraints"] = constraints
     return {"run_id": ctx.run_id, "stage": ctx.stage, "budget_left": remaining(ctx), "artifacts": arts, "config": config}
 
 

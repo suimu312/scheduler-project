@@ -174,6 +174,10 @@ def render_prompt(agent_id, protocol_step, ctx):
             "step": protocol_step, "round_index": ctx["config"].get("round", 1), "retry": ctx["config"].get("retry_instruction", "")}
     if user["round_index"] > 1 and ctx["config"].get("previous_public"):
         user["previous_public"] = copy.deepcopy(ctx["config"]["previous_public"])
+    # 人工裁决/打回补充的约束随上下文进来，必须出现在本轮提示词里（各步骤都要看到）。
+    constraints = [str(c).strip() for c in (ctx["config"].get("constraints") or []) if str(c).strip()]
+    if constraints:
+        user["constraints"] = constraints
     example_ref = sorted(exclusive)[0]
     schemas = {
         "statement": {"position": "FOR", "claim": "针对议题的主张与理由；position 可为 FOR/AGAINST/NEUTRAL",
