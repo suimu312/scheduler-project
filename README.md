@@ -164,4 +164,5 @@ python tools/probe.py REALD   # 核对越过 P2、model.call 事件与对应产�
 - 架构与数据契约：[`docs/architecture.md`](docs/architecture.md)
 - 其余模块文档：`docs/role-discussion.md`、`docs/multi-solution.md`、`docs/review-conflict.md`、`docs/require-model.md`、`docs/visualization.md`、`docs/baseline-change.md`
 - F 的项目内产物：[`examples/results/compare.html`](examples/results/compare.html)（跨 run 对比页）、`src/baseline_mgr/compare.py`（生成器）。答辩一页纸、3 分钟录屏、现场命令卡随演示材料单独交付，仓库内只保留可复现的产物与脚本。
-- 跨模块待办：[`docs/E-交回问题单-跨模块三处.md`](docs/E-交回问题单-跨模块三处.md)——P4 空包、P3 approve 落 P6、HG→P3 回边无预算，三条都带复现步骤。
+- 跨模块待办：[`docs/E-交回问题单-跨模块三处.md`](docs/E-交回问题单-跨模块三处.md)——P4 空包、HG→P3 回边无预算两条仍开放；**P3 approve 落 P6 已于 12-07 修复**（`src/scheduler/human_gate.py` 新增 `approve_target`，按 `gate_rule.yaml` 正向边落点，补 `tests/test_human_gate.py` 12 条），待 A 复核。
+- 冲突升级证据：[`docs/证据-P3冲突升级-真实运行.md`](docs/证据-P3冲突升级-真实运行.md)——`examples/results/CFL-REAL`，qwen-max 真实调用 13 次、45 秒，2:2 平票加权 0.0 判 `L3_escalate` 挂起交人。
