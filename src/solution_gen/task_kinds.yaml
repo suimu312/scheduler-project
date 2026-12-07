@@ -1,9 +1,25 @@
-# 任务类型配置：修改此文件即可扩展/缩减执行阶段，无需改动代码
+
+# P4 / P7 统一任务类型配置
+# kinds 字段供 scheduler.taskgraph 读取
+# required_kinds 字段供 C 的方案生成器读取
+
+kinds:
+  - code
+  - test
+  - review
+  - research
+  - integration
+
+required_kinds:
+  - code
+  - test
+  - review
+
 task_types:
   code:
     name: 编码
     required: true
-    effort_ratio: 0.6
+    effort_ratio: 0.60
     depends_on: []
     desc: 功能代码实现
 
@@ -11,19 +27,31 @@ task_types:
     name: 测试
     required: true
     effort_ratio: 0.25
-    depends_on: ["code"]
+    depends_on:
+      - code
     desc: 单元测试与功能验证
 
   review:
     name: 评审
     required: true
-    effort_ratio: 0.1
-    depends_on: ["code"]
+    effort_ratio: 0.10
+    depends_on:
+      - code
+      - test
     desc: 代码评审与质量检查
+
+  research:
+    name: 技术预研
+    required: false
+    effort_ratio: 0.10
+    depends_on: []
+    desc: 高风险功能的技术预研与原型验证
 
   integration:
     name: 联调
     required: false
     effort_ratio: 0.05
-    depends_on: ["test", "review"]
+    depends_on:
+      - test
+      - review
     desc: 模块联调与集成验证
