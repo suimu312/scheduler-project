@@ -1,0 +1,74 @@
+{
+  "audited_at": "2026-12-07T00:54:14.070223+00:00",
+  "source_commit": "d7c3d5546c0433480119a89c6381ac78d761a58d",
+  "run_id": "B-REAL-20261207-085151-347814",
+  "mode": "real",
+  "actual_model_attempts": 24,
+  "fixture_attempts": 0,
+  "model_errors": 0,
+  "events_spans_linked": true,
+  "rounds": 3,
+  "acceptance_status": "passed",
+  "readonly_verification": "passed",
+  "contract_check": "passed",
+  "P3_P4_gate": {
+    "passed": true,
+    "basis": "convergence",
+    "source": "minutes",
+    "rounds": 3,
+    "open_count": 0,
+    "decision": "converge",
+    "round_index": 3,
+    "reason": "一致率 100%、无翻转、无新增冲突，clause_overlap=1.0",
+    "agreement": 1.0,
+    "flipped": 0,
+    "evidence": "clause_overlap=1.0"
+  },
+  "D_decision": {
+    "decision": "converge",
+    "round_index": 3,
+    "reason": "一致率 100%、无翻转、无新增冲突，clause_overlap=1.0",
+    "next_round": null
+  },
+  "curve": [
+    {
+      "round": 1,
+      "agreement": 1.0,
+      "clause_overlap": 1.0,
+      "flipped": null,
+      "converged": false
+    },
+    {
+      "round": 2,
+      "agreement": 1.0,
+      "clause_overlap": 1.0,
+      "flipped": 0,
+      "converged": true
+    },
+    {
+      "round": 3,
+      "agreement": 1.0,
+      "clause_overlap": 1.0,
+      "flipped": 0,
+      "converged": true
+    }
+  ],
+  "conflict_count": 0,
+  "conflict_trace_branch_exercised": false,
+  "scope": "仅真实 B P3、A 网关、D 判据及 P3→P4 闸门；未执行 P4–P7，不代表全系统验收",
+  "file_sha256": {
+    "acceptance.json": "3bb2dbe255810e1a795a20c315ae2233ce1851579ed3ad1f721cce2633df9985",
+    "agent_signals.json": "174d5b4e39e56c2e9ba86373959fe6a2430cfcf1d1921972c696a332130add54",
+    "conflict_register.json": "b8cdd1fe58bc5d124c5dff7acb1b112ec39b31ef3b2bae9a585b69527f6f1d7d",
+    "discussion_history.json": "a89d7cdb59eaedb1986b41ec5a10cf1f0077900bb0cf414809824c08c5790bae",
+    "discussion_minutes.json": "902a614d9eb372bead83bf3468f9d3d532d0a6a3a5b7f8557dde8ba294c77728",
+    "events.jsonl": "2b65b307bbd5bbaa4e42fad7f02d0fb9ff2c2c7d53f62aea4345878664545422",
+    "gateway_usage.json": "b3e29b1ea0022c7636434088401e48e47ffeb39cc9fa43975eecc987aadbcd01",
+    "guard_signals.json": "7bd9a5a008ea5d6a5eda6cd39ea4b46416fde98cb09d0beea11066933966eea4",
+    "input_snapshot.json": "f5be6c78f8fe49ff710f1761949cb4179eb84e4215c8225aa2bcb12f4404db48",
+    "spans.jsonl": "c42214f7b3497d5e7b714a4fc7fcdde0ca26130925a4fdbe9df49acd4ee585b3",
+    "stage_result.json": "4cb04a549df5e5dddbc8008bdb3babaed6779dc574336b230c7d6d93073b987f",
+    "vote_matrix.json": "53f8d0d481e5fe1caac0bc027ecda2b3680123ad163cdd2b5cb068386511d0f5",
+    "运行记录.md": "803cf6b999f5aedc9d62b0c70451c88593fd75185008db72510c712dd0c7f8fd"
+  }
+}

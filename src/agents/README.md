@@ -4,6 +4,8 @@
 
 2026-12-07 协议 1.0.2：多轮入口及当前验收规则见 `docs/B多轮讨论交付.md`。真实多轮导出使用 `python -m src.agents.evidence --mode real --sample conflict --output <新目录>`，默认最少 3 轮、最多 5 轮、最多 42 次尝试。公共规格的具体条款可独立引用，statement.clause_refs 必须由本次引用的可见材料支持；旧输出兼容。多轮允许无冲突，出现冲突则检查双方原话；`--single-round` 保留旧 W4 冲突演示标准。下文早期真实运行与测试数量属于对应日期的历史记录。
 
+最新真实复验：`examples/results/B-MAIN-REAL-20261207-03/`，24 次真实调用完成三轮并通过 D 收敛判定、只读复验及 P3→P4 闸门。未执行后续 P4–P7；本次无冲突，不能代替冲突追溯分支验收。
+
 在“设计规格 → 任务分解 → 编排 → 可视化”的整体流程中，B 负责组织有依据的讨论，为任务分解提供结构化输入。已补齐 A 的统一模型网关适配和原生阶段信封，并完成真实模型讨论验证；六模块端到端效果仍需另外验收。
 
 ## 功能与职责
@@ -156,7 +158,7 @@ P3 config 必填：
 }
 ```
 
-步骤依次为 statement、query、vote。议题类型为 granularity、dependency、estimate、acceptance。轮数 1–3，A 负责开新轮及归档旧轮；同一轮不能重复提交同一步。config.max_calls 可限制本步骤；budget_left 必须是全局与 P3 剩余额度的较小值。
+步骤依次为 statement、query、vote。议题类型为 granularity、dependency、estimate、acceptance。默认轮数 1–5，至少完成三轮再判收敛，A 负责开新轮及归档旧轮；同一轮不能重复提交同一步。config.max_calls 可限制本步骤；budget_left 必须是全局与 P3 剩余额度的较小值。
 
 ## P2 召集
 

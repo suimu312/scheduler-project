@@ -1,0 +1,15 @@
+{
+  "meta": {
+    "schema_version": "1.0",
+    "run_id": "B-REAL-20261207-085151-347814",
+    "stage": "P3",
+    "produced_by": "conflict_review",
+    "created_at": "2026-12-07T08:53:20.487+08:00"
+  },
+  "data": {
+    "conflicts": [],
+    "open_count": 0,
+    "escalated_ids": []
+  },
+  "extensions": {}
+}
