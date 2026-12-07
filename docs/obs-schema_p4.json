@@ -1,20 +1,72 @@
 {
   "p4_solution_gen": {
     "events": [
-      {"name": "p4.start", "desc": "P4方案生成阶段启动"},
-      {"name": "p4.step.load_config", "desc": "加载任务类型配置文件"},
-      {"name": "p4.step.gen_start", "desc": "开始调用大模型生成方案"},
-      {"name": "p4.step.gen_done", "desc": "三套方案+对比表生成完成"},
-      {"name": "p4.end", "desc": "P4阶段全部完成"},
-      {"name": "p4.error_missing_requirement", "desc": "上游需求缺失，执行失败"}
+      {
+        "name": "p4.start",
+        "desc": "P4方案生成阶段启动"
+      },
+      {
+        "name": "p4.step.load_config",
+        "desc": "加载任务类型配置文件"
+      },
+      {
+        "name": "p4.step.gen_start",
+        "desc": "开始调用大模型生成方案"
+      },
+      {
+        "name": "p4.step.gen_done",
+        "desc": "三套方案+对比表生成完成"
+      },
+      {
+        "name": "p4.end",
+        "desc": "P4阶段全部完成"
+      },
+      {
+        "name": "p4.error_missing_requirement",
+        "desc": "上游需求缺失，执行失败"
+      },
+      {
+        "name": "p4.solution.requested",
+        "desc": "某套分解策略开始请求模型生成"
+      },
+      {
+        "name": "p4.solution.generated",
+        "desc": "某套分解策略生成并通过结构校验"
+      },
+      {
+        "name": "p4.solution.validation_failed",
+        "desc": "某套方案的模型输出未通过校验，进入重试或失败"
+      },
+      {
+        "name": "p4.error_generation",
+        "desc": "P4 方案生成或数据校验失败"
+      }
     ],
     "metrics": [
-      {"name": "p4_total_plan_count", "desc": "生成的方案总数"},
-      {"name": "p4_compare_dim_count", "desc": "对比维度数量"},
-      {"name": "p4_total_task_count", "desc": "所有方案总任务数"},
-      {"name": "p4_task_type_count", "desc": "涉及的任务类型数量"},
-      {"name": "p4_avg_task_days", "desc": "单任务平均工时"},
-      {"name": "p4_llm_call_count", "desc": "大模型调用次数"}
+      {
+        "name": "p4_total_plan_count",
+        "desc": "生成的方案总数"
+      },
+      {
+        "name": "p4_compare_dim_count",
+        "desc": "对比维度数量"
+      },
+      {
+        "name": "p4_total_task_count",
+        "desc": "所有方案总任务数"
+      },
+      {
+        "name": "p4_task_type_count",
+        "desc": "涉及的任务类型数量"
+      },
+      {
+        "name": "p4_avg_task_days",
+        "desc": "单任务平均工时"
+      },
+      {
+        "name": "p4_llm_call_count",
+        "desc": "大模型调用次数"
+      }
     ]
   }
 }
