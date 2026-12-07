@@ -463,5 +463,63 @@ class DiscussionFallbackTest(unittest.TestCase):
         self.assertGreater(height, 40)
 
 
+class DevTaskInteropTest(unittest.TestCase):
+    """P6 → P7 的字段口径。
+
+    A 的 taskgraph.REQUIRED_FIELDS 按 task_id/title/module/owner_role/estimate_days/
+    depends_on/acceptance/feature_refs 八项校验，少一项就卡 P6→P7 闸门。
+    这组用例锁住 E 侧产物的形态——此前 to_dict 只输出 module_id，没有 module，
+    也没有 feature_refs，真实链路一旦接上必然全量报 E_TASK_FIELD。
+    """
+
+    def test_to_dict_carries_module_beside_module_id(self):
+        d = task("DEV-001").to_dict()
+        self.assertEqual(d["module"], "MOD-001")
+        # module_id 保留：E 自己的覆盖统计与可视化按这个键读
+        self.assertEqual(d["module_id"], "MOD-001")
+
+    def test_to_dict_derives_feature_refs_from_source_refs(self):
+        # 直接构造（不走 from_dict）也要能派生，否则本模块自造的卡永远是空
+        d = task("DEV-001").to_dict()
+        self.assertEqual(d["feature_refs"], ["FEA-001"])
+
+    def test_feature_refs_excludes_non_feature_sources(self):
+        t = task("DEV-002", source_refs=[
+            SourceRef(kind="constraint", ref_id="CON-001"),
+            SourceRef(kind="conflict", ref_id="CFL-001"),
+        ])
+        self.assertEqual(t.to_dict()["feature_refs"], [])
+
+    def test_from_dict_keeps_upstream_kind_and_feature_refs(self):
+        t = DevTask.from_dict({
+            "task_id": "DEV-009", "title": "写单测", "module": "MOD-002",
+            "owner_role": "测试", "estimate_days": 1,
+            "acceptance": ["覆盖率达到 80%"],
+            "kind": " test ",                       # 上游带空格，要 strip
+            "feature_refs": ["FEA-001", "FEA-001", " FEA-002 ", ""],
+        })
+        self.assertEqual(t.kind, "test")
+        self.assertEqual(t.feature_refs, ["FEA-001", "FEA-002"])
+        self.assertEqual(t.to_dict()["kind"], "test")
+
+    def test_feature_refs_dedup_across_sources(self):
+        t = task("DEV-003", source_refs=[
+            SourceRef(kind="feature", ref_id="FEA-001"),
+            SourceRef(kind="feature", ref_id="FEA-001"),
+            SourceRef(kind="feature", ref_id="FEA-002"),
+        ])
+        self.assertEqual(t.to_dict()["feature_refs"], ["FEA-001", "FEA-002"])
+
+    def test_product_dicts_pass_upstream_gate(self):
+        from scheduler import taskgraph
+
+        tasks = structure_tasks([dict(d) for d in DRAFTS])
+        errors = taskgraph.validate_tasks([t.to_dict() for t in tasks])
+        # DEV-006「对接学校统一身份认证」只挂 CON-001，是纯技术约束卡、不承接功能点，
+        # feature_refs 为空是实情而非漏填——不对它造假数据。
+        unexpected = {e["task_id"] for e in errors if e["task_id"] != "DEV-006"}
+        self.assertEqual(unexpected, set(), f"除纯约束卡外不应缺字段：{errors}")
+
+
 if __name__ == "__main__":
     unittest.main()
