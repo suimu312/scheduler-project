@@ -4,7 +4,7 @@
     "run_id": "REALD",
     "stage": "P3",
     "produced_by": "agents",
-    "created_at": "2026-12-07T11:02:57.843+08:00"
+    "created_at": "2026-12-07T11:17:50.763+08:00"
   },
   "data": {
     "schema_version": "1.0",
@@ -12,18 +12,21 @@
     "stage": "P3",
     "records": [
       {
-        "record_ref": "discussion_minutes:ST-ISS-001-3-A1",
+        "record_ref": "discussion_minutes:ST-ISS-001-4-A1",
         "kind": "statement",
         "agent_id": "A1",
         "source_refs": [
           "material_catalog:MAT-A1-BIZ-01",
-          "material_catalog:MAT-A1-BUD-01"
+          "material_catalog:MAT-A1-BUD-01",
+          "material_catalog:SPEC-CON-002",
+          "material_catalog:SPEC-FEA-001",
+          "material_catalog:SPEC-FEA-002"
         ],
         "target_ref": null,
         "conflict_ref": null
       },
       {
-        "record_ref": "discussion_minutes:ST-ISS-001-3-A2",
+        "record_ref": "discussion_minutes:ST-ISS-001-4-A2",
         "kind": "statement",
         "agent_id": "A2",
         "source_refs": [
@@ -34,18 +37,23 @@
         "conflict_ref": null
       },
       {
-        "record_ref": "discussion_minutes:ST-ISS-001-3-A3",
+        "record_ref": "discussion_minutes:ST-ISS-001-4-A3",
         "kind": "statement",
         "agent_id": "A3",
         "source_refs": [
           "material_catalog:MAT-A3-ARCH-01",
-          "material_catalog:MAT-A3-ARCH-02"
+          "material_catalog:MAT-A3-ARCH-02",
+          "material_catalog:SPEC-CON-001",
+          "material_catalog:SPEC-CON-002",
+          "material_catalog:SPEC-CON-003",
+          "material_catalog:SPEC-FEA-001",
+          "material_catalog:SPEC-FEA-002"
         ],
         "target_ref": null,
         "conflict_ref": null
       },
       {
-        "record_ref": "discussion_minutes:ST-ISS-001-3-A4",
+        "record_ref": "discussion_minutes:ST-ISS-001-4-A4",
         "kind": "statement",
         "agent_id": "A4",
         "source_refs": [
@@ -56,60 +64,68 @@
         "conflict_ref": null
       },
       {
-        "record_ref": "discussion_minutes:QA-ISS-001-3-A1",
+        "record_ref": "discussion_minutes:QA-ISS-001-4-A1",
         "kind": "query",
         "agent_id": "A1",
         "source_refs": [
           "material_catalog:MAT-A1-BIZ-01",
-          "material_catalog:MAT-A1-BUD-01"
+          "material_catalog:MAT-A1-BUD-01",
+          "material_catalog:SPEC-FEA-001",
+          "material_catalog:SPEC-FEA-002"
         ],
-        "target_ref": "discussion_minutes:ST-ISS-001-3-A1",
+        "target_ref": "discussion_minutes:ST-ISS-001-4-A1",
         "conflict_ref": "conflict_register:CFL-001"
       },
       {
-        "record_ref": "discussion_minutes:QA-ISS-001-3-A2",
+        "record_ref": "discussion_minutes:QA-ISS-001-4-A2",
         "kind": "query",
         "agent_id": "A2",
         "source_refs": [
           "material_catalog:MAT-A2-UF-01",
           "material_catalog:MAT-A2-UF-02"
         ],
-        "target_ref": "discussion_minutes:ST-ISS-001-3-A2",
+        "target_ref": "discussion_minutes:ST-ISS-001-4-A2",
         "conflict_ref": "conflict_register:CFL-001"
       },
       {
-        "record_ref": "discussion_minutes:QA-ISS-001-3-A3",
+        "record_ref": "discussion_minutes:QA-ISS-001-4-A3",
         "kind": "query",
         "agent_id": "A3",
         "source_refs": [
-          "material_catalog:MAT-A3-ARCH-01"
+          "material_catalog:MAT-A3-ARCH-01",
+          "material_catalog:MAT-A3-ARCH-02",
+          "material_catalog:SPEC-CON-001",
+          "material_catalog:SPEC-CON-002",
+          "material_catalog:SPEC-CON-003"
         ],
-        "target_ref": "discussion_minutes:ST-ISS-001-3-A3",
+        "target_ref": "discussion_minutes:ST-ISS-001-4-A3",
         "conflict_ref": "conflict_register:CFL-001"
       },
       {
-        "record_ref": "discussion_minutes:QA-ISS-001-3-A4",
+        "record_ref": "discussion_minutes:QA-ISS-001-4-A4",
         "kind": "query",
         "agent_id": "A4",
         "source_refs": [
           "material_catalog:MAT-A4-RISK-01"
         ],
-        "target_ref": "discussion_minutes:ST-ISS-001-3-A4",
+        "target_ref": "discussion_minutes:ST-ISS-001-4-A4",
         "conflict_ref": "conflict_register:CFL-001"
       },
       {
-        "record_ref": "discussion_minutes:VOTE-ISS-001-3-A1",
+        "record_ref": "discussion_minutes:VOTE-ISS-001-4-A1",
         "kind": "vote",
         "agent_id": "A1",
         "source_refs": [
           "material_catalog:MAT-A1-BIZ-01",
-          "material_catalog:MAT-A1-BUD-01"
+          "material_catalog:MAT-A1-BUD-01",
+          "material_catalog:SPEC-FEA-001",
+          "material_catalog:SPEC-FEA-002"
         ],
         "target_ref": null,
         "conflict_ref": null
       },
       {
-        "record_ref": "discussion_minutes:VOTE-ISS-001-3-A2",
+        "record_ref": "discussion_minutes:VOTE-ISS-001-4-A2",
         "kind": "vote",
         "agent_id": "A2",
         "source_refs": [
@@ -120,18 +136,23 @@
         "conflict_ref": null
       },
       {
-        "record_ref": "discussion_minutes:VOTE-ISS-001-3-A3",
+        "record_ref": "discussion_minutes:VOTE-ISS-001-4-A3",
         "kind": "vote",
         "agent_id": "A3",
         "source_refs": [
           "material_catalog:MAT-A3-ARCH-01",
-          "material_catalog:MAT-A3-ARCH-02"
+          "material_catalog:MAT-A3-ARCH-02",
+          "material_catalog:SPEC-CON-001",
+          "material_catalog:SPEC-CON-002",
+          "material_catalog:SPEC-CON-003",
+          "material_catalog:SPEC-FEA-001",
+          "material_catalog:SPEC-FEA-002"
         ],
         "target_ref": null,
         "conflict_ref": null
       },
       {
-        "record_ref": "discussion_minutes:VOTE-ISS-001-3-A4",
+        "record_ref": "discussion_minutes:VOTE-ISS-001-4-A4",
         "kind": "vote",
         "agent_id": "A4",
         "source_refs": [
@@ -148,36 +169,44 @@
         "status": "resolved",
         "quotes": [
           {
-            "statement_ref": "discussion_minutes:ST-ISS-001-3-A1",
+            "statement_ref": "discussion_minutes:ST-ISS-001-4-A1",
             "agent_id": "A1",
-            "quote": "支持按照可验收的核心用户流程来组织首批开发任务，同时显式列出依赖、工时依据和必要保障。根据业务需求（material_catalog:MAT-A1-BIZ-01），产品侧希望首版解决「发得出、存得住、查得到」的功能。这与设计规格中的消息收发与存储（design_spec:FEA-001）以及讨论归档与全文检索（design_spec:FEA-002）相对应。预算方面也明确了首版按2人月估算，并且不新增对外采购，复用现有对象存储与数据库实例（material_catalog:MAT-A1-BUD-01）。这样的任务分解有助于确保项目在成本控制范围内按时交付有价值的功能。尽管存在索引同步延迟窗口的风险，但可以通过增加缓存机制或优化索引同步策略来缓解这一问题。",
+            "quote": "根据设计规格和业务需求，按可验收的核心用户流程组织首批开发任务是合理的。首版目标应聚焦于实现消息的发送、存储与检索功能（SPEC-FEA-001, SPEC-FEA-002），并复用现有的对象存储与数据库实例以控制成本（MAT-A1-BIZ-01）。同时，考虑到预算限制，不引入外部全文索引服务（MAT-A1-BUD-01）。显式列出依赖、工时依据和必要保障有助于确保项目按时交付，并符合预算和范围要求。尽管存在索引同步延迟等风险点，但可以通过优化现有机制、增加监控等方式进行缓解。",
             "source_refs": [
               "material_catalog:MAT-A1-BIZ-01",
-              "material_catalog:MAT-A1-BUD-01"
+              "material_catalog:MAT-A1-BUD-01",
+              "material_catalog:SPEC-CON-002",
+              "material_catalog:SPEC-FEA-001",
+              "material_catalog:SPEC-FEA-002"
             ]
           },
           {
-            "statement_ref": "discussion_minutes:ST-ISS-001-3-A2",
+            "statement_ref": "discussion_minutes:ST-ISS-001-4-A2",
             "agent_id": "A2",
-            "quote": "根据用户反馈（material_catalog:MAT-A2-UF-01, material_catalog:MAT-A2-UF-02），当前最紧迫的需求是改善消息密集时的频道列表滚动性能和实现按文件类型筛选消息的功能。同时，复盘时直接搜索结论关键词的需求也非常重要。这些需求与设计规格中的讨论频道的消息收发与存储（design_spec:FEA-001）、讨论归档与全文检索（design_spec:FEA-002）以及文件与结论的关联登记功能（design_spec:FEA-003）紧密相关。因此，首批开发任务应该优先考虑这些核心用户流程，确保它们能够顺利走通，并且提供可观察的用户价值。",
+            "quote": "根据用户反馈，核心场景的走通和体验是首要考虑。消息收发与存储（FEA-001）和讨论归档与全文检索（FEA-002）直接关系到用户的日常使用体验，特别是解决消息密集时滚动卡顿以及快速定位历史讨论的问题。因此首批开发任务应该优先保证这两个功能的可验收价值，并且显式列出依赖、工时依据和必要保障。文件与结论的关联登记（FEA-003）虽然也是用户需求之一，但其紧迫性和影响范围相对较小，可以作为后续迭代的内容。",
             "source_refs": [
               "material_catalog:MAT-A2-UF-01",
               "material_catalog:MAT-A2-UF-02"
             ]
           },
           {
-            "statement_ref": "discussion_minutes:ST-ISS-001-3-A3",
+            "statement_ref": "discussion_minutes:ST-ISS-001-4-A3",
             "agent_id": "A3",
-            "quote": "根据架构材料（material_catalog:MAT-A3-ARCH-01, material_catalog:MAT-A3-ARCH-02），讨论频道的消息收发与存储（design_spec:FEA-001）和归档检索功能（design_spec:FEA-002）之间存在明确的数据流和模块边界，这支持了我们按核心流程划分任务的做法。同时，考虑到单项目成员上限（design_spec:CON-002）的约束条件，我们在设计初期就可以避免过早引入分片等复杂性，从而保持系统稳定性和技术可行性。虽然存在索引同步延迟窗口的风险，但可以通过增加缓存机制或优化索引同步策略来缓解这一问题。",
+            "quote": "根据当前的设计规格和架构材料，首批开发任务应聚焦于讨论频道的消息收发与存储 (SPEC-FEA-001) 和讨论归档与全文检索 (SPEC-FEA-002)。消息先落库再推流 (material_catalog:MAT-A3-ARCH-01) 的策略有助于确保数据的一致性和可靠性。共用一份消息主表但检索侧维护独立索引的策略也是合理的，可以简化系统设计并提高性能。单项目成员上限为100人 (SPEC-CON-002) 且首版不做分片和已读状态 (material_catalog:MAT-A3-ARCH-02, SPEC-CON-003) 的决定有助于减少不必要的复杂度。只做PC端Web应用 (SPEC-CON-001) 也减少了跨平台适配的工作量。这些决策在现有约束下是可行的，并且有助于控制开发成本和复杂度。尽管存在索引同步延迟的风险，但这可以通过优化索引机制、增加监控等措施来缓解。",
             "source_refs": [
               "material_catalog:MAT-A3-ARCH-01",
-              "material_catalog:MAT-A3-ARCH-02"
+              "material_catalog:MAT-A3-ARCH-02",
+              "material_catalog:SPEC-CON-001",
+              "material_catalog:SPEC-CON-002",
+              "material_catalog:SPEC-CON-003",
+              "material_catalog:SPEC-FEA-001",
+              "material_catalog:SPEC-FEA-002"
             ]
           },
           {
-            "statement_ref": "discussion_minutes:ST-ISS-001-3-A4",
+            "statement_ref": "discussion_minutes:ST-ISS-001-4-A4",
             "agent_id": "A4",
-            "quote": "当前提议的任务分解方式存在未充分考虑的风险和验收问题。档案检索的索引同步延迟窗口可能导致用户在搜索刚发出的消息时遇到问题，这直接影响到讨论归档与全文检索功能的设计规格（design_spec:FEA-002）。此外，成员上限一旦从100放开，将面临存储结构与检索索引迁移的需求，而首版并未为此预留资源，违反了单项目成员上限100的约束条件（design_spec:CON-002）。这些风险因素需要被明确列出，并且应有相应的故障回退措施及验收标准来确保任务的安全性和可测试性。",
+            "quote": "根据议题描述，任务组织方式需要显式列出依赖、工时依据和必要保障。然而，从材料中发现档案检索的索引同步存在延迟窗口（material_catalog:MAT-A4-RISK-01），这可能导致用户搜不到刚发出的消息，被当成缺陷。此外，成员上限一旦从100放开，当前不分片的存储结构与检索索引都需要迁移（material_catalog:MAT-A4-RISK-02），而首版没有预留迁移成本。这些风险点在任务分解时必须考虑并提供相应的解决方案或回退措施，否则不能保证系统的安全性和稳定性。",
             "source_refs": [
               "material_catalog:MAT-A4-RISK-01",
               "material_catalog:MAT-A4-RISK-02"

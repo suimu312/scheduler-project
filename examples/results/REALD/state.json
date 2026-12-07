@@ -17,11 +17,11 @@
   },
   "ledger": {
     "global_limit": 66,
-    "global_used": 37,
+    "global_used": 50,
     "per_stage_limit": {
       "P1": 0,
       "P2": 4,
-      "P3": 42,
+      "P3": 54,
       "P4": 6,
       "P5": 8,
       "P6": 4,
@@ -30,7 +30,7 @@
     "per_stage_used": {
       "P1": 0,
       "P2": 1,
-      "P3": 36
+      "P3": 49
     },
     "rounds": {},
     "rework_count": 0,
@@ -63,10 +63,22 @@
     "transition": {
       "type": "advance"
     },
-    "evaluated_at": "2026-12-07T11:00:48.374+08:00"
+    "evaluated_at": "2026-12-07T11:14:58.750+08:00"
   },
   "human_decisions": [],
   "guard_signals": [
+    {
+      "signal": "SIMILARITY_DEGRADED",
+      "agent_id": null,
+      "value": null,
+      "reason": "lexical_detection_active"
+    },
+    {
+      "signal": "E_EVIDENCE_SCOPE",
+      "agent_id": "A3",
+      "value": null,
+      "reason": ""
+    },
     {
       "signal": "SIMILARITY_DEGRADED",
       "agent_id": null,
@@ -93,7 +105,7 @@
     "errors": []
   },
   "termination_reason": null,
-  "updated_at": "2026-12-07T11:02:58.406+08:00",
+  "updated_at": "2026-12-07T11:17:51.424+08:00",
   "commands": [],
   "parent_run_id": null
 }

@@ -4,7 +4,7 @@
     "run_id": "REALD",
     "stage": "P3",
     "produced_by": "conflict_review",
-    "created_at": "2026-12-07T11:02:57.847+08:00"
+    "created_at": "2026-12-07T11:17:50.767+08:00"
   },
   "data": {
     "stuck_issues": [],
@@ -42,9 +42,17 @@
         "flipped": 0,
         "new_conflicts": [],
         "reason": "缺趋同证据（条款重合度与发言相似度都不足），不判收敛"
+      },
+      {
+        "round": 4,
+        "agreement": 0.75,
+        "flipped": 0,
+        "new_conflicts": [],
+        "reason": "缺趋同证据（条款重合度与发言相似度都不足），不判收敛"
       }
     ],
     "trend": [
+      0.75,
       0.75,
       0.75,
       0.75
