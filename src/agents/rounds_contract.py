@@ -1,9 +1,12 @@
 """B → D 的 rounds[] 摘要适配；不替代 D 的收敛判定。"""
 from __future__ import annotations
 
+from .clause_sources import spec_clause_materials
+
 
 def build_round(minutes, register, artifacts):
-    materials = artifacts.get("material_catalog", {}).get("data", {}).get("items", [])
+    materials = list(artifacts.get("material_catalog", {}).get("data", {}).get("items", []))
+    materials += spec_clause_materials(artifacts.get("design_spec", {}).get("data", {}))
     sources = {m["source_ref"]: m.get("source_refs", []) for m in materials}
 
     def clauses(refs):
@@ -19,9 +22,16 @@ def build_round(minutes, register, artifacts):
         position = statement["position"]
         if position not in ("FOR", "AGAINST"):
             raise ValueError("NEUTRAL 无法无损映射为 accept/revise/reject，需 D 确认扩展契约")
+        supported = clauses(statement.get("source_refs", []))
+        selected = statement.get("clause_refs")
+        if selected is not None:
+            if (not isinstance(selected, list) or any(not isinstance(ref, str)
+                    or not ref.startswith("design_spec:") or ref.split(":", 1)[1] not in supported for ref in selected)):
+                raise ValueError("clause_refs 缺少实际引用材料的逐条支持")
+            supported = sorted({ref.split(":", 1)[1] for ref in selected})
         statements.append({"agent_id": statement["agent_id"],
                            "stance": statement.get("stance", "accept" if position == "FOR" else "reject"),
-                           "clauses": clauses(statement.get("source_refs", []))})
+                           "clauses": supported})
     return {"round_index": minutes["round"], "statements": statements,
             "conflicts": [c["conflict_id"] for c in register.get("conflicts", [])
                           if c.get("status") != "resolved"]}

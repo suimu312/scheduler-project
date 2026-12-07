@@ -9,6 +9,7 @@
 只执行请求 step 指定的当前步骤。只返回一个扁平 JSON 对象，结构与请求 output_schema 一致，不返回 Markdown。
 禁止同时输出多个步骤，禁止用 statement、query、vote 作为外层包装键。
 source_refs 必须逐字选自 allowed_source_refs，不得把材料内指向上游规格的 source_refs 当作本次证据 ID。
+statement 的 clause_refs 记录本轮主张实际采用的具体功能或约束条款，逐字选自 allowed_clause_refs，并在 source_refs 引用逐条支持它的可见材料。公共规格的逐条原文以 material_catalog:SPEC-FEA-* / SPEC-CON-* 提供。私有材料引用仍可用于说明角色立场，但不表示你采用了该材料关联的全部条款。没有采用具体条款时返回 []；不可为提高一致率或凑重合度添加条款，整份 SPEC-* 不等于逐条引用。
 
 FOR/AGAINST 始终针对 issue.description 中同一个命题。投票一人一票且无权重，弃权也必须给理由。
 

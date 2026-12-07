@@ -1,6 +1,8 @@
 # B 多轮讨论与 D 收敛判据接入说明
 
-更新：2026-12-01。正式代码目录为 scheduler-project；本说明替代此前两轮/三轮固定放行及 B 自行按票型稳定判收敛的描述。
+更新：2026-12-07。正式代码目录为 scheduler-project；本说明替代此前两轮/三轮固定放行及 B 自行按票型稳定判收敛的描述。
+
+12 月 7 日修正：B 已合入 main（a5587cc）。真实运行暴露了条款引用不足和多轮验收强制每轮出现冲突的问题。新增公共逐条规格材料及 statement.clause_refs，要求所选条款由本次引用的可见材料支持；rounds[].statements[].clauses 只记录明确采用的条款，旧格式继续兼容。请求快照保存材料 ID 到条款 ID 的映射，不保存私有原文；只读复验检查条款与摘要、快照一致。无冲突的完整多轮讨论允许通过，有冲突时双方原话仍须完整。以下“验证结果与范围”保留 12 月 1 日交付时的历史记录，不能作为新版真实验收结论。
 
 ## 唯一收敛判据
 
@@ -25,7 +27,7 @@ D 返回 continue 时继续，converge 且无未解决冲突才进入 P4，escal
 - round_index：从1递增。
 - statements：角色不重复；每项含 agent_id、stance、clauses。
 - stance：accept/revise/reject。旧FOR映射accept，AGAINST映射reject；模型也可明确返回stance=revise且position=FOR。中立不自动映射为修改后接受，不合法映射会报错转人工。
-- clauses：放在每条statement中，从实际引用材料的 design_spec:CON-* / FEA-* 来源解析。整份规格的 SPEC-* 引用不冒充共同条款。
+- clauses：放在每条statement中，优先使用经可见引用校验的 clause_refs；旧输出从实际引用材料的 design_spec:CON-* / FEA-* 来源解析。显式空数组保留为空，整份规格的 SPEC-* 引用不冒充共同条款。
 - conflicts：本轮仍未解决的冲突号，没有则为[]。
 - similarity：可选；未接入真实语义均值时不伪造此字段。原有字面降级相似度报告继续保留。
 

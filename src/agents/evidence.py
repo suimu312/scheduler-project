@@ -111,7 +111,25 @@ def validate_history(history, minutes, register):
         arts = entry.get("artifacts", {})
         m = arts.get("discussion_minutes", {}).get("data", {})
         c = arts.get("conflict_register", {}).get("data", {})
-        errors.extend(validate_evidence(m, c, require_conflict=True))
+        errors.extend(validate_evidence(m, c, require_conflict=False))
+        # 明确选择的条款须原样进入摘要，不能事后给各角色补共同条款。
+        summary = next((r for r in minutes.get("rounds", []) if r.get("round_index") == entry.get("round")), {})
+        summary_by_agent = {s.get("agent_id"): s for s in summary.get("statements", [])}
+        for statement in m.get("statements", []):
+            if "clause_refs" in statement:
+                refs = statement["clause_refs"]
+                if not isinstance(refs, list) or any(not isinstance(ref, str)
+                        or not ref.startswith(("design_spec:FEA-", "design_spec:CON-")) for ref in refs):
+                    errors.append("原始陈述的 clause_refs 格式无效")
+                    continue
+                selected = sorted({ref.split(":", 1)[1] for ref in refs})
+                if summary_by_agent.get(statement["agent_id"], {}).get("clauses") != selected:
+                    errors.append("轮次摘要条款与原始陈述的 clause_refs 不一致")
+                snapshots = [s for s in m.get("extensions", {}).get("prompt_snapshots", [])
+                             if s.get("step") == "statement" and s.get("agent_id") == statement["agent_id"]]
+                if not any(set(statement["clause_refs"]) <= {r for ref in statement["source_refs"]
+                        for r in s.get("visible_clause_sources", {}).get(ref, [])} for s in snapshots):
+                    errors.append("clause_refs 缺少原始请求快照中的可见引用支持")
         if m.get("round") != entry.get("round"):
             errors.append("逐轮纪要轮次不一致")
         by_ref = {"discussion_minutes:" + st["id"]: st for st in m.get("statements", [])}
@@ -152,7 +170,7 @@ def verify_package(output):
     acceptance = read("acceptance.json")
     minutes = read("discussion_minutes.json")["data"]
     register = read("conflict_register.json")["data"]
-    errors = validate_evidence(minutes, register, require_conflict=True)
+    errors = validate_evidence(minutes, register, require_conflict=not acceptance.get("multiround"))
     if acceptance.get("multiround"):
         errors.extend(validate_history(read("discussion_history.json")["data"], minutes, register))
     if read("vote_matrix.json")["data"] != minutes["vote_matrix"]:
@@ -199,7 +217,7 @@ def run_package(output, mode="offline", sample="conflict", multiround=False):
     result = execute(ctx, gateway=gateway)
     minutes = result.artifacts.get("discussion_minutes", {}).get("data", {})
     register = result.artifacts.get("conflict_register", {}).get("data", {})
-    errors = validate_evidence(minutes, register, require_conflict=sample in ("conflict", "boundary"))
+    errors = validate_evidence(minutes, register, require_conflict=not multiround and sample in ("conflict", "boundary"))
     if multiround:
         errors.extend(validate_history(result.artifacts.get("discussion_history", {}).get("data", {}), minutes, register))
     if result.status != "ok":
@@ -233,7 +251,7 @@ def run_package(output, mode="offline", sample="conflict", multiround=False):
         for q in c["quotes"]:
             lines += [q["statement_ref"]+"："+q["quote"], ""]
     if not register.get("conflicts"):
-        lines += ["本次没有冲突，不能据此声称冲突追溯验收通过。", ""]
+        lines += ["本轮未观察到冲突；多轮收敛验收允许无冲突，但本轮不证明冲突追溯分支已执行。", ""]
     lines += ["## 投票矩阵", "", "| 角色 | 票型 | 理由 |", "|---|---|---|"]
     for v in minutes.get("vote_matrix", []):
         lines += ["| "+v["agent_id"]+" | "+v["ballot"]+" | "+v["reason"].replace("|", "／").replace("\n", " ")+" |"]

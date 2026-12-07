@@ -10,6 +10,8 @@ from concurrent.futures import ThreadPoolExecutor
 from itertools import combinations
 from pathlib import Path
 
+from .clause_sources import spec_clause_materials
+
 ROOT = Path(__file__).resolve().parent
 DELIBERATIVE = ("A1", "A2", "A3", "A4")
 PROCESSING = ("A5", "A6")
@@ -134,6 +136,12 @@ def _material_view(ctx, aid, cfg):
     refs = [m.get("source_ref") for m in catalog]
     require(all(isinstance(r, str) and r.startswith("material_catalog:") for r in refs) and len(refs) == len(set(refs)), "E_SCHEMA_INVALID", "材料引用必须唯一且带产物名前缀")
     spec = read_artifact(ctx, "design_spec")
+    by_ref = {m["source_ref"]: m for m in catalog}
+    for material in spec_clause_materials(spec):
+        ref = material["source_ref"]
+        require(ref not in by_ref or by_ref[ref] == material, "E_SCHEMA_INVALID", "公共条款材料 ID 冲突：" + ref)
+        if ref not in by_ref:
+            catalog.append(material)
     roots = {"design_spec:" + spec["spec_id"]}
     for collection, key in (("features", "feature_id"), ("constraints", "constraint_id"), ("modules", "module_id")):
         roots.update("design_spec:" + item[key] for item in spec.get(collection, []))
@@ -167,12 +175,15 @@ def render_prompt(agent_id, protocol_step, ctx):
     example_ref = sorted(exclusive)[0]
     schemas = {
         "statement": {"position": "FOR", "claim": "针对议题的主张与理由；position 可为 FOR/AGAINST/NEUTRAL",
-                      "stance": "accept/revise/reject；revise 仅表示明确提出修改条件后接受，不能用来代替中立", "source_refs": [example_ref]},
+                      "stance": "accept/revise/reject；revise 仅表示明确提出修改条件后接受，不能用来代替中立", "source_refs": [example_ref],
+                      "clause_refs": ["本轮主张实际采用且有 source_refs 支持的 design_spec:FEA-* 或 design_spec:CON-*；没有则 []"]},
         "query": {"answer": "只回答 question_task，给出适用条件、代价和验证依据", "source_refs": [example_ref]},
         "vote": {"ballot": "FOR", "reason": "实质理由；ballot 可为 FOR/AGAINST/ABSTAIN", "source_refs": [example_ref]},
     }
     user["output_schema"] = schemas[protocol_step]
     user["allowed_source_refs"] = sorted(visible)
+    user["allowed_clause_refs"] = sorted({r for m in visible.values() for r in m["source_refs"]
+                                         if r.startswith(("design_spec:FEA-", "design_spec:CON-"))})
     if protocol_step != "statement":
         # 仅分享已通过边界检查的主张；不跨角色泄露证据原文/引用。
         minutes = read_artifact(ctx, "discussion_minutes")
@@ -217,6 +228,14 @@ def _check_response(value, aid, step, visible, exclusive, retry=False):
         if retry:
             require(bool(set(refs) & exclusive), "E_GROUPTHINK", "补发言必须引用独占证据")
         out = {"agent_id": aid, "position": value["position"], "claim": value["claim"].strip(), "source_refs": refs}
+        if "clause_refs" in value:
+            clauses = value["clause_refs"]
+            supported = {r for ref in refs for r in visible[ref]["source_refs"]
+                         if r.startswith(("design_spec:FEA-", "design_spec:CON-"))}
+            require(isinstance(clauses, list) and all(isinstance(r, str) and r in supported for r in clauses),
+                    "E_EVIDENCE_SCOPE", "clause_refs 必须由本次引用的可见材料逐条支持；整份 SPEC 引用不能代替具体条款")
+            require(len(clauses) == len(set(clauses)), "E_SCHEMA_INVALID", "clause_refs 不得重复")
+            out["clause_refs"] = list(clauses)
         if "stance" in value:
             require(value["stance"] in ("accept", "revise", "reject"), "E_SCHEMA_INVALID", "stance 必须为 accept/revise/reject")
             require(value["position"] == {"accept": "FOR", "revise": "FOR", "reject": "AGAINST"}[value["stance"]], "E_SCHEMA_INVALID", "stance 与 position 不一致")
