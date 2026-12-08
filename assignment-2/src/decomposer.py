@@ -1,8 +1,15 @@
-"""成员 A · 步骤 3/5：任务分解与计划校验。
+"""成员 A · 步骤 3：任务分解与任务级校验。
 
-模型（live 模式）只提候选任务，程序做确定性校验：
-uid 唯一、依赖存在、不成环、spec_ref 可追溯到规格章节。
-offline 模式用确定性规则生成候选，保证没有 key 也能跑通。
+原则：**模型只提候选，程序做裁决。**
+- live 模式让模型按规格提任务候选，输出不合法就把错误回喂给模型改一版，
+  改不好就退回规则分解，绝不让一份坏计划流进编排器；
+- offline 模式用确定性规则分解，保证没 key 也能跑通、结果可复现。
+
+无论候选从哪来，都要过 `validate_tasks` 的确定性校验：
+任务号唯一、依赖存在、依赖不成环（报具体环路径）、spec_ref 能追溯到需求条目、
+每条需求至少被一个任务覆盖、任务带产出文件。
+
+产出 `outputs/task-list.json`：任务清单 + 覆盖矩阵（哪条需求被哪些任务覆盖）。
 """
 
 from __future__ import annotations
@@ -11,6 +18,7 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
 from typing import Any, Optional
 
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -18,51 +26,66 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from contracts import TaskEnvelope  # noqa: E402
+from orchestrator import find_cycle  # noqa: E402
 
-ROLE_RULES = (
-    ("reviewer", ("说明", "文档", "readme", "评审", "规范")),
-    ("qa", ("测试", "test", "验收", "pytest", "unittest")),
-    ("dev", ()),  # 兜底
+# 角色判定：先文档、再测试、最后兜底 dev（顺序不能反，"说明里包含测试命令" 不算 qa）
+ROLE_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("reviewer", ("说明", "文档", "readme", "使用指南", "手册", "评审", "规范")),
+    ("qa", ("测试", "用例", "test", "pytest", "unittest", "验收", "覆盖")),
+    ("dev", ()),
 )
 
-FILE_RULES = (
-    ("todo.py", ("todo", "待办", "核心模块")),
-    ("README.md", ("说明", "文档", "readme", "使用指南")),
-    ("test_", ("测试", "test", "pytest", "unittest")),
-    ("store.py", ("持久", "store", "保存", "数据")),
-    ("cli.py", ("命令", "cli", "入口")),
-)
+ROLE_ESTIMATE = {"dev": 3, "qa": 2, "reviewer": 1}
+ROLES = ("dev", "qa", "reviewer")
+
+FILE_PATTERN = re.compile(r"[\w.\-/]+\.(?:py|md|json|txt|js|ts|tsx|html|css|sql|ya?ml)\b")
+REQ_PATTERN = re.compile(r"\b(?:REQ|FR|US|SR|R)[-_]?\d+\b")
+
+MIN_TASKS, MAX_TASKS = 1, 15
 
 
-def _text_of(raw: Any) -> str:
+def _text(raw: Any) -> str:
     return raw if isinstance(raw, str) else json.dumps(raw, ensure_ascii=False)
 
 
-def _spec_ref(text: str, spec_id: str, index: int) -> str:
-    match = re.search(r"REQ-\d+", text)
-    if match:
-        return match.group(0)
-    match = re.search(r"S\d+", text)
+def spec_ref_for(text: str, spec_id: str, index: int) -> str:
+    """需求条目 → 可追溯编号。有 REQ 编号用编号，没有就按位置造一个。"""
+    match = REQ_PATTERN.search(text)
     if match:
         return match.group(0)
     return f"{spec_id or 'SPEC'}-R{index + 1}"
 
 
+def known_refs(spec: dict[str, Any]) -> dict[str, str]:
+    """规格里所有合法 spec_ref → 需求原文。"""
+    spec_id = str(spec.get("spec_id", "") or "SPEC")
+    refs: dict[str, str] = {}
+    for index, raw in enumerate(spec.get("requirements", []) or []):
+        text = _text(raw)
+        refs[spec_ref_for(text, spec_id, index)] = text
+    return refs
+
+
 def _role_for(text: str) -> str:
     lowered = text.lower()
     for role, keywords in ROLE_RULES:
+        if role == "dev":
+            continue
         if any(word in lowered for word in keywords):
             return role
     return "dev"
 
 
-def _output_for(text: str, task_id: str, role: str) -> list[str]:
-    lowered = text.lower()
-    for prefix, keywords in FILE_RULES:
-        if any(word in lowered for word in keywords):
-            if prefix == "test_":
-                return [f"test_{task_id.lower()}.py"]
-            return [prefix]
+def _files_in(text: str) -> list[str]:
+    seen: list[str] = []
+    for match in FILE_PATTERN.findall(text):
+        name = match.strip("./")
+        if name and name not in seen:
+            seen.append(name)
+    return seen
+
+
+def _default_outputs(role: str, task_id: str) -> list[str]:
     if role == "qa":
         return [f"test_{task_id.lower()}.py"]
     if role == "reviewer":
@@ -70,66 +93,256 @@ def _output_for(text: str, task_id: str, role: str) -> list[str]:
     return [f"module_{task_id.lower()}.py"]
 
 
+def _acceptance_for(role: str, ref: str, spec: dict[str, Any]) -> list[str]:
+    """从规格验收标准里挑和角色相关的条目，挑不到就给一条通用可验证的。"""
+    items = [str(item) for item in (spec.get("acceptance") or [])]
+    keywords = {
+        "qa": ("测试", "通过", "unittest", "pytest", "用例"),
+        "reviewer": ("说明", "文档", "readme", "用法"),
+        "dev": ("运行", "执行", "命令", "输出", "能"),
+    }[role]
+    matched = [item for item in items if any(word in item.lower() for word in keywords)]
+    chosen = matched[:2] if matched else []
+    if not chosen:
+        chosen = [f"满足 {ref} 对应需求，且能被自动化检查"]
+    return chosen
+
+
+# ---------------------------------------------------------------- 规则分解
+
 def _rule_candidates(spec: dict[str, Any]) -> list[dict[str, Any]]:
-    """offline 模式：按需求条目确定性生成任务候选。"""
-    spec_id = str(spec.get("spec_id", "SPEC"))
-    requirements = spec.get("requirements", [])
-    raw_tasks = spec.get("tasks", [])
+    """offline 模式：一条需求一个任务，按角色重排依赖（dev 并行 → qa/reviewer 收口）。"""
+    spec_id = str(spec.get("spec_id", "") or "SPEC")
+    requirements = spec.get("requirements", []) or []
+    declared_tasks = spec.get("tasks") if isinstance(spec.get("tasks"), list) else []
+
     candidates: list[dict[str, Any]] = []
-
     for index, raw in enumerate(requirements):
-        text = _text_of(raw)
+        text = _text(raw)
         task_id = f"T{index + 1}"
-        ref = _spec_ref(text, spec_id, index)
-
-        # 依赖：优先取规格里同序号任务声明的 depends_on；否则串行
-        depends_on: list[str] = []
-        if isinstance(raw_tasks, list) and index < len(raw_tasks):
-            declared = raw_tasks[index]
-            if isinstance(declared, dict):
-                depends_on = [str(x) for x in declared.get("depends_on", [])]
-        if not depends_on and index > 0:
-            depends_on = [f"T{index}"]
-
+        ref = spec_ref_for(text, spec_id, index)
         role = _role_for(text)
+        files = _files_in(text) or _default_outputs(role, task_id)
+
+        # 规格里若已经写了 tasks[i].depends_on，优先听规格的
+        declared_deps: list[str] = []
+        if index < len(declared_tasks) and isinstance(declared_tasks[index], dict):
+            declared_deps = [str(dep) for dep in (declared_tasks[index].get("depends_on") or [])]
+
         candidates.append(
             {
                 "task_id": task_id,
                 "role": role,
                 "description": text,
                 "inputs": {"spec_id": spec_id, "spec_ref": ref},
-                "outputs": _output_for(text, task_id, role),
-                "depends_on": depends_on,
-                "acceptance": [f"满足 {ref} 对应的需求条目"],
+                "outputs": files,
+                "depends_on": declared_deps,
+                "acceptance": _acceptance_for(role, ref, spec),
                 "spec_ref": ref,
+                "estimate": ROLE_ESTIMATE.get(role, 1),
             }
         )
+
+    # 规则补依赖：dev 先并行，qa / reviewer 等全部 dev 完成；显式声明过的依赖不覆盖
+    dev_ids = [c["task_id"] for c in candidates if c["role"] == "dev"]
+    for candidate in candidates:
+        if candidate["depends_on"]:
+            continue
+        if candidate["role"] in ("qa", "reviewer") and dev_ids:
+            candidate["depends_on"] = list(dev_ids)
     return candidates
 
 
-def _llm_candidates(spec: dict[str, Any], client: Any) -> Optional[list[dict[str, Any]]]:
-    """live 模式：让模型提候选，程序校验。失败返回 None 走规则兜底。"""
-    if client is None or not getattr(client, "mode", "offline") == "live":
-        return None
-    prompt = (
-        "把下面的设计规格拆成可派给单个智能体的任务候选，只输出 JSON 数组，"
-        "每个元素含 task_id/role/description/depends_on/acceptance/spec_ref。\n\n"
-        + json.dumps(spec, ensure_ascii=False)[:6000]
-    )
+# ---------------------------------------------------------------- 模型分解
+
+DECOMPOSE_SYSTEM = "你是软件项目的技术负责人，负责把设计规格拆成可执行任务，只输出 JSON。"
+
+DECOMPOSE_PROMPT = """把下面的设计规格拆成可以派给单个智能体执行的任务，只输出一个 JSON 对象：
+
+{{"tasks": [
+  {{"task_id": "T1", "role": "dev", "description": "要做什么",
+    "outputs": ["相对文件名"], "depends_on": ["T0"],
+    "acceptance": ["怎么算做完"], "spec_ref": "REQ-1", "estimate": 3}}
+]}}
+
+硬性约束：
+1. 任务号从 T1 开始连续编号，3~12 个任务；role 只能是 dev / qa / reviewer。
+2. requirements 里每一条（REQ 编号）都至少要有一个任务覆盖，spec_ref 填那条需求的编号。
+3. outputs 写相对文件名（小写英文 + 下划线或连字符），dev 出源码、qa 出 test_*.py、reviewer 出 README.md。
+4. depends_on 只能引用已经定义过的任务号，不能成环；没有依赖的写空数组。
+5. estimate 是工作量点数（1~8 的整数）。
+6. 不要输出解释、不要输出 markdown 代码块。
+
+设计规格：
+{spec}
+"""
+
+REPAIR_PROMPT = """你上一版任务清单没通过程序校验，错误如下：
+{errors}
+
+请只输出修正后的完整 JSON 对象（结构同上一版），不要解释、不要代码块。
+上一版：
+{previous}
+"""
+
+
+def _strip_fence(text: str) -> str:
+    text = text.strip()
+    if not text.startswith("```"):
+        return text
+    lines = text.splitlines()[1:]
+    while lines and not lines[-1].strip():
+        lines.pop()
+    if lines and lines[-1].strip().startswith("```"):
+        lines.pop()
+    return "\n".join(lines).strip()
+
+
+def _parse_candidates(text: str) -> Optional[list[dict[str, Any]]]:
     try:
-        response = client.call(prompt, system="你是任务分解助手，只输出 JSON。", json_mode=True)
-    except Exception:
-        return None
-    if not response.called:
-        return None
-    try:
-        data = json.loads(response.text)
-    except json.JSONDecodeError:
+        data = json.loads(_strip_fence(text))
+    except (json.JSONDecodeError, TypeError):
         return None
     if isinstance(data, dict):
-        data = data.get("tasks", [])
-    return data if isinstance(data, list) and data else None
+        data = data.get("tasks", data.get("task_list", []))
+    if not isinstance(data, list) or not data:
+        return None
+    return [item for item in data if isinstance(item, dict)]
 
+
+def _normalize(candidates: list[dict[str, Any]], spec: dict[str, Any]) -> list[TaskEnvelope]:
+    spec_id = str(spec.get("spec_id", "") or "SPEC")
+    tasks: list[TaskEnvelope] = []
+    for index, raw in enumerate(candidates):
+        data = dict(raw)
+        data.setdefault("task_id", f"T{index + 1}")
+        data["task_id"] = str(data["task_id"]).strip() or f"T{index + 1}"
+        data.setdefault("role", "dev")
+        data["role"] = str(data["role"]).strip().lower() or "dev"
+        description = str(data.get("description") or "").strip()
+        data["description"] = description
+        data.setdefault("spec_ref", spec_ref_for(description, spec_id, index))
+        outputs = data.get("outputs")
+        if isinstance(outputs, str):
+            outputs = [outputs]
+        data["outputs"] = [str(item) for item in (outputs or [])] or _default_outputs(data["role"], data["task_id"])
+        deps = data.get("depends_on")
+        if isinstance(deps, str):
+            deps = [deps]
+        data["depends_on"] = [str(dep).strip() for dep in (deps or []) if str(dep).strip()]
+        acceptance = data.get("acceptance")
+        if isinstance(acceptance, str):
+            acceptance = [acceptance]
+        data["acceptance"] = [str(item) for item in (acceptance or [])]
+        try:
+            data["estimate"] = max(1, min(8, int(data.get("estimate") or ROLE_ESTIMATE.get(data["role"], 1))))
+        except (TypeError, ValueError):
+            data["estimate"] = ROLE_ESTIMATE.get(data["role"], 1)
+        if "inputs" not in data or not isinstance(data.get("inputs"), dict):
+            data["inputs"] = {"spec_id": spec_id, "spec_ref": data["spec_ref"]}
+        tasks.append(TaskEnvelope.from_dict(data))
+    return tasks
+
+
+def _llm_tasks(spec: dict[str, Any], client: Any) -> tuple[Optional[list[TaskEnvelope]], str]:
+    """模型提候选 + 失败回喂修正。返回 (任务列表或 None, 说明)。"""
+    if client is None or getattr(client, "mode", "offline") != "live":
+        return None, "未接模型"
+    prompt = DECOMPOSE_PROMPT.format(spec=json.dumps(spec, ensure_ascii=False)[:9000])
+    previous = ""
+    for attempt in range(1, 3):
+        try:
+            response = client.call(prompt, system=DECOMPOSE_SYSTEM, json_mode=True)
+        except Exception as exc:  # 网络/HTTP 错误都不该让整个流程挂掉
+            return None, f"模型调用失败：{exc}"
+        if not getattr(response, "called", False):
+            return None, "模型未返回结果"
+        raw_text = response.text
+        candidates = _parse_candidates(raw_text)
+        if candidates is None:
+            prompt = (
+                "上一版输出不是合法 JSON 数组。请只输出 JSON 对象 {\"tasks\": [...]}，不要解释。"
+            )
+            continue
+        tasks = _normalize(candidates, spec)
+        errors = validate_tasks(tasks, spec)
+        if not errors:
+            return tasks, f"模型提候选（第 {attempt} 版通过校验）"
+        previous = raw_text[:4000]
+        prompt = REPAIR_PROMPT.format(errors="\n".join(f"- {error}" for error in errors), previous=previous)
+    return None, "模型连续两版未通过校验，回退规则分解"
+
+
+# ---------------------------------------------------------------- 校验
+
+def validate_tasks(tasks: list[TaskEnvelope], spec: dict[str, Any]) -> list[str]:
+    """确定性校验：任务号唯一、依赖存在、不成环、可追溯、需求全覆盖、产出非空。"""
+    errors: list[str] = []
+    ids = [task.task_id for task in tasks]
+
+    if len(ids) != len(set(ids)):
+        duplicated = sorted({task_id for task_id in ids if ids.count(task_id) > 1})
+        errors.append("任务号不唯一：" + ", ".join(duplicated))
+
+    if not MIN_TASKS <= len(tasks) <= MAX_TASKS:
+        errors.append(f"任务数量 {len(tasks)} 超出范围 [{MIN_TASKS}, {MAX_TASKS}]")
+
+    id_set = set(ids)
+    for task in tasks:
+        if not task.description.strip():
+            errors.append(f"{task.task_id} 没有任务描述")
+        if task.role not in ROLES:
+            errors.append(f"{task.task_id} 的角色 {task.role} 不在 {list(ROLES)} 里")
+        if not task.outputs:
+            errors.append(f"{task.task_id} 没有声明产出文件")
+        for dep in task.depends_on:
+            if dep not in id_set:
+                errors.append(f"{task.task_id} 依赖不存在的任务：{dep}")
+
+    dag = {task.task_id: list(task.depends_on) for task in tasks}
+    cycle = find_cycle(dag)
+    if cycle:
+        errors.append("任务依赖成环：" + "→".join(cycle))
+
+    refs = known_refs(spec)
+    for task in tasks:
+        if not task.spec_ref:
+            errors.append(f"{task.task_id} 缺少 spec_ref，无法追溯到规格")
+        elif task.spec_ref not in refs:
+            errors.append(f"{task.task_id} 的 spec_ref={task.spec_ref} 无法追溯到规格需求条目")
+
+    uncovered = [ref for ref in refs if ref not in {task.spec_ref for task in tasks}]
+    if uncovered:
+        errors.append("以下需求没有被任何任务覆盖：" + ", ".join(uncovered))
+
+    return errors
+
+
+def coverage_matrix(tasks: list[TaskEnvelope], spec: dict[str, Any]) -> dict[str, Any]:
+    """覆盖矩阵：每条需求被哪些任务覆盖，顺带算角色分布。"""
+    refs = known_refs(spec)
+    mapping: dict[str, list[str]] = {ref: [] for ref in refs}
+    orphan: list[str] = []
+    for task in tasks:
+        if task.spec_ref in mapping:
+            mapping[task.spec_ref].append(task.task_id)
+        elif task.spec_ref:
+            orphan.append(f"{task.task_id}:{task.spec_ref}")
+    roles: dict[str, int] = {}
+    for task in tasks:
+        roles[task.role] = roles.get(task.role, 0) + 1
+    return {
+        "requirements": mapping,
+        "uncovered": [ref for ref, owners in mapping.items() if not owners],
+        "orphan_tasks": orphan,
+        "role_distribution": roles,
+        "coverage_ratio": round(
+            sum(1 for owners in mapping.values() if owners) / len(mapping), 3
+        ) if mapping else 0.0,
+    }
+
+
+# ---------------------------------------------------------------- 对外入口
 
 def decompose(
     spec: dict[str, Any],
@@ -137,21 +350,12 @@ def decompose(
     client: Any = None,
 ) -> list[TaskEnvelope]:
     """生成任务清单。候选来源可以是模型或规则，最终一律走确定性校验。"""
-    candidates = _llm_candidates(spec, client) if mode == "live" else None
-    source = "llm" if candidates else "rule"
-    if not candidates:
-        candidates = _rule_candidates(spec)
-
     tasks: list[TaskEnvelope] = []
-    for index, raw in enumerate(candidates):
-        if not isinstance(raw, dict):
-            continue
-        data = dict(raw)
-        data.setdefault("task_id", f"T{index + 1}")
-        data.setdefault("role", "dev")
-        data.setdefault("description", "")
-        data.setdefault("spec_ref", _spec_ref(str(data.get("description", "")), str(spec.get("spec_id", "")), index))
-        tasks.append(TaskEnvelope.from_dict(data))
+    if mode == "live":
+        tasks, _note = _llm_tasks(spec, client)
+        tasks = tasks or []
+    if not tasks:
+        tasks = _normalize(_rule_candidates(spec), spec)
 
     errors = validate_tasks(tasks, spec)
     if errors:
@@ -159,62 +363,43 @@ def decompose(
     return tasks
 
 
-def validate_tasks(tasks: list[TaskEnvelope], spec: dict[str, Any]) -> list[str]:
-    """确定性校验：uid 唯一、依赖存在、不成环、可追溯到规格章节。"""
-    errors: list[str] = []
-    ids = [task.task_id for task in tasks]
+def decompose_detail(
+    spec: dict[str, Any],
+    mode: str = "offline",
+    client: Any = None,
+) -> tuple[list[TaskEnvelope], str]:
+    """和 decompose 一样，但把「候选来自模型还是规则」一并返回，写进产物。"""
+    tasks: list[TaskEnvelope] = []
+    source = "rule"
+    if mode == "live":
+        tasks, note = _llm_tasks(spec, client)
+        tasks = tasks or []
+        source = "llm" if tasks else "rule"
+        if not tasks:
+            source = f"rule（{note}）"
+    if not tasks:
+        tasks = _normalize(_rule_candidates(spec), spec)
+    errors = validate_tasks(tasks, spec)
+    if errors:
+        raise ValueError("任务分解校验未通过：\n- " + "\n- ".join(errors))
+    return tasks, source
 
-    if len(ids) != len(set(ids)):
-        errors.append("任务 uid 不唯一：" + ", ".join(sorted({x for x in ids if ids.count(x) > 1})))
 
-    id_set = set(ids)
-    for task in tasks:
-        for dep in task.depends_on:
-            if dep not in id_set:
-                errors.append(f"{task.task_id} 依赖不存在的任务：{dep}")
-
-    # 环检测，返回具体环路径
-    dag = {task.task_id: list(task.depends_on) for task in tasks}
-    cycle = _find_cycle(dag)
-    if cycle:
-        errors.append("任务依赖成环：" + "→".join(cycle))
-
-    known_refs = {
-        _spec_ref(_text_of(raw), str(spec.get("spec_id", "")), i)
-        for i, raw in enumerate(spec.get("requirements", []))
+def write_task_list(
+    tasks: list[TaskEnvelope],
+    spec: dict[str, Any],
+    output_dir: str | Path,
+    source: str = "rule",
+) -> Path:
+    coverage = coverage_matrix(tasks, spec)
+    payload = {
+        "spec_id": spec.get("spec_id", ""),
+        "source": source,
+        "task_count": len(tasks),
+        "tasks": [task.to_dict() for task in tasks],
+        "coverage": coverage,
     }
-    known_refs.add(str(spec.get("spec_id", "")))
-    for task in tasks:
-        if task.spec_ref and task.spec_ref not in known_refs:
-            errors.append(f"{task.task_id} 的 spec_ref={task.spec_ref} 无法追溯到规格章节")
-
-    return errors
-
-
-def _find_cycle(dag: dict[str, list[str]]) -> list[str]:
-    state: dict[str, int] = {}
-    stack: list[str] = []
-
-    def visit(node: str) -> list[str]:
-        state[node] = 1
-        stack.append(node)
-        for dep in dag.get(node, []):
-            if dep not in dag:
-                continue
-            if state.get(dep) == 1:
-                start = stack.index(dep)
-                return stack[start:] + [dep]
-            if state.get(dep, 0) == 0:
-                found = visit(dep)
-                if found:
-                    return found
-        stack.pop()
-        state[node] = 2
-        return []
-
-    for node in dag:
-        if state.get(node, 0) == 0:
-            found = visit(node)
-            if found:
-                return found
-    return []
+    target = Path(output_dir) / "task-list.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    return target
