@@ -1,0 +1,333 @@
+"""成员 A 侧测试：评审、分解、编排计划、运行时状态机、人工门、入口。
+
+运行：python -m unittest discover -s assignment-2/tests -p "test_*.py"
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SRC = HERE.parent / "src"
+SAMPLES = HERE.parent / "samples" / "design-specs"
+REPO_ROOT = HERE.parent.parent
+for candidate in (str(SRC), str(HERE.parent), str(REPO_ROOT)):
+    if candidate not in sys.path:
+        sys.path.insert(0, candidate)
+
+import main as a2_main  # noqa: E402
+from contracts import OrchestrationPlan, TaskEnvelope, TaskResult  # noqa: E402
+from decomposer import (  # noqa: E402
+    coverage_matrix,
+    decompose,
+    decompose_detail,
+    write_task_list,
+)
+from events import get_event_log  # noqa: E402
+from orchestrator import (  # noqa: E402
+    build_plan,
+    critical_path,
+    run_plan,
+    topological_waves,
+    validate_plan,
+)
+from review import review_spec  # noqa: E402
+
+
+def _sample() -> dict:
+    return json.loads((SAMPLES / "todo-cli.json").read_text(encoding="utf-8"))
+
+
+class FakeResponse:
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self.model = "fake-planner"
+        self.mode = "live"
+        self.called = True
+        self.usage: dict = {}
+
+
+class FakeClient:
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self.model = "fake-planner"
+        self.mode = "live"
+        self.calls = 0
+
+    def call(self, *args: object, **kwargs: object) -> FakeResponse:
+        self.calls += 1
+        return FakeResponse(self.text)
+
+
+class ReviewTest(unittest.TestCase):
+    def test_sample_spec_is_go_with_full_scores(self) -> None:
+        report = review_spec(_sample())
+        self.assertEqual(report["conclusion"], "go")
+        self.assertEqual(report["scores"]["overall"], 1.0)
+        self.assertEqual(report["reviewer"], "rules")
+
+    def test_duplicate_requirement_id_blocks(self) -> None:
+        spec = {
+            "spec_id": "S",
+            "title": "t",
+            "goal": "g",
+            "requirements": ["REQ-1 甲", "REQ-1 乙"],
+            "acceptance": ["能运行"],
+        }
+        report = review_spec(spec)
+        self.assertEqual(report["conclusion"], "no-go")
+        self.assertTrue(any("重复" in gap for gap in report["gaps"]))
+
+    def test_missing_requirement_id_is_warning(self) -> None:
+        spec = {
+            "spec_id": "S",
+            "title": "t",
+            "goal": "g",
+            "requirements": ["做一个能运行的工具"],
+            "acceptance": ["能运行并输出结果"],
+        }
+        report = review_spec(spec)
+        self.assertEqual(report["conclusion"], "go")
+        self.assertTrue(report["ambiguities"])
+
+    def test_llm_review_can_block(self) -> None:
+        payload = json.dumps(
+            {
+                "conclusion": "no-go",
+                "gaps": ["没有说明数据存在哪里"],
+                "ambiguities": [],
+                "non_acceptable": [],
+                "suggestions": ["补一段持久化说明"],
+            },
+            ensure_ascii=False,
+        )
+        report = review_spec(_sample(), mode="live", client=FakeClient(payload))
+        self.assertEqual(report["conclusion"], "no-go")
+        self.assertTrue(report["model_called"])
+        self.assertIn("rules+llm", report["reviewer"])
+
+
+class DecomposeTest(unittest.TestCase):
+    def test_rule_tasks_build_parallel_waves(self) -> None:
+        tasks = decompose(_sample())
+        by_id = {task.task_id: task for task in tasks}
+        self.assertEqual(by_id["T1"].depends_on, [])
+        self.assertEqual(by_id["T2"].depends_on, ["T1"])
+        self.assertEqual(by_id["T3"].depends_on, ["T1"])
+        plan = build_plan("S", tasks)
+        self.assertEqual(plan.waves, [["T1"], ["T2", "T3"]])
+
+    def test_outputs_are_taken_from_requirement_text(self) -> None:
+        by_id = {task.task_id: task for task in decompose(_sample())}
+        self.assertEqual(by_id["T1"].outputs, ["todo.py"])
+        self.assertEqual(by_id["T3"].outputs, ["README.md"])
+
+    def test_coverage_matrix_complete(self) -> None:
+        coverage = coverage_matrix(decompose(_sample()), _sample())
+        self.assertEqual(coverage["uncovered"], [])
+        self.assertEqual(coverage["coverage_ratio"], 1.0)
+
+    def test_uncovered_requirement_fails(self) -> None:
+        spec = _sample()
+        tasks = [task for task in decompose(spec) if task.task_id != "T3"]
+        from decomposer import validate_tasks
+
+        errors = validate_tasks(tasks, spec)
+        self.assertTrue(any("没有被任何任务覆盖" in error for error in errors), errors)
+
+    def test_llm_garbage_falls_back_to_rules(self) -> None:
+        tasks, source = decompose_detail(_sample(), mode="live", client=FakeClient("not json"))
+        self.assertTrue(source.startswith("rule"))
+        self.assertEqual([task.task_id for task in tasks], ["T1", "T2", "T3"])
+
+    def test_task_list_file_written(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="a2-tasklist-") as tmp:
+            path = write_task_list(decompose(_sample()), _sample(), tmp, source="rule")
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(payload["task_count"], 3)
+            self.assertEqual(payload["coverage"]["coverage_ratio"], 1.0)
+
+
+class PlanTest(unittest.TestCase):
+    def test_topological_waves_sorted(self) -> None:
+        dag = {"T1": [], "T3": ["T1"], "T2": ["T1"]}
+        self.assertEqual(topological_waves(dag), [["T1"], ["T2", "T3"]])
+
+    def test_critical_path_uses_estimate(self) -> None:
+        dag = {"T1": [], "T2": ["T1"], "T3": ["T1"]}
+        # T3 的工作量更大，关键路径应走 T3
+        self.assertEqual(critical_path(dag, {"T1": 1, "T2": 1, "T3": 5}), ["T1", "T3"])
+        self.assertEqual(critical_path(dag), ["T1", "T2"])
+
+    def test_plan_has_edges_and_metrics(self) -> None:
+        plan = build_plan("S", decompose(_sample()))
+        self.assertEqual(len(plan.edges), 2)
+        self.assertEqual(plan.metrics["max_parallel"], 2)
+        self.assertEqual(plan.metrics["parallel_gain"], 1.2)
+
+    def test_validate_plan_detects_wave_order_violation(self) -> None:
+        plan = OrchestrationPlan(
+            spec_id="S",
+            tasks=[
+                {"task_id": "T1", "role": "dev", "depends_on": [], "outputs": ["a.py"]},
+                {"task_id": "T2", "role": "qa", "depends_on": ["T1"], "outputs": ["b.py"]},
+            ],
+            dag={"T1": [], "T2": ["T1"]},
+            waves=[["T2", "T1"]],
+            critical_path=["T1", "T2"],
+        )
+        errors = validate_plan(plan)
+        self.assertTrue(any("波次顺序违反依赖" in error for error in errors), errors)
+
+    def test_validate_plan_detects_cycle_path(self) -> None:
+        plan = OrchestrationPlan(
+            spec_id="S",
+            tasks=[
+                {"task_id": "T1", "role": "dev", "depends_on": ["T2"], "outputs": ["a.py"]},
+                {"task_id": "T2", "role": "dev", "depends_on": ["T1"], "outputs": ["b.py"]},
+            ],
+            dag={"T1": ["T2"], "T2": ["T1"]},
+            waves=[],
+        )
+        errors = validate_plan(plan)
+        self.assertTrue(any("成环" in error for error in errors), errors)
+
+    def test_duplicate_task_id_detected(self) -> None:
+        plan = OrchestrationPlan(spec_id="S", tasks=[{"task_id": "T1"}, {"task_id": "T1"}], dag={"T1": []}, waves=[["T1"]])
+        self.assertTrue(any("不唯一" in error for error in validate_plan(plan)))
+
+
+class RuntimeTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory(prefix="a2-run-")
+        self.output = Path(self._tmp.name) / "outputs"
+        self.output.mkdir(parents=True)
+        self.workspace = self.output / "workspace"
+        self.events = get_event_log(self.output, run_id="test-run")
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _plan(self, tasks: list[TaskEnvelope], **policies: object) -> OrchestrationPlan:
+        return build_plan("S", tasks, policies=dict(policies), run_id="test-run")
+
+    def test_retry_until_success(self) -> None:
+        attempts = {"n": 0}
+
+        def flaky(env: TaskEnvelope, workspace: Path, mode: str) -> TaskResult:
+            attempts["n"] += 1
+            status = "failed" if attempts["n"] == 1 else "done"
+            return TaskResult(task_id=env.task_id, status=status, summary=f"第 {attempts['n']} 次")
+
+        tasks = [TaskEnvelope("T1", "dev", "a", outputs=["a.py"], spec_ref="REQ-1")]
+        results = run_plan(self._plan(tasks, max_retry=1), flaky, self.workspace, self.output, self.events)
+        self.assertEqual(results[0].status, "done")
+        self.assertEqual(results[0].attempts, 2)
+
+    def test_failure_skips_downstream(self) -> None:
+        def dev_fails(env: TaskEnvelope, workspace: Path, mode: str) -> TaskResult:
+            return TaskResult(task_id=env.task_id, status="failed", summary="故意失败")
+
+        tasks = [
+            TaskEnvelope("T1", "dev", "a", outputs=["a.py"], spec_ref="REQ-1"),
+            TaskEnvelope("T2", "qa", "b", outputs=["b.py"], depends_on=["T1"], spec_ref="REQ-2"),
+        ]
+        results = run_plan(self._plan(tasks, max_retry=0), dev_fails, self.workspace, self.output, self.events)
+        self.assertEqual([result.status for result in results], ["failed", "skipped"])
+        state = json.loads((self.output / "run-state.json").read_text(encoding="utf-8"))
+        self.assertEqual(state["status"], "failed")
+        self.assertEqual(state["counters"]["skipped"], 1)
+
+    def test_timeout_marks_failed(self) -> None:
+        def slow(env: TaskEnvelope, workspace: Path, mode: str) -> TaskResult:
+            time.sleep(0.6)
+            return TaskResult(task_id=env.task_id, status="done")
+
+        tasks = [TaskEnvelope("T1", "dev", "a", outputs=["a.py"], spec_ref="REQ-1")]
+        results = run_plan(
+            self._plan(tasks, timeout_s=0.1, max_retry=0), slow, self.workspace, self.output, self.events
+        )
+        self.assertEqual(results[0].status, "failed")
+        self.assertIn("超时", results[0].summary)
+
+    def test_gate_reject_triggers_rework(self) -> None:
+        calls = {"n": 0}
+
+        def executor(env: TaskEnvelope, workspace: Path, mode: str) -> TaskResult:
+            calls["n"] += 1
+            return TaskResult(task_id=env.task_id, status="done", summary=f"第 {calls['n']} 版")
+
+        decisions = [{"action": "reject", "feedback": "补注释"}, {"action": "approve", "feedback": "通过"}]
+
+        def gate(env: TaskEnvelope, result: TaskResult) -> dict:
+            return decisions.pop(0)
+
+        tasks = [TaskEnvelope("T1", "dev", "a", outputs=["a.py"], spec_ref="REQ-1")]
+        plan = self._plan(tasks, human_gates=["T1"])
+        results = run_plan(
+            plan, executor, self.workspace, self.output, self.events, gate=gate
+        )
+        self.assertEqual(calls["n"], 2)
+        self.assertEqual(results[0].status, "done")
+        state = json.loads((self.output / "run-state.json").read_text(encoding="utf-8"))
+        self.assertEqual(state["tasks"]["T1"]["gate_action"], "approve")
+        self.assertEqual(state["counters"]["gated"], 1)
+
+    def test_auto_passes_needs_human(self) -> None:
+        def executor(env: TaskEnvelope, workspace: Path, mode: str) -> TaskResult:
+            return TaskResult(task_id=env.task_id, status="needs_human", summary="要人看一眼")
+
+        tasks = [TaskEnvelope("T1", "dev", "a", outputs=["a.py"], spec_ref="REQ-1")]
+        results = run_plan(self._plan(tasks), executor, self.workspace, self.output, self.events)
+        self.assertEqual(results[0].status, "done")
+        state = json.loads((self.output / "run-state.json").read_text(encoding="utf-8"))
+        self.assertEqual(state["tasks"]["T1"]["gate_action"], "auto")
+
+
+class MainTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory(prefix="a2-main-")
+        self.output = Path(self._tmp.name) / "outputs"
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _run(self, *extra: str) -> int:
+        return a2_main.main(
+            ["--spec", str(SAMPLES / "todo-cli.json"), "--output-dir", str(self.output), "--mode", "offline", *extra]
+        )
+
+    def test_dry_run_stops_before_execution(self) -> None:
+        self.assertEqual(self._run("--dry-run"), 0)
+        self.assertTrue((self.output / "orchestration-plan.json").exists())
+        self.assertTrue((self.output / "orchestration-plan.md").exists())
+        self.assertTrue((self.output / "task-list.json").exists())
+        self.assertFalse((self.output / "final-project").exists())
+
+    def test_no_go_spec_exits_2(self) -> None:
+        broken = Path(self._tmp.name) / "broken.json"
+        broken.write_text(json.dumps({"spec_id": "X"}, ensure_ascii=False), encoding="utf-8")
+        code = a2_main.main(["--spec", str(broken), "--output-dir", str(self.output), "--mode", "offline"])
+        self.assertEqual(code, 2)
+
+    def test_second_sample_runs_end_to_end(self) -> None:
+        code = a2_main.main(
+            [
+                "--spec", str(SAMPLES / "wordcount-cli.json"),
+                "--output-dir", str(self.output),
+                "--mode", "offline",
+            ]
+        )
+        self.assertEqual(code, 0)
+        report = json.loads((self.output / "test-report.json").read_text(encoding="utf-8"))
+        self.assertTrue(report["passed"], report["summary"])
+        self.assertTrue((self.output / "final-project" / "wordcount.py").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

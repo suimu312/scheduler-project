@@ -4,9 +4,11 @@
   "outputs": [
     "todo.py"
   ],
-  "model_called": true,
-  "model": "qwen-plus",
-  "mode": "live",
+  "model_called": false,
+  "model": null,
+  "mode": "offline",
   "feedback": "",
-  "summary": "dev 生成 1 个文件：todo.py；模型真实生成 1 个：todo.py"
+  "summary": "dev 生成 1 个文件：todo.py",
+  "attempts": 1,
+  "duration_s": 0.001
 }

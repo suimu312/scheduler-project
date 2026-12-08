@@ -1,5 +1,6 @@
 {
   "spec_id": "A2-DEMO-TODO",
+  "run_id": "20261208-160729-todo-cli",
   "tasks": [
     {
       "task_id": "T1",
@@ -14,9 +15,11 @@
       ],
       "depends_on": [],
       "acceptance": [
-        "满足 REQ-1 对应的需求条目"
+        "python todo.py add 写报告 能添加一条待办",
+        "python todo.py list 能列出所有待办"
       ],
-      "spec_ref": "REQ-1"
+      "spec_ref": "REQ-1",
+      "estimate": 3
     },
     {
       "task_id": "T2",
@@ -27,15 +30,16 @@
         "spec_ref": "REQ-2"
       },
       "outputs": [
-        "test_t2.py"
+        "test_T2.py"
       ],
       "depends_on": [
         "T1"
       ],
       "acceptance": [
-        "满足 REQ-2 对应的需求条目"
+        "python -m unittest discover 全部通过"
       ],
-      "spec_ref": "REQ-2"
+      "spec_ref": "REQ-2",
+      "estimate": 2
     },
     {
       "task_id": "T3",
@@ -49,12 +53,13 @@
         "README.md"
       ],
       "depends_on": [
-        "T2"
+        "T1"
       ],
       "acceptance": [
-        "满足 REQ-3 对应的需求条目"
+        "满足 REQ-3 对应需求，且能被自动化检查"
       ],
-      "spec_ref": "REQ-3"
+      "spec_ref": "REQ-3",
+      "estimate": 1
     }
   ],
   "dag": {
@@ -63,7 +68,7 @@
       "T1"
     ],
     "T3": [
-      "T2"
+      "T1"
     ]
   },
   "waves": [
@@ -71,20 +76,45 @@
       "T1"
     ],
     [
-      "T2"
-    ],
-    [
+      "T2",
       "T3"
     ]
   ],
   "critical_path": [
     "T1",
-    "T2",
-    "T3"
+    "T2"
   ],
   "policies": {
     "max_retry": 1,
+    "retry_backoff_s": 0.0,
     "timeout_s": 900,
-    "human_gates": []
+    "max_parallel": 4,
+    "on_failure": "continue",
+    "human_gates": [],
+    "final_gate": false
+  },
+  "edges": [
+    {
+      "from": "T1",
+      "to": "T2"
+    },
+    {
+      "from": "T1",
+      "to": "T3"
+    }
+  ],
+  "metrics": {
+    "task_count": 3,
+    "wave_count": 2,
+    "max_parallel": 2,
+    "critical_path_tasks": 2,
+    "critical_path_estimate": 5,
+    "total_estimate": 6,
+    "parallel_gain": 1.2,
+    "role_distribution": {
+      "dev": 1,
+      "qa": 1,
+      "reviewer": 1
+    }
   }
 }
