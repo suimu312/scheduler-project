@@ -68,10 +68,10 @@ python assignment-2/workbench/server.py --port 9000
 ### 另一个执行界面：`visual/`（测试脚本可编辑重跑）
 
 ```bash
-python assignment-2/visual/server.py --port 8766
+python assignment-2/visual/server.py --port 8765
 ```
 
-浏览器打开 `http://127.0.0.1:8766`（与工作台默认端口 8765 错开，两者可以同时开）。
+浏览器打开 `http://127.0.0.1:8765`（工作台默认 8766，两者可以同时开）。
 这是另一套可视化入口，直接驱动 `src/pipeline.py` 的八阶段引擎，
 侧重点和上面的工作台不同：
 
@@ -342,7 +342,7 @@ python assignment-2/tools/check_llm.py --json   # 顺带测 JSON 模式（评审
 python -m unittest discover -s assignment-2/tests -p "test_*.py" -v
 ```
 
-76 个用例，覆盖：
+78 个用例，覆盖：
 
 - 契约结构往返；
 - 评审：go / go-with-risks / no-go、REQ 编号缺失 / 重复、模型意见默认只记风险、`--strict-review` 时才拦、

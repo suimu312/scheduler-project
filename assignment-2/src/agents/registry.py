@@ -467,12 +467,16 @@ def _behavior_probe(filename: str, content: str, workspace: Optional[Path] = Non
                 if item.name == filename:
                     continue
                 shutil.copy2(item, tmp_path / item.name)
+        probe_env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
         try:
             proc = subprocess.run(
                 [sys.executable, "-c", probe, str(target), str(tmp_path)],
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=60,
+                env=probe_env,
             )
         except subprocess.TimeoutExpired:
             return "行为探针超时（60s）"
@@ -484,7 +488,10 @@ def _behavior_probe(filename: str, content: str, workspace: Optional[Path] = Non
                     cwd=str(tmp_path),
                     capture_output=True,
                     text=True,
+                    encoding="utf-8",
+                    errors="replace",
                     timeout=60,
+                    env=probe_env,
                 )
                 if cli.returncode != 0:
                     return f"命令行入口退出码 {cli.returncode}：{(cli.stderr or '').strip()[:200]}"
