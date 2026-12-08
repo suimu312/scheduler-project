@@ -78,6 +78,8 @@ class TaskResult:
     # 编排器回填的运行时信息（B 侧不必填）
     attempts: int = 1
     duration_s: float = 0.0
+    # 致命失败：重试也没用（如预算耗尽、鉴权失败），编排器不再重试
+    fatal: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -91,6 +93,7 @@ class TaskResult:
             "summary": self.summary,
             "attempts": self.attempts,
             "duration_s": round(self.duration_s, 3),
+            "fatal": self.fatal,
         }
 
     @classmethod
@@ -106,6 +109,7 @@ class TaskResult:
             summary=data.get("summary", ""),
             attempts=int(data.get("attempts") or 1),
             duration_s=float(data.get("duration_s") or 0.0),
+            fatal=bool(data.get("fatal") or False),
         )
 
 
@@ -114,6 +118,7 @@ class TaskResult:
 DEFAULT_POLICIES: dict[str, Any] = {
     "max_retry": 1,
     "retry_backoff_s": 0.0,
+    "retry_backoff_max_s": 60,
     "timeout_s": 900,
     "max_parallel": 4,
     "on_failure": "continue",   # continue：失败的依赖任务的下游标记 skipped；abort：整轮中止

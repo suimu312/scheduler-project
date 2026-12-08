@@ -80,6 +80,8 @@ function bindActions() {
     button.addEventListener("click", () => decideGate(button.dataset.action));
   });
   $("#spec").addEventListener("change", updateSpecHint);
+  $("#gateSaveApprove").addEventListener("click", saveAndApprove);
+  $("#gateFile").addEventListener("change", () => loadGateFile($("#gateFile").value));
   $("#runs").addEventListener("click", (event) => {
     const row = event.target.closest("[data-run]");
     if (!row) return;
@@ -894,7 +896,52 @@ function renderGate(snap) {
     return;
   }
   $("#gateText").textContent = snap.gate.prompt || `任务 ${snap.gate.task_id} 已完成，等待决定。`;
+  const info = ((snap.state || {}).tasks || {})[snap.gate.task_id] || {};
+  const files = info.outputs || [];
+  const select = $("#gateFile");
+  const previous = select.value;
+  select.innerHTML = files.map((file) => `<option value="${esc(file)}">${esc(file)}</option>`).join("");
+  if (!files.length) {
+    select.innerHTML = '<option value="">（这次任务没有产出文件）</option>';
+    $("#gateArtifact").value = "";
+  } else if (previous && files.includes(previous)) {
+    select.value = previous;
+  } else {
+    loadGateFile(files[0]);
+  }
   modal.classList.remove("hidden");
+}
+
+async function loadGateFile(path) {
+  if (!state.current || !path) return;
+  try {
+    const data = await api(`/api/run/${state.current}/workspace-file?path=${encodeURIComponent(path)}`);
+    $("#gateArtifact").value = data.content || "";
+  } catch (error) {
+    $("#gateArtifact").value = `（读取失败：${error.message}）`;
+  }
+}
+
+async function saveAndApprove() {
+  if (!state.current) return;
+  const path = $("#gateFile").value;
+  const content = $("#gateArtifact").value;
+  try {
+    await api(`/api/run/${state.current}/gate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "approve",
+        feedback: $("#gateFeedback").value,
+        artifact: path ? { path, content } : null,
+      }),
+    });
+    $("#gateFeedback").value = "";
+    $("#gateModal").classList.add("hidden");
+    poll();
+  } catch (error) {
+    $("#gateText").textContent = `保存失败：${error.message}`;
+  }
 }
 
 async function decideGate(action) {

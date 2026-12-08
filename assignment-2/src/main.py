@@ -113,6 +113,8 @@ def _load_policies(path: str | None, args: argparse.Namespace) -> dict[str, Any]
         policies["max_parallel"] = args.max_parallel
     if args.timeout is not None:
         policies["timeout_s"] = args.timeout
+    if args.retry_backoff is not None:
+        policies["retry_backoff_s"] = args.retry_backoff
     if args.gates:
         policies["human_gates"] = [item.strip() for item in args.gates.split(",") if item.strip()]
     if args.final_gate:
@@ -351,6 +353,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-retry", type=int, default=None, help="单任务最大重试次数")
     parser.add_argument("--max-parallel", type=int, default=None, help="同一波次最大并行任务数")
     parser.add_argument("--timeout", type=float, default=None, help="单任务超时秒数")
+    parser.add_argument("--retry-backoff", type=float, default=None, help="重试退避基数秒（指数增长，上限 retry_backoff_max_s）")
     parser.add_argument("--gates", default=None, help="人工门，逗号分隔：T1,role:qa,all")
     parser.add_argument("--final-gate", action="store_true", help="全部任务完成后加一道最终验收门")
     parser.add_argument("--interactive", action="store_true", help="人工门改为终端逐个确认（演示用）")

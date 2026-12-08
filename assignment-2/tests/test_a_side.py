@@ -301,6 +301,43 @@ class RuntimeTest(unittest.TestCase):
         self.assertEqual(results[0].status, "failed")
         self.assertIn("超时", results[0].summary)
 
+    def test_retry_backoff_waits_between_attempts(self) -> None:
+        """retry_backoff_s 要真的生效：两次尝试之间至少等待这个时间。"""
+        calls = {"n": 0}
+
+        def flaky(env: TaskEnvelope, workspace: Path, mode: str) -> TaskResult:
+            calls["n"] += 1
+            status = "failed" if calls["n"] == 1 else "done"
+            return TaskResult(task_id=env.task_id, status=status, summary="x")
+
+        tasks = [TaskEnvelope("T1", "dev", "a", outputs=["a.py"], spec_ref="REQ-1")]
+        plan = self._plan(tasks, max_retry=1, retry_backoff_s=0.08)
+        started = time.monotonic()
+        results = run_plan(plan, flaky, self.workspace, self.output, self.events)
+        elapsed = time.monotonic() - started
+        self.assertEqual(results[0].status, "done")
+        self.assertEqual(calls["n"], 2)
+        self.assertGreaterEqual(elapsed, 0.08)
+
+    def test_fatal_failure_is_not_retried(self) -> None:
+        """fatal=True 的失败重试也没用：只尝试一次，下游标 skipped。"""
+        calls = {"n": 0}
+
+        def fatal_once(env: TaskEnvelope, workspace: Path, mode: str) -> TaskResult:
+            calls["n"] += 1
+            return TaskResult(task_id=env.task_id, status="failed", summary="鉴权失败", fatal=True)
+
+        tasks = [
+            TaskEnvelope("T1", "dev", "a", outputs=["a.py"], spec_ref="REQ-1"),
+            TaskEnvelope("T2", "qa", "b", outputs=["b.py"], depends_on=["T1"], spec_ref="REQ-2"),
+        ]
+        results = run_plan(
+            self._plan(tasks, max_retry=3), fatal_once, self.workspace, self.output, self.events
+        )
+        self.assertEqual(calls["n"], 1)
+        self.assertEqual([result.status for result in results], ["failed", "skipped"])
+        self.assertTrue(results[0].fatal)
+
     def test_gate_reject_triggers_rework(self) -> None:
         calls = {"n": 0}
 

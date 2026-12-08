@@ -154,6 +154,21 @@ class Run:
         self.gate = None
         return True, "已提交"
 
+    def write_workspace_file(self, relative: str, content: str) -> tuple[bool, str]:
+        """人工门里“改产物再通过”：只允许改 workspace 下的文本文件。"""
+        base = (self.output_dir / "workspace").resolve()
+        target = (base / relative).resolve()
+        if base not in target.parents and target != base:
+            return False, "越界路径"
+        if target.suffix.lower() not in {".py", ".md", ".txt", ".json", ".js", ".ts", ".html", ".css"}:
+            return False, "不允许修改这种文件类型"
+        if len(content) > 200_000:
+            return False, "内容太长"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+        self.logs.append(f"[人工门] 人工修改了 {relative}，随后通过")
+        return True, "已保存"
+
     def stop(self) -> None:
         if self.proc and self.status == "running":
             self.proc.terminate()
@@ -378,6 +393,10 @@ class Handler(BaseHTTPRequestHandler):
                 relative = (parse_qs(url.query).get("path") or [""])[0]
                 self._serve_file(run, relative)
                 return
+            if tail == "workspace-file":
+                relative = (parse_qs(url.query).get("path") or [""])[0]
+                self._serve_workspace_file(run, relative)
+                return
             self._json(run.snapshot())
             return
         self._json({"error": "not found"}, 404)
@@ -428,6 +447,14 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"error": "运行不存在"}, 404)
                 return
             data = self._body()
+            artifact = data.get("artifact") or {}
+            if artifact and artifact.get("path"):
+                saved, saved_message = run.write_workspace_file(
+                    str(artifact.get("path")), str(artifact.get("content") or "")
+                )
+                if not saved:
+                    self._json({"ok": False, "message": saved_message}, 400)
+                    return
             ok, message = run.decide(str(data.get("action") or ""), str(data.get("feedback") or ""))
             self._json({"ok": ok, "message": message}, 200 if ok else 409)
             return
@@ -441,6 +468,20 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"ok": True})
             return
         self._json({"error": "not found"}, 404)
+
+    def _serve_workspace_file(self, run: Run, relative: str) -> None:
+        base = (run.output_dir / "workspace").resolve()
+        target = (base / relative).resolve()
+        if base not in target.parents and target != base:
+            self._json({"error": "越界路径"}, 400)
+            return
+        if not target.is_file():
+            self._json({"error": "文件不存在"}, 404)
+            return
+        if target.stat().st_size > 400_000:
+            self._json({"error": "文件太大"}, 400)
+            return
+        self._json({"path": relative, "content": target.read_text(encoding="utf-8", errors="replace")})
 
     def _serve_file(self, run: Run, relative: str) -> None:
         base = (run.output_dir / "final-project").resolve()
