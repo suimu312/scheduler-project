@@ -10,6 +10,8 @@ from concurrent.futures import ThreadPoolExecutor
 from itertools import combinations
 from pathlib import Path
 
+from .clause_sources import spec_clause_materials
+
 ROOT = Path(__file__).resolve().parent
 DELIBERATIVE = ("A1", "A2", "A3", "A4")
 PROCESSING = ("A5", "A6")
@@ -117,12 +119,14 @@ def build_convocation(ctx):
         require(type(confidence) in (float, int) and math.isfinite(confidence) and 0 <= confidence <= 1, "E_SCHEMA_INVALID", "置信度超范围")
         categories = row.get("categories", [])
         require(categories and set(categories) <= set(mapping), "E_SCHEMA_INVALID", "分类只能为功能/技术/成本/风险，可多选")
-        require(row.get("owner_role", mapping[categories[0]]) in DELIBERATIVE + PROCESSING, "E_SCHEMA_INVALID", "责任角色编号非法")
+        # 模型没给或给了非法编号时，回落到分类对应的默认责任人；不改变分类含义。
+        owner = row.get("owner_role") or mapping[categories[0]]
+        require(owner in DELIBERATIVE + PROCESSING, "E_SCHEMA_INVALID", "责任角色编号非法")
         low = confidence < cfg["convocation"]["confidence_threshold"]
         invited = set(DELIBERATIVE + PROCESSING) if low else {"A1", "A3", "A4"} | {mapping[c] for c in categories}
         rows.append({"source_ref": ref, "categories": categories, "confidence": confidence,
                      "responsibility": row.get("responsibility", "待 A1 明确模块责任"),
-                     "owner_role": row.get("owner_role", mapping[categories[0]]),
+                     "owner_role": owner,
                      "invited": sorted(invited), "reason": "低置信度，全员召集" if low else "按分类召集；A3/A4 必须在场",
                      "participation": {a: "processing" if a in PROCESSING else "deliberative" for a in sorted(invited)}})
     return result({"convocation_table": artifact(ctx["run_id"], "P2", "convocation_table", {"items": rows}),
@@ -134,6 +138,12 @@ def _material_view(ctx, aid, cfg):
     refs = [m.get("source_ref") for m in catalog]
     require(all(isinstance(r, str) and r.startswith("material_catalog:") for r in refs) and len(refs) == len(set(refs)), "E_SCHEMA_INVALID", "材料引用必须唯一且带产物名前缀")
     spec = read_artifact(ctx, "design_spec")
+    by_ref = {m["source_ref"]: m for m in catalog}
+    for material in spec_clause_materials(spec):
+        ref = material["source_ref"]
+        require(ref not in by_ref or by_ref[ref] == material, "E_SCHEMA_INVALID", "公共条款材料 ID 冲突：" + ref)
+        if ref not in by_ref:
+            catalog.append(material)
     roots = {"design_spec:" + spec["spec_id"]}
     for collection, key in (("features", "feature_id"), ("constraints", "constraint_id"), ("modules", "module_id")):
         roots.update("design_spec:" + item[key] for item in spec.get(collection, []))
@@ -161,15 +171,25 @@ def render_prompt(agent_id, protocol_step, ctx):
     common = (ROOT / "prompt_templates" / "common.md").read_text(encoding="utf-8")
     template = (ROOT / "prompt_templates" / (agent_id + ".md")).read_text(encoding="utf-8")
     user = {"issue": issue, "visible_materials": list(visible.values()),
-            "step": protocol_step, "retry": ctx["config"].get("retry_instruction", "")}
+            "step": protocol_step, "round_index": ctx["config"].get("round", 1), "retry": ctx["config"].get("retry_instruction", "")}
+    if user["round_index"] > 1 and ctx["config"].get("previous_public"):
+        user["previous_public"] = copy.deepcopy(ctx["config"]["previous_public"])
+    # 人工裁决/打回补充的约束随上下文进来，必须出现在本轮提示词里（各步骤都要看到）。
+    constraints = [str(c).strip() for c in (ctx["config"].get("constraints") or []) if str(c).strip()]
+    if constraints:
+        user["constraints"] = constraints
     example_ref = sorted(exclusive)[0]
     schemas = {
-        "statement": {"position": "FOR", "claim": "针对议题的主张与理由；position 可为 FOR/AGAINST/NEUTRAL", "source_refs": [example_ref]},
+        "statement": {"position": "FOR", "claim": "针对议题的主张与理由；position 可为 FOR/AGAINST/NEUTRAL",
+                      "stance": "accept/revise/reject，必须与 position 严格对应：accept→FOR；revise→FOR（有条件接受，须在 claim 写明修改条件）；reject→AGAINST。revise 不得与 AGAINST 同时出现，也不能用来代替中立", "source_refs": [example_ref],
+                      "clause_refs": ["本轮主张实际采用且有 source_refs 支持的 design_spec:FEA-* 或 design_spec:CON-*；没有则 []"]},
         "query": {"answer": "只回答 question_task，给出适用条件、代价和验证依据", "source_refs": [example_ref]},
         "vote": {"ballot": "FOR", "reason": "实质理由；ballot 可为 FOR/AGAINST/ABSTAIN", "source_refs": [example_ref]},
     }
     user["output_schema"] = schemas[protocol_step]
     user["allowed_source_refs"] = sorted(visible)
+    user["allowed_clause_refs"] = sorted({r for m in visible.values() for r in m["source_refs"]
+                                         if r.startswith(("design_spec:FEA-", "design_spec:CON-"))})
     if protocol_step != "statement":
         # 仅分享已通过边界检查的主张；不跨角色泄露证据原文/引用。
         minutes = read_artifact(ctx, "discussion_minutes")
@@ -181,7 +201,7 @@ def render_prompt(agent_id, protocol_step, ctx):
             "user": json.dumps(user, ensure_ascii=False), "agent_id": agent_id, "step": protocol_step}
 
 
-def estimate_similarity(a, b, embedder=None):
+def estimate_similarity(a, b, embedder=None, semantic_threshold=0.85, lexical_threshold=0.70):
     """语义 cosine + 字符 bigram Jaccard。无 embedding 时明确降级。"""
     def grams(text):
         text = re.sub(r"[\W_]+", "", text.lower())
@@ -202,7 +222,7 @@ def estimate_similarity(a, b, embedder=None):
         except Exception:
             pass  # 服务失败仍执行字面检测，不能跳过。
     return {"semantic_score": semantic, "lexical_score": lexical, "degraded": degraded,
-            "flagged": lexical >= 0.70 or (semantic is not None and semantic >= 0.85)}
+            "flagged": lexical >= lexical_threshold or (semantic is not None and semantic >= semantic_threshold)}
 
 
 def _check_response(value, aid, step, visible, exclusive, retry=False):
@@ -213,7 +233,20 @@ def _check_response(value, aid, step, visible, exclusive, retry=False):
         require(value.get("position") in POSITIONS and isinstance(value.get("claim"), str) and value["claim"].strip(), "E_SCHEMA_INVALID", "缺有效立场/主张")
         if retry:
             require(bool(set(refs) & exclusive), "E_GROUPTHINK", "补发言必须引用独占证据")
-        return {"agent_id": aid, "position": value["position"], "claim": value["claim"].strip(), "source_refs": refs}
+        out = {"agent_id": aid, "position": value["position"], "claim": value["claim"].strip(), "source_refs": refs}
+        if "clause_refs" in value:
+            clauses = value["clause_refs"]
+            supported = {r for ref in refs for r in visible[ref]["source_refs"]
+                         if r.startswith(("design_spec:FEA-", "design_spec:CON-"))}
+            require(isinstance(clauses, list) and all(isinstance(r, str) and r in supported for r in clauses),
+                    "E_EVIDENCE_SCOPE", "clause_refs 必须由本次引用的可见材料逐条支持；整份 SPEC 引用不能代替具体条款")
+            require(len(clauses) == len(set(clauses)), "E_SCHEMA_INVALID", "clause_refs 不得重复")
+            out["clause_refs"] = list(clauses)
+        if "stance" in value:
+            require(value["stance"] in ("accept", "revise", "reject"), "E_SCHEMA_INVALID", "stance 必须为 accept/revise/reject")
+            require(value["position"] == {"accept": "FOR", "revise": "FOR", "reject": "AGAINST"}[value["stance"]], "E_SCHEMA_INVALID", "stance 与 position 不一致")
+            out["stance"] = value["stance"]
+        return out
     if step == "query":
         require(isinstance(value.get("answer"), str) and value["answer"].strip(), "E_EVASIVE", "必须正面回答指定问题")
         # 正确性/是否实质回避由 D 检查；代码只检查结构与引用，不能冒充语义裁决。
@@ -232,7 +265,16 @@ def run_discussion(ctx, model=None, embedder=None):
     issue = ctx["config"].get("issue", {})
     require(issue.get("issue_id") and issue.get("topic_id") in TOPICS and issue.get("description"), "E_SCHEMA_INVALID", "议题字段不完整")
     round_no = ctx["config"].get("round", 1)
-    require(type(round_no) is int and 1 <= round_no <= 3, "E_SCHEMA_INVALID", "P3 最多三轮，由 A 控制")
+    settings = cfg["discussion"]
+    max_rounds = ctx["config"].get("max_rounds", settings["max_rounds"])
+    require(type(max_rounds) is int and max_rounds >= 1, "E_CONFIG", "max_rounds 必须为正整数")
+    require(type(round_no) is int and 1 <= round_no <= max_rounds, "E_SCHEMA_INVALID", "P3 轮次超过配置上限")
+    semantic_threshold = settings.get("semantic_threshold", 0.85)
+    lexical_threshold = settings.get("lexical_threshold", 0.70)
+    rewrite_threshold = settings.get("rewrite_threshold", 0.6)
+    max_rewrites = settings["max_rewrites"]
+    require(type(max_rewrites) is int and max_rewrites >= 0, "E_CONFIG", "max_rewrites 必须为非负整数")
+    require(all(type(v) in (int, float) and math.isfinite(v) and 0 < v <= 1 for v in (semantic_threshold, lexical_threshold, rewrite_threshold)), "E_CONFIG", "相似度阈值必须在 (0, 1] 内")
     old = ctx.get("artifacts", {}).get("discussion_minutes")
     fingerprint = hashlib.sha256((json.dumps(cfg, sort_keys=True, ensure_ascii=False) + "".join(
         (ROOT / "prompt_templates" / name).read_text(encoding="utf-8")
@@ -252,6 +294,8 @@ def run_discussion(ctx, model=None, embedder=None):
         require(previous in minutes["completed_steps"], "E_PROTOCOL_ORDER", "前一步未完成")
         require(not minutes.get("suspended"), "E_PROTOCOL_ORDER", "议题已挂起，需 A 重开")
     events, attempts, usage = [], 0, 0
+    # 记录每个角色的具体校验失败原因，重试时回灌给模型；只回灌一句话，不带原文。
+    failures = {}
     requested_limit = ctx["config"].get("max_calls", 12)
     require(type(requested_limit) is int and requested_limit >= 0, "E_SCHEMA_INVALID", "调用上限错误")
     limit = min(ctx["budget_left"], requested_limit)
@@ -299,6 +343,7 @@ def run_discussion(ctx, model=None, embedder=None):
                 output[aid] = _check_response(response, aid, step, visible, exclusive)
             except AgentError as exc:
                 signal(exc.code, agent_id=aid)
+                failures[aid] = str(exc)
         return output
 
     def collect(jobs):
@@ -307,7 +352,10 @@ def run_discussion(ctx, model=None, embedder=None):
         for aid, prompt in jobs:
             if aid not in outputs and attempts < limit:
                 user = json.loads(prompt["user"])
-                user["retry"] = "上次输出无效，请按协议与证据范围修正。"
+                note = "上次输出无效，请按协议与证据范围修正。"
+                if failures.get(aid):
+                    note += "校验未通过的原因：" + failures[aid]
+                user["retry"] = note
                 retry.append((aid, {**prompt, "user": json.dumps(user, ensure_ascii=False)}))
         if retry:
             outputs.update(invoke(retry))
@@ -324,14 +372,14 @@ def run_discussion(ctx, model=None, embedder=None):
                 continue
             current = statements[aid]
             passed = False
-            for retry_no in range(3):
-                reports = [{"pair": [s["agent_id"], aid], **estimate_similarity(s["claim"], current["claim"], embedder)} for s in accepted]
+            for retry_no in range(max_rewrites + 1):
+                reports = [{"pair": [s["agent_id"], aid], **estimate_similarity(s["claim"], current["claim"], embedder, semantic_threshold, lexical_threshold)} for s in accepted]
                 minutes["similarity_reports"].extend({**r, "retry": retry_no} for r in reports)
                 if not any(r["flagged"] for r in reports):
                     passed = True
                     break
                 signal("GROUPTHINK_FLAGGED", agent_id=aid, reports=reports)
-                if retry_no == 2:
+                if retry_no == max_rewrites:
                     break
                 previous_claim = current["claim"]
                 retry_ctx = copy.deepcopy(ctx)
@@ -343,7 +391,7 @@ def run_discussion(ctx, model=None, embedder=None):
                         change = estimate_similarity(previous_claim, replacement["claim"], embedder)
                         # 降级时用字面 < 0.6，并明确记录；不伪造语义通过。
                         score = change["semantic_score"] if not change["degraded"] else change["lexical_score"]
-                        require(score < 0.6, "E_GROUPTHINK", "补发言仍重复原观点")
+                        require(score < rewrite_threshold, "E_GROUPTHINK", "补发言仍重复原观点")
                         minutes["similarity_reports"].append({"pair": [aid, aid], "kind": "rewrite", **change})
                         current = replacement
                     except AgentError as exc:
@@ -390,7 +438,7 @@ def run_discussion(ctx, model=None, embedder=None):
                 prompt_ctx["config"]["question_task"] = task
                 jobs.append((aid, render_prompt(aid, step, prompt_ctx)))
         for aid, response in collect(jobs).items():
-            qa = {"id": f"QA-{issue['issue_id']}-{round_no}-{aid}", "issue_id": issue["issue_id"], "round": 1, **tasks[aid], **response}
+            qa = {"id": f"QA-{issue['issue_id']}-{round_no}-{aid}", "issue_id": issue["issue_id"], "round": round_no, **tasks[aid], **response}
             minutes["qa"].append(qa)
             events.append({"type": "agent.query", "payload": qa})
         if len(minutes["qa"]) < len(tasks):

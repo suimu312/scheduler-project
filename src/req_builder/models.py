@@ -20,6 +20,24 @@ def priority_rank(priority: str) -> int:
     return {"must": 4, "should": 3, "could": 2, "wont": 1}.get(priority, 0)
 
 
+def _id_list(value: Any) -> list[str]:
+    """把 str / list 归一成去空、去重保序的 ID 列表（feature_refs 用）。
+
+    去重是必要的：一张卡多条来源指向同一个 FEA 时，重复 ID 会让
+    A 的漏项比对口径虚高。
+    """
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, (list, tuple)):
+        return []
+    out: list[str] = []
+    for item in value:
+        text = str(item or "").strip()
+        if text and text not in out:
+            out.append(text)
+    return out
+
+
 @dataclass
 class SourceRef:
     """来源引用：kind + ref_id 归一成 "产物名:ID" 字符串。"""
@@ -146,6 +164,12 @@ class DevTask:
     priority_source: str = "rule"
     source_refs: list[SourceRef] = field(default_factory=list)
     status: str = "pending"
+    # 任务类型（code / test / review / document…），由上游 P4 传入，P6 只做透传不做推断。
+    # 空串表示未标注，此时 A 的 task_kinds 清单校验会自动跳过这张卡。
+    kind: str = ""
+    # 功能点追溯的纯 ID 形态（FEA-001），A 的 REQUIRED_FIELDS 与漏项比对按这个口径读。
+    # 与 source_refs 的区别：后者是 "产物名:ID" 字符串，含约束、冲突等非功能来源。
+    feature_refs: list[str] = field(default_factory=list)
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any], index: int = 1) -> "DevTask":
@@ -163,6 +187,13 @@ class DevTask:
         refs_raw = raw.get("source_refs") or raw.get("sources") or []
         if isinstance(refs_raw, (str, dict)):
             refs_raw = [refs_raw]
+        source_refs = [SourceRef.from_any(r) for r in refs_raw]
+        # feature_refs：显式传入的优先，没传就从 source_refs 里挑 kind=feature 的 ref_id。
+        # 这一步派生是必需的——本模块自己造卡时只填 source_refs，
+        # 若只认入参，E 产出的任务卡 feature_refs 会永远是空，A 的漏项比对必然全报缺。
+        feature_refs = _id_list(raw.get("feature_refs")) or _id_list(
+            [ref.ref_id for ref in source_refs if ref.kind == "feature"]
+        )
         return cls(
             task_id=task_id,
             module_id=str(raw.get("module_id") or raw.get("module") or "MOD-000"),
@@ -174,15 +205,27 @@ class DevTask:
             priority=str(raw.get("priority") or "should").lower(),
             priority_reason=str(raw.get("priority_reason") or ""),
             priority_source=str(raw.get("priority_source") or "rule"),
-            source_refs=[SourceRef.from_any(r) for r in refs_raw],
+            source_refs=source_refs,
             status=str(raw.get("status") or "pending"),
+            kind=str(raw.get("kind") or "").strip(),
+            feature_refs=feature_refs,
         )
 
     def to_dict(self) -> dict[str, Any]:
-        """对外八字段 + 追溯与优先级证据（F 与可视化都要读）。"""
+        """对外八字段 + 追溯与优先级证据（F 与可视化都要读）。
+
+        `module` 与 `module_id` 同值双写：A 的 taskgraph.REQUIRED_FIELDS 按 `module`
+        校验，E 自己的覆盖统计与可视化按 `module_id` 读，双写后两边都不用改。
+        """
+        # 直接构造（不走 from_dict）时兜底派生一次，保证产物口径与内部对象一致。
+        # 这里同样过 _id_list：同一 FEA 被两条来源引用时不能重复计入。
+        feature_refs = list(self.feature_refs) or _id_list(
+            [ref.ref_id for ref in self.source_refs if ref.kind == "feature"]
+        )
         return {
             "task_id": self.task_id,
             "module_id": self.module_id,
+            "module": self.module_id,
             "title": self.title,
             "depends_on": list(self.depends_on),
             "estimate_days": round(float(self.estimate_days), 2),
@@ -192,6 +235,8 @@ class DevTask:
             "priority_reason": self.priority_reason,
             "priority_source": self.priority_source,
             "source_refs": [ref.to_string() for ref in self.source_refs],
+            "feature_refs": feature_refs,
+            "kind": self.kind,
             "status": self.status,
         }
 

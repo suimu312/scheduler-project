@@ -29,10 +29,12 @@ MAX_COLW = 26
 
 
 def _coverage_of(artifacts: dict[str, Any]) -> dict[str, Any]:
-    for key in ("coverage_matrix", "task_coverage"):
-        raw = artifacts.get(key)
-        if raw:
-            return raw.get("data", raw) if isinstance(raw, dict) else {}
+    # E 的产物名是 task_coverage；A 早期版本落的是 coverage_matrix，
+    # 两者 data 形状一致（rows / columns / gap_count / coverage_rate），直接兼容。
+    for key in ("task_coverage", "coverage_matrix"):
+        payload = _payload(artifacts, key)
+        if payload:
+            return payload
     return {}
 
 
@@ -93,8 +95,13 @@ def _matrix_from_tasks(artifacts: dict[str, Any]) -> dict[str, Any]:
 
 
 def render(window: ReplayWindow, artifacts: dict, width: float = 1180) -> tuple[str, float]:
-    # 优先用任务卡现算（列 = 任务），算不出来再退回引擎产的 coverage_matrix
-    coverage = _matrix_from_tasks(artifacts) or _coverage_of(artifacts)
+    # 取值顺序：先用 task_coverage / coverage_matrix（行 = 全部规格来源：功能点 + 约束 + 冲突），
+    # 只有这份产物缺失时才用任务卡现算。
+    # 现算只能覆盖 feature_refs 里的功能点，放在前面会把约束、冲突那几行吃掉，
+    # 覆盖率分母也跟着缩水 —— 视图标题写的是「行 = 规格来源」而不是「行 = 功能点」。
+    coverage = _coverage_of(artifacts)
+    if not (coverage.get("rows") or []):
+        coverage = _matrix_from_tasks(artifacts)
     rows = coverage.get("rows") or []
     columns = coverage.get("columns") or []
     gap_count = int(coverage.get("gap_count") or 0)

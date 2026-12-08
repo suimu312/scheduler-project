@@ -1,0 +1,902 @@
+{
+  "meta": {
+    "schema_version": "1.0",
+    "run_id": "B-OFFLINE-20261201-141403-5d677f",
+    "stage": "P3",
+    "produced_by": "agents",
+    "created_at": "2026-12-01T14:14:03+08:00"
+  },
+  "data": {
+    "issue": {
+      "issue_id": "ISS-001",
+      "topic_id": "granularity",
+      "description": "是否先按最小交易闭环交付，再补充高级筛选等增强功能？"
+    },
+    "round": 3,
+    "completed_steps": [
+      "statement",
+      "query",
+      "vote"
+    ],
+    "statements": [
+      {
+        "agent_id": "A1",
+        "position": "FOR",
+        "claim": "采用阶段性交付控制范围，先验证交易闭环的业务收益，增强项单独进入下一批验收。",
+        "source_refs": [
+          "material_catalog:MAT-001"
+        ],
+        "id": "ST-ISS-001-3-A1",
+        "issue_id": "ISS-001"
+      },
+      {
+        "agent_id": "A2",
+        "position": "FOR",
+        "claim": "沿学生操作顺序组织验收，让发布商品和联系卖方形成连贯体验，避免只有接口没有完整场景。",
+        "source_refs": [
+          "material_catalog:MAT-001"
+        ],
+        "id": "ST-ISS-001-3-A2",
+        "issue_id": "ISS-001"
+      },
+      {
+        "agent_id": "A3",
+        "position": "FOR",
+        "claim": "认可按用户流程交付，但身份契约和调用依赖必须在开发卡中明确，以集成测试检验技术前置。",
+        "source_refs": [
+          "material_catalog:MAT-001"
+        ],
+        "id": "ST-ISS-001-3-A3",
+        "issue_id": "ISS-001"
+      },
+      {
+        "agent_id": "A4",
+        "position": "AGAINST",
+        "claim": "正常流程演示不足以证明安全，越权拦截与异常输入要列为独立验证工作，不能推迟到增强阶段。",
+        "source_refs": [
+          "material_catalog:MAT-001"
+        ],
+        "id": "ST-ISS-001-3-A4",
+        "issue_id": "ISS-001"
+      }
+    ],
+    "qa": [
+      {
+        "id": "QA-ISS-001-3-A1",
+        "issue_id": "ISS-001",
+        "round": 3,
+        "from": "A4",
+        "to": "A1",
+        "target_ref": "discussion_minutes:ST-ISS-001-3-A1",
+        "conflict_ref": "conflict_register:CFL-001",
+        "question": "你提出“采用阶段性交付控制范围，先验证交易闭环的业务收益，增强项单独进入下一批验收。”。请说明该切分决策的适用条件、代价及可验证依据。",
+        "answer": "我接受把必要保障纳入第一阶段，范围控制只适用于增强项；以该阶段业务验收记录检查交付收益。",
+        "source_refs": [
+          "material_catalog:MAT-002"
+        ]
+      },
+      {
+        "id": "QA-ISS-001-3-A2",
+        "issue_id": "ISS-001",
+        "round": 3,
+        "from": "A4",
+        "to": "A2",
+        "target_ref": "discussion_minutes:ST-ISS-001-3-A2",
+        "conflict_ref": "conflict_register:CFL-001",
+        "question": "你提出“沿学生操作顺序组织验收，让发布商品和联系卖方形成连贯体验，避免只有接口没有完整场景。”。请说明该切分决策的适用条件、代价及可验证依据。",
+        "answer": "体验验收需要涵盖失败反馈，在交易路径中设置可观察结果；不能用模块完成状态代替用户操作成功。",
+        "source_refs": [
+          "material_catalog:MAT-003"
+        ]
+      },
+      {
+        "id": "QA-ISS-001-3-A3",
+        "issue_id": "ISS-001",
+        "round": 3,
+        "from": "A4",
+        "to": "A3",
+        "target_ref": "discussion_minutes:ST-ISS-001-3-A3",
+        "conflict_ref": "conflict_register:CFL-001",
+        "question": "你提出“认可按用户流程交付，但身份契约和调用依赖必须在开发卡中明确，以集成测试检验技术前置。”。请说明该切分决策的适用条件、代价及可验证依据。",
+        "answer": "先确定身份接口契约，再允许发布和联系实现并行；通过集成测试确认前置返回值满足调用约定。",
+        "source_refs": [
+          "material_catalog:MAT-004"
+        ]
+      },
+      {
+        "id": "QA-ISS-001-3-A4",
+        "issue_id": "ISS-001",
+        "round": 3,
+        "from": "A1",
+        "to": "A4",
+        "target_ref": "discussion_minutes:ST-ISS-001-3-A4",
+        "conflict_ref": "conflict_register:CFL-001",
+        "question": "你提出“正常流程演示不足以证明安全，越权拦截与异常输入要列为独立验证工作，不能推迟到增强阶段。”。请说明该切分决策的适用条件、代价及可验证依据。",
+        "answer": "把非法输入和未授权访问作为明确的负向用例，只有拦截行为与错误反馈都符合标准才能验收。",
+        "source_refs": [
+          "material_catalog:MAT-005"
+        ]
+      }
+    ],
+    "votes": [
+      {
+        "agent_id": "A1",
+        "ballot": "FOR",
+        "reason": "支持优先交付闭环，并将必要保障列入同批范围；增强项另行安排可控制投入。",
+        "source_refs": [
+          "material_catalog:MAT-002"
+        ],
+        "id": "VOTE-ISS-001-3-A1",
+        "issue_id": "ISS-001"
+      },
+      {
+        "agent_id": "A2",
+        "ballot": "FOR",
+        "reason": "支持沿场景验收，但要求保留失败反馈；这样能直接观察学生是否完成交易联系。",
+        "source_refs": [
+          "material_catalog:MAT-003"
+        ],
+        "id": "VOTE-ISS-001-3-A2",
+        "issue_id": "ISS-001"
+      },
+      {
+        "agent_id": "A3",
+        "ballot": "FOR",
+        "reason": "在依赖契约补齐后支持该方向；执行顺序仍须由编排器按真实前置关系计算。",
+        "source_refs": [
+          "material_catalog:MAT-004"
+        ],
+        "id": "VOTE-ISS-001-3-A3",
+        "issue_id": "ISS-001"
+      },
+      {
+        "agent_id": "A4",
+        "ballot": "AGAINST",
+        "reason": "仍反对当前未写清风险验收的命题；应补齐负向用例后再交 D 判断。",
+        "source_refs": [
+          "material_catalog:MAT-005"
+        ],
+        "id": "VOTE-ISS-001-3-A4",
+        "issue_id": "ISS-001"
+      }
+    ],
+    "similarity_reports": [
+      {
+        "pair": [
+          "A1",
+          "A2"
+        ],
+        "semantic_score": null,
+        "lexical_score": 0.014084507042253521,
+        "degraded": true,
+        "flagged": false,
+        "retry": 0
+      },
+      {
+        "pair": [
+          "A1",
+          "A3"
+        ],
+        "semantic_score": null,
+        "lexical_score": 0.014084507042253521,
+        "degraded": true,
+        "flagged": false,
+        "retry": 0
+      },
+      {
+        "pair": [
+          "A2",
+          "A3"
+        ],
+        "semantic_score": null,
+        "lexical_score": 0.0,
+        "degraded": true,
+        "flagged": false,
+        "retry": 0
+      },
+      {
+        "pair": [
+          "A1",
+          "A4"
+        ],
+        "semantic_score": null,
+        "lexical_score": 0.04285714285714286,
+        "degraded": true,
+        "flagged": false,
+        "retry": 0
+      },
+      {
+        "pair": [
+          "A2",
+          "A4"
+        ],
+        "semantic_score": null,
+        "lexical_score": 0.0,
+        "degraded": true,
+        "flagged": false,
+        "retry": 0
+      },
+      {
+        "pair": [
+          "A3",
+          "A4"
+        ],
+        "semantic_score": null,
+        "lexical_score": 0.013157894736842105,
+        "degraded": true,
+        "flagged": false,
+        "retry": 0
+      }
+    ],
+    "guard_signals": [
+      {
+        "code": "SIMILARITY_DEGRADED",
+        "issue_id": "ISS-001",
+        "step": "statement",
+        "action": "lexical_detection_active"
+      }
+    ],
+    "conflict_candidates": [
+      {
+        "topic_id": "granularity",
+        "source_refs": [
+          "discussion_minutes:ST-ISS-001-3-A1",
+          "discussion_minutes:ST-ISS-001-3-A4"
+        ]
+      },
+      {
+        "topic_id": "granularity",
+        "source_refs": [
+          "discussion_minutes:ST-ISS-001-3-A2",
+          "discussion_minutes:ST-ISS-001-3-A4"
+        ]
+      },
+      {
+        "topic_id": "granularity",
+        "source_refs": [
+          "discussion_minutes:ST-ISS-001-3-A3",
+          "discussion_minutes:ST-ISS-001-3-A4"
+        ]
+      }
+    ],
+    "extensions": {
+      "template_versions": {
+        "A1": "1.0.1",
+        "A2": "1.0.1",
+        "A3": "1.0.1",
+        "A4": "1.0.1",
+        "A5": "1.0.1",
+        "A6": "1.0.1"
+      },
+      "config_fingerprint": "05dcc015aa0e0d46863501b8382e5e0b294d1b83e13865d5cbbc7aa15f9e586a",
+      "prompt_snapshots": [
+        {
+          "agent_id": "A1",
+          "step": "statement",
+          "prompt_sha256": "f7c249b4ce17b1679ea77adc7a7d9c1359ce5aeaddf61b4f43bfffa9067c1f56",
+          "visible_source_refs": [
+            "material_catalog:MAT-001",
+            "material_catalog:MAT-002"
+          ],
+          "published_statement_ids": [],
+          "published_qa_ids": [],
+          "previous_public_round": 2,
+          "previous_public_statement_ids": [
+            "ST-ISS-001-2-A1",
+            "ST-ISS-001-2-A2",
+            "ST-ISS-001-2-A3",
+            "ST-ISS-001-2-A4"
+          ]
+        },
+        {
+          "agent_id": "A2",
+          "step": "statement",
+          "prompt_sha256": "ffdb32c2ae32fa78692de386d882687d1684ae63e70c91005818b6610247e1d0",
+          "visible_source_refs": [
+            "material_catalog:MAT-001",
+            "material_catalog:MAT-003"
+          ],
+          "published_statement_ids": [],
+          "published_qa_ids": [],
+          "previous_public_round": 2,
+          "previous_public_statement_ids": [
+            "ST-ISS-001-2-A1",
+            "ST-ISS-001-2-A2",
+            "ST-ISS-001-2-A3",
+            "ST-ISS-001-2-A4"
+          ]
+        },
+        {
+          "agent_id": "A3",
+          "step": "statement",
+          "prompt_sha256": "56275a21fcbbffb9bbefcca906e031df2a952b717c3c16a01d9ff1f92fd91276",
+          "visible_source_refs": [
+            "material_catalog:MAT-001",
+            "material_catalog:MAT-004"
+          ],
+          "published_statement_ids": [],
+          "published_qa_ids": [],
+          "previous_public_round": 2,
+          "previous_public_statement_ids": [
+            "ST-ISS-001-2-A1",
+            "ST-ISS-001-2-A2",
+            "ST-ISS-001-2-A3",
+            "ST-ISS-001-2-A4"
+          ]
+        },
+        {
+          "agent_id": "A4",
+          "step": "statement",
+          "prompt_sha256": "1604c6aac43784196c7f017d3bdb98eebcf03b92d0676a7d8460e339e977f91c",
+          "visible_source_refs": [
+            "material_catalog:MAT-001",
+            "material_catalog:MAT-005"
+          ],
+          "published_statement_ids": [],
+          "published_qa_ids": [],
+          "previous_public_round": 2,
+          "previous_public_statement_ids": [
+            "ST-ISS-001-2-A1",
+            "ST-ISS-001-2-A2",
+            "ST-ISS-001-2-A3",
+            "ST-ISS-001-2-A4"
+          ]
+        },
+        {
+          "agent_id": "A1",
+          "step": "query",
+          "prompt_sha256": "952a47eff125d2a3e888ac9c3a6c69c6d9558700a88ff3650b479166d3cefc36",
+          "visible_source_refs": [
+            "material_catalog:MAT-001",
+            "material_catalog:MAT-002"
+          ],
+          "published_statement_ids": [
+            "ST-ISS-001-3-A1",
+            "ST-ISS-001-3-A2",
+            "ST-ISS-001-3-A3",
+            "ST-ISS-001-3-A4"
+          ],
+          "published_qa_ids": [],
+          "previous_public_round": 2,
+          "previous_public_statement_ids": [
+            "ST-ISS-001-2-A1",
+            "ST-ISS-001-2-A2",
+            "ST-ISS-001-2-A3",
+            "ST-ISS-001-2-A4"
+          ]
+        },
+        {
+          "agent_id": "A2",
+          "step": "query",
+          "prompt_sha256": "a74d16031e5b7ca9ae47ce7fbb7cee8a6c00aa8e1ae214cb5917c147b0f9d00f",
+          "visible_source_refs": [
+            "material_catalog:MAT-001",
+            "material_catalog:MAT-003"
+          ],
+          "published_statement_ids": [
+            "ST-ISS-001-3-A1",
+            "ST-ISS-001-3-A2",
+            "ST-ISS-001-3-A3",
+            "ST-ISS-001-3-A4"
+          ],
+          "published_qa_ids": [],
+          "previous_public_round": 2,
+          "previous_public_statement_ids": [
+            "ST-ISS-001-2-A1",
+            "ST-ISS-001-2-A2",
+            "ST-ISS-001-2-A3",
+            "ST-ISS-001-2-A4"
+          ]
+        },
+        {
+          "agent_id": "A3",
+          "step": "query",
+          "prompt_sha256": "dfd89720c28d15a[REDACTED_PHONE]dca99b49d0b07e6f27611ac0a4309c115ad125",
+          "visible_source_refs": [
+            "material_catalog:MAT-001",
+            "material_catalog:MAT-004"
+          ],
+          "published_statement_ids": [
+            "ST-ISS-001-3-A1",
+            "ST-ISS-001-3-A2",
+            "ST-ISS-001-3-A3",
+            "ST-ISS-001-3-A4"
+          ],
+          "published_qa_ids": [],
+          "previous_public_round": 2,
+          "previous_public_statement_ids": [
+            "ST-ISS-001-2-A1",
+            "ST-ISS-001-2-A2",
+            "ST-ISS-001-2-A3",
+            "ST-ISS-001-2-A4"
+          ]
+        },
+        {
+          "agent_id": "A4",
+          "step": "query",
+          "prompt_sha256": "1f6a578135ba8ae8be90024238997302f5eb27e5758b96cba9f068a2e750c5b2",
+          "visible_source_refs": [
+            "material_catalog:MAT-001",
+            "material_catalog:MAT-005"
+          ],
+          "published_statement_ids": [
+            "ST-ISS-001-3-A1",
+            "ST-ISS-001-3-A2",
+            "ST-ISS-001-3-A3",
+            "ST-ISS-001-3-A4"
+          ],
+          "published_qa_ids": [],
+          "previous_public_round": 2,
+          "previous_public_statement_ids": [
+            "ST-ISS-001-2-A1",
+            "ST-ISS-001-2-A2",
+            "ST-ISS-001-2-A3",
+            "ST-ISS-001-2-A4"
+          ]
+        },
+        {
+          "agent_id": "A1",
+          "step": "vote",
+          "prompt_sha256": "74de086d09409c530b8531a1cd223364bb373c234367b0a517728fecbb89deb5",
+          "visible_source_refs": [
+            "material_catalog:MAT-001",
+            "material_catalog:MAT-002"
+          ],
+          "published_statement_ids": [
+            "ST-ISS-001-3-A1",
+            "ST-ISS-001-3-A2",
+            "ST-ISS-001-3-A3",
+            "ST-ISS-001-3-A4"
+          ],
+          "published_qa_ids": [
+            "QA-ISS-001-3-A1",
+            "QA-ISS-001-3-A2",
+            "QA-ISS-001-3-A3",
+            "QA-ISS-001-3-A4"
+          ],
+          "previous_public_round": 2,
+          "previous_public_statement_ids": [
+            "ST-ISS-001-2-A1",
+            "ST-ISS-001-2-A2",
+            "ST-ISS-001-2-A3",
+            "ST-ISS-001-2-A4"
+          ]
+        },
+        {
+          "agent_id": "A2",
+          "step": "vote",
+          "prompt_sha256": "16d51d5dea47558131e5583c1c9450986d0d54841d76a5f13916e130aa9d2023",
+          "visible_source_refs": [
+            "material_catalog:MAT-001",
+            "material_catalog:MAT-003"
+          ],
+          "published_statement_ids": [
+            "ST-ISS-001-3-A1",
+            "ST-ISS-001-3-A2",
+            "ST-ISS-001-3-A3",
+            "ST-ISS-001-3-A4"
+          ],
+          "published_qa_ids": [
+            "QA-ISS-001-3-A1",
+            "QA-ISS-001-3-A2",
+            "QA-ISS-001-3-A3",
+            "QA-ISS-001-3-A4"
+          ],
+          "previous_public_round": 2,
+          "previous_public_statement_ids": [
+            "ST-ISS-001-2-A1",
+            "ST-ISS-001-2-A2",
+            "ST-ISS-001-2-A3",
+            "ST-ISS-001-2-A4"
+          ]
+        },
+        {
+          "agent_id": "A3",
+          "step": "vote",
+          "prompt_sha256": "1671dfbfbe7393ebc8b6a1c8bbd0dc94b6f62b8a6b6c27be9d4fa80503963dae",
+          "visible_source_refs": [
+            "material_catalog:MAT-001",
+            "material_catalog:MAT-004"
+          ],
+          "published_statement_ids": [
+            "ST-ISS-001-3-A1",
+            "ST-ISS-001-3-A2",
+            "ST-ISS-001-3-A3",
+            "ST-ISS-001-3-A4"
+          ],
+          "published_qa_ids": [
+            "QA-ISS-001-3-A1",
+            "QA-ISS-001-3-A2",
+            "QA-ISS-001-3-A3",
+            "QA-ISS-001-3-A4"
+          ],
+          "previous_public_round": 2,
+          "previous_public_statement_ids": [
+            "ST-ISS-001-2-A1",
+            "ST-ISS-001-2-A2",
+            "ST-ISS-001-2-A3",
+            "ST-ISS-001-2-A4"
+          ]
+        },
+        {
+          "agent_id": "A4",
+          "step": "vote",
+          "prompt_sha256": "d14e1fe41623c210a977695db0d3b4fb515db045188f4f8d2e5d1d1dde0cfefd",
+          "visible_source_refs": [
+            "material_catalog:MAT-001",
+            "material_catalog:MAT-005"
+          ],
+          "published_statement_ids": [
+            "ST-ISS-001-3-A1",
+            "ST-ISS-001-3-A2",
+            "ST-ISS-001-3-A3",
+            "ST-ISS-001-3-A4"
+          ],
+          "published_qa_ids": [
+            "QA-ISS-001-3-A1",
+            "QA-ISS-001-3-A2",
+            "QA-ISS-001-3-A3",
+            "QA-ISS-001-3-A4"
+          ],
+          "previous_public_round": 2,
+          "previous_public_statement_ids": [
+            "ST-ISS-001-2-A1",
+            "ST-ISS-001-2-A2",
+            "ST-ISS-001-2-A3",
+            "ST-ISS-001-2-A4"
+          ]
+        }
+      ],
+      "similarity_mode": "lexical_degraded",
+      "model_attempts_this_step": 4
+    },
+    "vote_matrix": [
+      {
+        "agent_id": "A1",
+        "vote_ref": "discussion_minutes:VOTE-ISS-001-3-A1",
+        "ballot": "FOR",
+        "reason": "支持优先交付闭环，并将必要保障列入同批范围；增强项另行安排可控制投入。",
+        "source_refs": [
+          "material_catalog:MAT-002"
+        ]
+      },
+      {
+        "agent_id": "A2",
+        "vote_ref": "discussion_minutes:VOTE-ISS-001-3-A2",
+        "ballot": "FOR",
+        "reason": "支持沿场景验收，但要求保留失败反馈；这样能直接观察学生是否完成交易联系。",
+        "source_refs": [
+          "material_catalog:MAT-003"
+        ]
+      },
+      {
+        "agent_id": "A3",
+        "vote_ref": "discussion_minutes:VOTE-ISS-001-3-A3",
+        "ballot": "FOR",
+        "reason": "在依赖契约补齐后支持该方向；执行顺序仍须由编排器按真实前置关系计算。",
+        "source_refs": [
+          "material_catalog:MAT-004"
+        ]
+      },
+      {
+        "agent_id": "A4",
+        "vote_ref": "discussion_minutes:VOTE-ISS-001-3-A4",
+        "ballot": "AGAINST",
+        "reason": "仍反对当前未写清风险验收的命题；应补齐负向用例后再交 D 判断。",
+        "source_refs": [
+          "material_catalog:MAT-005"
+        ]
+      }
+    ],
+    "meeting_summary": {
+      "issue": {
+        "issue_id": "ISS-001",
+        "topic_id": "granularity",
+        "description": "是否先按最小交易闭环交付，再补充高级筛选等增强功能？"
+      },
+      "completed_steps": [
+        "statement",
+        "query",
+        "vote"
+      ],
+      "statement_count": 4,
+      "query_count": 4,
+      "vote_count": 4,
+      "tally": {
+        "FOR": 3,
+        "AGAINST": 1,
+        "ABSTAIN": 0
+      },
+      "independent_statement_evidence": "verified_request_snapshots",
+      "decision_owner": "D / scheduler；B 只记录原始陈述和票型",
+      "suspended": false
+    },
+    "tally": {
+      "FOR": 3,
+      "AGAINST": 1,
+      "ABSTAIN": 0
+    },
+    "valid_vote_count": 4,
+    "rounds": [
+      {
+        "round_index": 1,
+        "statements": [
+          {
+            "agent_id": "A1",
+            "stance": "accept",
+            "clauses": [
+              "CON-001",
+              "FEA-001",
+              "FEA-002"
+            ]
+          },
+          {
+            "agent_id": "A2",
+            "stance": "accept",
+            "clauses": [
+              "CON-001",
+              "FEA-001",
+              "FEA-002"
+            ]
+          },
+          {
+            "agent_id": "A3",
+            "stance": "accept",
+            "clauses": [
+              "CON-001",
+              "FEA-001",
+              "FEA-002"
+            ]
+          },
+          {
+            "agent_id": "A4",
+            "stance": "reject",
+            "clauses": [
+              "CON-001",
+              "FEA-001",
+              "FEA-002"
+            ]
+          }
+        ],
+        "conflicts": []
+      },
+      {
+        "round_index": 2,
+        "statements": [
+          {
+            "agent_id": "A1",
+            "stance": "accept",
+            "clauses": [
+              "CON-001",
+              "FEA-001",
+              "FEA-002"
+            ]
+          },
+          {
+            "agent_id": "A2",
+            "stance": "accept",
+            "clauses": [
+              "CON-001",
+              "FEA-001",
+              "FEA-002"
+            ]
+          },
+          {
+            "agent_id": "A3",
+            "stance": "accept",
+            "clauses": [
+              "CON-001",
+              "FEA-001",
+              "FEA-002"
+            ]
+          },
+          {
+            "agent_id": "A4",
+            "stance": "reject",
+            "clauses": [
+              "CON-001",
+              "FEA-001",
+              "FEA-002"
+            ]
+          }
+        ],
+        "conflicts": []
+      },
+      {
+        "round_index": 3,
+        "statements": [
+          {
+            "agent_id": "A1",
+            "stance": "accept",
+            "clauses": [
+              "CON-001",
+              "FEA-001",
+              "FEA-002"
+            ]
+          },
+          {
+            "agent_id": "A2",
+            "stance": "accept",
+            "clauses": [
+              "CON-001",
+              "FEA-001",
+              "FEA-002"
+            ]
+          },
+          {
+            "agent_id": "A3",
+            "stance": "accept",
+            "clauses": [
+              "CON-001",
+              "FEA-001",
+              "FEA-002"
+            ]
+          },
+          {
+            "agent_id": "A4",
+            "stance": "reject",
+            "clauses": [
+              "CON-001",
+              "FEA-001",
+              "FEA-002"
+            ]
+          }
+        ],
+        "conflicts": []
+      }
+    ],
+    "convergence": {
+      "rounds": [
+        {
+          "round_index": 1,
+          "agents": [
+            "A1",
+            "A2",
+            "A3",
+            "A4"
+          ],
+          "stances": {
+            "A1": "accept",
+            "A2": "accept",
+            "A3": "accept",
+            "A4": "reject"
+          },
+          "agreement": 0.75,
+          "majority": "accept",
+          "dissent": [
+            "A4"
+          ],
+          "flipped": null,
+          "conflicts": [],
+          "new_conflicts": [],
+          "clause_overlap": 1.0,
+          "similarity": null,
+          "checks": {
+            "agreement": true,
+            "stable": false,
+            "no_new_conflict": true,
+            "convergent_evidence": true
+          },
+          "converged": false,
+          "deadlock": false,
+          "evidence": "clause_overlap=1.0",
+          "unavailable": [
+            "prev_round（第一轮没有可比对象）",
+            "similarity（本轮没算发言相似度）"
+          ],
+          "reason": "缺趋同证据（条款重合度与发言相似度都不足），不判收敛"
+        },
+        {
+          "round_index": 2,
+          "agents": [
+            "A1",
+            "A2",
+            "A3",
+            "A4"
+          ],
+          "stances": {
+            "A1": "accept",
+            "A2": "accept",
+            "A3": "accept",
+            "A4": "reject"
+          },
+          "agreement": 0.75,
+          "majority": "accept",
+          "dissent": [
+            "A4"
+          ],
+          "flipped": 0,
+          "conflicts": [],
+          "new_conflicts": [],
+          "clause_overlap": 1.0,
+          "similarity": null,
+          "checks": {
+            "agreement": true,
+            "stable": true,
+            "no_new_conflict": true,
+            "convergent_evidence": true
+          },
+          "converged": true,
+          "deadlock": false,
+          "evidence": "clause_overlap=1.0",
+          "unavailable": [
+            "similarity（本轮没算发言相似度）"
+          ],
+          "reason": "一致率 75%、无翻转、无新增冲突，clause_overlap=1.0"
+        },
+        {
+          "round_index": 3,
+          "agents": [
+            "A1",
+            "A2",
+            "A3",
+            "A4"
+          ],
+          "stances": {
+            "A1": "accept",
+            "A2": "accept",
+            "A3": "accept",
+            "A4": "reject"
+          },
+          "agreement": 0.75,
+          "majority": "accept",
+          "dissent": [
+            "A4"
+          ],
+          "flipped": 0,
+          "conflicts": [],
+          "new_conflicts": [],
+          "clause_overlap": 1.0,
+          "similarity": null,
+          "checks": {
+            "agreement": true,
+            "stable": true,
+            "no_new_conflict": true,
+            "convergent_evidence": true
+          },
+          "converged": true,
+          "deadlock": false,
+          "evidence": "clause_overlap=1.0",
+          "unavailable": [
+            "similarity（本轮没算发言相似度）"
+          ],
+          "reason": "一致率 75%、无翻转、无新增冲突，clause_overlap=1.0"
+        }
+      ],
+      "decision": {
+        "decision": "converge",
+        "round_index": 3,
+        "reason": "一致率 75%、无翻转、无新增冲突，clause_overlap=1.0",
+        "next_round": null
+      },
+      "curve": [
+        {
+          "round": 1,
+          "agreement": 0.75,
+          "clause_overlap": 1.0,
+          "flipped": null,
+          "converged": false
+        },
+        {
+          "round": 2,
+          "agreement": 0.75,
+          "clause_overlap": 1.0,
+          "flipped": 0,
+          "converged": true
+        },
+        {
+          "round": 3,
+          "agreement": 0.75,
+          "clause_overlap": 1.0,
+          "flipped": 0,
+          "converged": true
+        }
+      ],
+      "limits": {
+        "min_rounds": 3,
+        "max_rounds": 5
+      }
+    }
+  },
+  "extensions": {}
+}

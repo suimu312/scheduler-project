@@ -1,0 +1,10 @@
+{
+  "run_id": "B-OFFLINE-20261201-141403-5d677f",
+  "issue": {
+    "issue_id": "ISS-001",
+    "topic_id": "granularity",
+    "description": "是否先按最小交易闭环交付，再补充高级筛选等增强功能？"
+  },
+  "sample": "仓库虚构校园交易材料 / conflict",
+  "private_material_text_exported": false
+}

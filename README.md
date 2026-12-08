@@ -25,10 +25,10 @@
 |---|---|---|---|---|---|
 | P1 规格规范化 / P2–P7 编排 / 排期 | A | `src/scheduler/` | `docs/architecture.md` | 已跑通 | `examples/results/REAL/artifacts/schedule.json` |
 | P2 分类召集 / P3 三段式讨论与防趋同 | B | `src/agents/` | `docs/role-discussion.md` | 已跑通 | `examples/results/REAL/artifacts/discussion_minutes.json` |
-| P4 三套方案生成与对比 | C | `src/solution_gen/` | `docs/multi-solution.md` | 已跑通 | `examples/results/REAL/artifacts/solution_comparison.json` |
+| P4 三套方案生成与对比 | C | `src/solution_gen/`（main 上 `__init__.py` 为空，仅 `mocks.run_solution_gen` 可用） | `docs/multi-solution.md` | 未跑通 | 实现在 `origin/feature/C-solution-gen`（25 笔）；`--provider real` 现在解析不到 `run(ctx)` |
 | P5 冲突裁决与五维打分 | D | `src/conflict_review/` | `docs/review-conflict.md` | 已跑通 | `examples/results/REAL/artifacts/review_sheet.json` |
 | P6 任务卡、需求条目与覆盖矩阵 | E | `src/req_builder/` | `docs/require-model.md` | 已跑通 | `examples/results/REAL/artifacts/dev_task_list.json` |
-| 执行可视化（七视图） | E | `src/req_builder/viz/` | `docs/visualization.md` | 已交付 | `examples/results/compare.html`；V3 页面在 `origin/feature/E-w7-drawer` 的 `docs/index.html` |
+| 执行可视化（七视图） | E | `src/req_builder/viz/` | `docs/visualization.md` | 已交付 | `docs/index.html`（七视图 + P7 产物抽屉，100813 字节）；`examples/results/compare.html`（8 组跨 run 对比） |
 | P7 确认单、基线与变更 | F | `src/baseline_mgr/` | `docs/baseline-change.md` | 已跑通 | `examples/results/REAL/artifacts/baseline.json` |
 
 ### 交付物验收状态（W1–W7 / O1–O3）
@@ -37,11 +37,11 @@
 |---|---|---|---|---|---|
 | W1 | 产物入库 | A | 已交付 | `examples/results/DEMO-WX/artifacts/`（15 份 JSON） | clone 后子目录口径数得出 15 份，已确认 |
 | W2 | README 状态表重写 | F | 已交付 | 本文件（三态表）+ `examples/results/DEMO-WX/artifacts/baseline.json` | 已合入 `main` |
-| W3 | P4 真实现 | C | 已实现 | `src/solution_gen/` | 门 3 硬阻塞：需 C 按 current main 重写 `run(ctx)` 接口 |
-| W4 | P3 真实产出 | B | 已交付 | `examples/results/OPIN-D/artifacts/discussion_minutes.json`、`conflict_register.json` | 多轮收敛证据已在快照中 |
+| W3 | P4 真实现 | C | 已实现（未合入 main） | `origin/feature/C-solution-gen:src/solution_gen/`（generator / models / comparison，25 笔） | 两处硬依赖 main 没有：`src.scheduler.model_provider.get_llm_model`、`pydantic`；改走 `llm_gateway` 的 `register_provider` 即可被 `--provider real` 解析 |
+| W4 | P3 真实产出 | B | 已交付 | `examples/results/OPIN-D/artifacts/discussion_minutes.json`、`conflict_register.json` | B 三轮一致样例未验证分歧收敛；见 [口径修订](docs/B口径修订-20261207.md) |
 | W5 | P7 编排结果补全 | A | 已交付 | `examples/results/DEMO-WX/artifacts/schedule.json` | 波次、关键路径、资源冲突、总工期字段齐备 |
-| W6 | 真实链路一次跑通 | A | 已交付 | `examples/results/DEMO-WX/events.jsonl`、`spans.jsonl` | 已越过 P2，`model.call` 证据接真实模型后由 E 在演示机补 |
-| W7 | 演示页 V3 | E | 已交付 | `origin/feature/E-w7-drawer:docs/index.html`、`drawer.py`、`hydrate.py` | V3 演示页与产物抽屉在 E 分支，需合入 main |
+| W6 | 真实链路一次跑通 | A | 已交付 | `examples/results/REALD/events.jsonl`（130 事件，50 次 `model.call`）、`spans.jsonl`（58 条） | qwen-max 真实调用跑到 P3 人工闸门；`ark` 是 Chat Completions 适配器名，本次 base_url 指向阿里云百炼 compatible-mode |
+| W7 | 演示页 V3 | E | 已交付 | `docs/index.html`（七视图总览 + 阶段产物抽屉 + G1–G7 闸门灯 + 预算条）、`src/req_builder/viz/drawer.py`、`hydrate.py` | 已合入 `main`；fork 对比页见 `examples/results/compare-fork.html` |
 | O1 | 观测埋点与数据模型 | A + C | 已交付 | `examples/results/DEMO-WX/spans.jsonl`、`src/scheduler/obs.py` | 三类视图校验所需 spans 已落盘 |
 | O2 | 三视图 + 三动作 | E + A | 已交付 | `src/scheduler/commands.py`、`examples/results/DEMO-WX/events.jsonl` | pause/comment/retry 与 fork 命令链路已实现；新增 `edit_artifact`，产物修改走 fork，父运行不回写 |
 | O3 | 判据与检出表 | D | 已交付 | `src/observability/signals.yaml`、`tests/fault_injection/` | 故障注入检出表已合入 main |
@@ -166,4 +166,6 @@ python tools/probe.py REALD   # 核对越过 P2、model.call 事件与对应产�
 - 设计总览（入口）：[`docs/README-设计总览.md`](docs/README-设计总览.md)
 - 架构与数据契约：[`docs/architecture.md`](docs/architecture.md)
 - 其余模块文档：`docs/role-discussion.md`、`docs/multi-solution.md`、`docs/review-conflict.md`、`docs/require-model.md`、`docs/visualization.md`、`docs/baseline-change.md`
-- F 的项目内产物：[`examples/results/compare.html`](examples/results/compare.html)（跨 run 对比页）、`src/baseline_mgr/compare.py`（生成器）。答辩、审计、过程表与录屏脚本在桌面交付包，不入库。
+- F 的项目内产物：[`examples/results/compare.html`](examples/results/compare.html)（跨 run 对比页）、`src/baseline_mgr/compare.py`（生成器）。答辩一页纸、3 分钟录屏、现场命令卡随演示材料单独交付，仓库内只保留可复现的产物与脚本。
+- 跨模块待办：[`docs/E-交回问题单-跨模块三处.md`](docs/E-交回问题单-跨模块三处.md)——P4 空包、HG→P3 回边无预算两条仍开放；**P3 approve 落 P6 已于 12-07 修复**（`src/scheduler/human_gate.py` 新增 `approve_target`，按 `gate_rule.yaml` 正向边落点，补 `tests/test_human_gate.py` 12 条），待 A 复核。
+- 冲突升级证据：[`docs/证据-P3冲突升级-真实运行.md`](docs/证据-P3冲突升级-真实运行.md)——`examples/results/CFL-REAL`，qwen-max 真实调用 13 次、45 秒，2:2 平票加权 0.0 判 `L3_escalate` 挂起交人。

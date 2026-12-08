@@ -98,6 +98,70 @@ def write_json(path, obj):
     path.write_text(json.dumps(redact(obj), ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
 
 
+def validate_history(history, minutes, register):
+    """逐轮重算门2证据；不信任导出包自报的 passed/converged。"""
+    from .rounds_contract import validate_rounds
+    errors = validate_rounds(minutes.get("rounds"))
+    rounds = history.get("rounds", [])
+    if len(minutes.get("rounds", [])) != len(rounds):
+        errors.append("discussion_minutes.rounds 与完整历史轮数不一致")
+    if len(rounds) < 3 or [r.get("round") for r in rounds] != list(range(1, len(rounds) + 1)):
+        errors.append("门2要求至少三轮连续讨论记录")
+    for entry in rounds:
+        arts = entry.get("artifacts", {})
+        m = arts.get("discussion_minutes", {}).get("data", {})
+        c = arts.get("conflict_register", {}).get("data", {})
+        errors.extend(validate_evidence(m, c, require_conflict=False))
+        # 明确选择的条款须原样进入摘要，不能事后给各角色补共同条款。
+        summary = next((r for r in minutes.get("rounds", []) if r.get("round_index") == entry.get("round")), {})
+        summary_by_agent = {s.get("agent_id"): s for s in summary.get("statements", [])}
+        for statement in m.get("statements", []):
+            if "clause_refs" in statement:
+                refs = statement["clause_refs"]
+                if not isinstance(refs, list) or any(not isinstance(ref, str)
+                        or not ref.startswith(("design_spec:FEA-", "design_spec:CON-")) for ref in refs):
+                    errors.append("原始陈述的 clause_refs 格式无效")
+                    continue
+                selected = sorted({ref.split(":", 1)[1] for ref in refs})
+                if summary_by_agent.get(statement["agent_id"], {}).get("clauses") != selected:
+                    errors.append("轮次摘要条款与原始陈述的 clause_refs 不一致")
+                snapshots = [s for s in m.get("extensions", {}).get("prompt_snapshots", [])
+                             if s.get("step") == "statement" and s.get("agent_id") == statement["agent_id"]]
+                if not any(set(statement["clause_refs"]) <= {r for ref in statement["source_refs"]
+                        for r in s.get("visible_clause_sources", {}).get(ref, [])} for s in snapshots):
+                    errors.append("clause_refs 缺少原始请求快照中的可见引用支持")
+        if m.get("round") != entry.get("round"):
+            errors.append("逐轮纪要轮次不一致")
+        by_ref = {"discussion_minutes:" + st["id"]: st for st in m.get("statements", [])}
+        for conflict in c.get("conflicts", []):
+            quotes = conflict.get("extensions", {}).get("original_quotes", [])
+            if not {q.get("position") for q in quotes} >= {"for", "against"}:
+                errors.append("冲突条目缺少对立双方原话")
+            for quote in quotes:
+                st = by_ref.get(quote.get("statement_ref"), {})
+                if not st or quote.get("quote") != st.get("claim") or quote.get("agent_id") != st.get("agent_id"):
+                    errors.append("冲突条目原话与本轮陈述不一致")
+    if rounds:
+        last = rounds[-1]["artifacts"]
+        if last.get("discussion_minutes", {}).get("data") != minutes or last.get("conflict_register", {}).get("data") != register:
+            errors.append("顶层产物与最后一轮记录不一致")
+    from src.conflict_review import convergence as cv
+    limits = minutes.get("convergence", {}).get("limits", {})
+    evaluation = cv.evaluate(minutes.get("rounds", []),
+                             min_rounds=limits.get("min_rounds", cv.MIN_ROUNDS),
+                             max_rounds=limits.get("max_rounds", cv.MAX_ROUNDS))
+    if minutes.get("convergence") != evaluation:
+        errors.append("缓存收敛结果与D原始判据重算不一致")
+    if evaluation["decision"]["decision"] != cv.CONVERGE:
+        errors.append("D判定未收敛：" + evaluation["decision"]["reason"])
+    if any(c.get("status") != "resolved" for c in register.get("conflicts", [])):
+        errors.append("最后一轮仍有未解决冲突")
+    signal = history.get("convergence", {})
+    if not signal.get("converged") or signal.get("requires_human") or signal.get("rounds_completed") != len(rounds):
+        errors.append("讨论未收敛或收敛信号与历史不一致")
+    return errors
+
+
 def verify_package(output):
     """只读复验已导出的文件，不调用模型，不依赖 acceptance 中的通过标记。"""
     output = Path(output)
@@ -106,7 +170,9 @@ def verify_package(output):
     acceptance = read("acceptance.json")
     minutes = read("discussion_minutes.json")["data"]
     register = read("conflict_register.json")["data"]
-    errors = validate_evidence(minutes, register, require_conflict=True)
+    errors = validate_evidence(minutes, register, require_conflict=not acceptance.get("multiround"))
+    if acceptance.get("multiround"):
+        errors.extend(validate_history(read("discussion_history.json")["data"], minutes, register))
     if read("vote_matrix.json")["data"] != minutes["vote_matrix"]:
         errors.append("独立投票矩阵与会议纪要不一致")
     actual = read("agent_signals.json")["data"]
@@ -125,8 +191,9 @@ def verify_package(output):
     return errors
 
 
-def run_package(output, mode="offline", sample="conflict"):
-    from src.scheduler.agents_bridge import run
+def run_package(output, mode="offline", sample="conflict", multiround=False):
+    from src.scheduler.agents_bridge import _run_round, run
+    execute = run if multiround else _run_round
     from src.scheduler.context import BudgetLedger, StageContext
     from src.scheduler.llm_gateway import LLMGateway
     from .providers import ChatCompletionsProvider
@@ -142,15 +209,17 @@ def run_package(output, mode="offline", sample="conflict"):
         provider = ChatCompletionsProvider.from_env()
     else:
         provider = lambda aid, prompt, stage: json.dumps(ScriptedModel()(json.loads(prompt)), ensure_ascii=False)
-    observed = ObservedProvider(provider, run_id, mode)
+    observed = ObservedProvider(provider, run_id, mode, max_calls=42 if multiround else 12)
     gateway = LLMGateway(observed)
     ctx = StageContext(run_id=run_id, stage="P3", round_index=1, dispatch_plan=None,
         artifacts=supplied["artifacts"], config={"agents": supplied["config"]},
-        ledger=BudgetLedger(global_limit=12, per_stage_limit={"P3": 12}))
-    result = run(ctx, gateway=gateway)
+        ledger=BudgetLedger(global_limit=42 if multiround else 12, per_stage_limit={"P3": 42 if multiround else 12}))
+    result = execute(ctx, gateway=gateway)
     minutes = result.artifacts.get("discussion_minutes", {}).get("data", {})
     register = result.artifacts.get("conflict_register", {}).get("data", {})
-    errors = validate_evidence(minutes, register, require_conflict=sample in ("conflict", "boundary"))
+    errors = validate_evidence(minutes, register, require_conflict=not multiround and sample in ("conflict", "boundary"))
+    if multiround:
+        errors.extend(validate_history(result.artifacts.get("discussion_history", {}).get("data", {}), minutes, register))
     if result.status != "ok":
         errors.append("P3 StageResult 状态非 ok")
     output.mkdir(parents=True, exist_ok=True)
@@ -166,7 +235,7 @@ def run_package(output, mode="offline", sample="conflict"):
         with (output/name).open("w", encoding="utf-8") as f:
             for i, value in enumerate(values, 1):
                 f.write(json.dumps(redact({**value, "seq": i}), ensure_ascii=False)+"\n")
-    acceptance = {"run_id": run_id, "mode": mode, "status": "passed" if not errors else "failed",
+    acceptance = {"run_id": run_id, "mode": mode, "multiround": multiround, "status": "passed" if not errors else "failed",
                   "errors": errors, "actual_model_attempts": observed.attempts if mode == "real" else 0,
                   "fixture_attempts": observed.attempts if mode != "real" else 0,
                   "evidence": build_signals(minutes, register, run_id),
@@ -182,7 +251,7 @@ def run_package(output, mode="offline", sample="conflict"):
         for q in c["quotes"]:
             lines += [q["statement_ref"]+"："+q["quote"], ""]
     if not register.get("conflicts"):
-        lines += ["本次没有冲突，不能据此声称冲突追溯验收通过。", ""]
+        lines += ["本轮未观察到冲突；多轮收敛验收允许无冲突，但本轮不证明冲突追溯分支已执行。", ""]
     lines += ["## 投票矩阵", "", "| 角色 | 票型 | 理由 |", "|---|---|---|"]
     for v in minutes.get("vote_matrix", []):
         lines += ["| "+v["agent_id"]+" | "+v["ballot"]+" | "+v["reason"].replace("|", "／").replace("\n", " ")+" |"]
@@ -200,13 +269,14 @@ def main():
     parser.add_argument("--mode", choices=["offline", "real"], default="offline")
     parser.add_argument("--sample", choices=["conflict", "boundary", "original"], default="conflict")
     parser.add_argument("--output", required=True)
+    parser.add_argument("--single-round", action="store_true", help="仅用于旧 W4 单轮证据；默认导出多轮门2证据")
     parser.add_argument("--verify", action="store_true", help="只读复验已保存包；不联网")
     args = parser.parse_args()
     if args.verify:
         if verify_package(args.output):
             raise SystemExit(1)
         return
-    result = run_package(args.output, args.mode, args.sample)
+    result = run_package(args.output, args.mode, args.sample, multiround=not args.single_round)
     if result["errors"]:
         raise SystemExit(1)
 

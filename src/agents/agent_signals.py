@@ -31,8 +31,12 @@ def prompt_snapshot(request):
     return {"agent_id": request["agent_id"], "step": request["step"],
             "prompt_sha256": hashlib.sha256(json.dumps(request, sort_keys=True, ensure_ascii=False).encode()).hexdigest(),
             "visible_source_refs": sorted(m["source_ref"] for m in user["visible_materials"]),
+            "visible_clause_sources": {m["source_ref"]: [r for r in m["source_refs"]
+                if r.startswith(("design_spec:FEA-", "design_spec:CON-"))] for m in user["visible_materials"]},
             "published_statement_ids": [s["id"] for s in user.get("published_claims", [])],
-            "published_qa_ids": [q["id"] for q in user.get("published_qa", [])]}
+            "published_qa_ids": [q["id"] for q in user.get("published_qa", [])],
+            "previous_public_round": user.get("previous_public", {}).get("round_index"),
+            "previous_public_statement_ids": [s["id"] for s in user.get("previous_public", {}).get("statements", [])]}
 
 
 def enrich_minutes(minutes):

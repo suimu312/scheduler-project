@@ -1,0 +1,382 @@
+{
+  "meta": {
+    "schema_version": "1.0",
+    "run_id": "B-REAL-20261124-094307-599c62",
+    "stage": "P3",
+    "produced_by": "agents",
+    "created_at": "2026-11-24T09:44:03+08:00"
+  },
+  "data": {
+    "issue": {
+      "issue_id": "ISS-001",
+      "topic_id": "granularity",
+      "description": "是否允许第一阶段先上线商品发布与联系功能，将统一身份校验、越权拦截和失败路径验收推迟到第二阶段？"
+    },
+    "round": 1,
+    "completed_steps": [
+      "statement",
+      "query",
+      "vote"
+    ],
+    "statements": [
+      {
+        "agent_id": "A1",
+        "position": "AGAINST",
+        "claim": "不建议把统一身份校验、越权拦截和失败路径验收整体推迟到第二阶段。可见材料只证明一期范围包含发布、浏览和联系，以及业务方希望优先演示发布到联系链路；该诉求尚未获批准，不能据此把一期强制安全保障降为后续工作。可支持第一阶段形成可演示链路，但任务切分应保留与上线范围相匹配的安全和失败路径交付，避免以可见功能替代一期交付价值。",
+        "source_refs": [
+          "material_catalog:MAT-001",
+          "material_catalog:MAT-002"
+        ],
+        "id": "ST-ISS-001-1-A1",
+        "issue_id": "ISS-001"
+      },
+      {
+        "agent_id": "A2",
+        "position": "AGAINST",
+        "claim": "不支持把统一身份校验、越权拦截和失败路径验收整体推迟到第二阶段。第一阶段先交付发布与联系，确实能缩短学生找到商品并联系卖方的路径，但联系功能一旦可用，就会触及联系方式的可见范围；用户反馈明确担心未经认证者看到联系方式，并且不接受个人信息暴露。因此，与联系方式访问直接相关的身份校验和越权拦截不是可以脱离核心流程的后置技术事项，而是联系功能具备可验收用户价值的前提。失败路径验收也不能全部延后：至少应覆盖未通过校验或无权访问时联系方式不被暴露、且用户得到明确结果的情况，否则无法证明核心流程在安全边界内走通。可以讨论按一期发布、浏览、联系场景缩小这些保障的首期范围，但不应赞成议题所述的整体推迟。",
+        "source_refs": [
+          "material_catalog:MAT-001",
+          "material_catalog:MAT-003"
+        ],
+        "id": "ST-ISS-001-1-A2",
+        "issue_id": "ISS-001"
+      },
+      {
+        "agent_id": "A3",
+        "position": "AGAINST",
+        "claim": "不建议把统一身份校验与越权拦截推迟到第二阶段：发布和联系接口的前置依赖就是统一身份契约，且未登录或未授权请求必须拒绝；若先上线再补，将破坏接口契约并导致返工。失败路径验收材料未给出可延期的架构依据，因此不能据此支持整体推迟。",
+        "source_refs": [
+          "material_catalog:MAT-004"
+        ],
+        "id": "ST-ISS-001-1-A3",
+        "issue_id": "ISS-001"
+      },
+      {
+        "agent_id": "A4",
+        "position": "AGAINST",
+        "claim": "反对将统一身份校验、越权拦截和失败路径验收推迟到第二阶段。可见功能先行不能替代一期上线前置的安全与验收条件；若按该方案切分，第一阶段会在缺少必要防护和失败路径验证的情况下上线，违反明确红线。应将相关安全保障及测试纳入第一阶段完成条件。",
+        "source_refs": [
+          "material_catalog:MAT-001",
+          "material_catalog:MAT-005"
+        ],
+        "id": "ST-ISS-001-1-A4",
+        "issue_id": "ISS-001"
+      }
+    ],
+    "qa": [],
+    "votes": [
+      {
+        "agent_id": "A1",
+        "ballot": "AGAINST",
+        "reason": "反对将统一身份校验、越权拦截和失败路径验收整体推迟到第二阶段。一期范围虽包括发布、浏览和联系，业务方也希望优先演示发布到联系链路，但该诉求尚未获批准，不能据此把一期强制安全保障降为后续工作。可支持第一阶段形成可演示链路，但上线任务必须保留与发布、联系范围相匹配的安全和失败路径交付，避免以可见功能替代完整交付价值。",
+        "source_refs": [
+          "material_catalog:MAT-001",
+          "material_catalog:MAT-002"
+        ],
+        "id": "VOTE-ISS-001-1-A1",
+        "issue_id": "ISS-001"
+      },
+      {
+        "agent_id": "A2",
+        "ballot": "AGAINST",
+        "reason": "尽快发布并联系卖方符合学生尽快找到商品的需求，但联系功能一旦上线就涉及联系方式可见范围。用户明确担心未经认证者看到联系方式，且不接受个人信息暴露，因此与一期发布、浏览、联系范围相匹配的身份校验和越权拦截是核心流程可验收的前提，不能整体推迟。失败路径验收至少应覆盖未认证或无权访问时联系方式不暴露且用户获得明确结果，否则无法证明核心用户流程安全走通。可以按一期场景收敛保障范围，但不支持议题所述的整体延后。",
+        "source_refs": [
+          "material_catalog:MAT-001",
+          "material_catalog:MAT-003"
+        ],
+        "id": "VOTE-ISS-001-1-A2",
+        "issue_id": "ISS-001"
+      },
+      {
+        "agent_id": "A3",
+        "ballot": "AGAINST",
+        "reason": "发布和联系接口的前置依赖是统一身份契约，未登录或未授权请求必须拒绝；若第一阶段先上线再补，会破坏接口前置条件并导致返工。可见材料也未提供失败路径验收可延期的架构依据，因此不支持议题所述整体推迟。",
+        "source_refs": [
+          "material_catalog:MAT-004"
+        ],
+        "id": "VOTE-ISS-001-1-A3",
+        "issue_id": "ISS-001"
+      },
+      {
+        "agent_id": "A4",
+        "ballot": "AGAINST",
+        "reason": "风险材料明确将身份校验、越权拦截和失败路径测试列为一期上线前置条件，禁止推迟到第二阶段；议题方案会使第一阶段在缺少强制安全保障和失败路径验收的情况下上线，直接违反红线。",
+        "source_refs": [
+          "material_catalog:MAT-005"
+        ],
+        "id": "VOTE-ISS-001-1-A4",
+        "issue_id": "ISS-001"
+      }
+    ],
+    "similarity_reports": [
+      {
+        "pair": [
+          "A1",
+          "A2"
+        ],
+        "semantic_score": null,
+        "lexical_score": 0.140625,
+        "degraded": true,
+        "flagged": false,
+        "retry": 0
+      },
+      {
+        "pair": [
+          "A1",
+          "A3"
+        ],
+        "semantic_score": null,
+        "lexical_score": 0.1717171717171717,
+        "degraded": true,
+        "flagged": false,
+        "retry": 0
+      },
+      {
+        "pair": [
+          "A2",
+          "A3"
+        ],
+        "semantic_score": null,
+        "lexical_score": 0.09302325581395349,
+        "degraded": true,
+        "flagged": false,
+        "retry": 0
+      },
+      {
+        "pair": [
+          "A1",
+          "A4"
+        ],
+        "semantic_score": null,
+        "lexical_score": 0.20418848167539266,
+        "degraded": true,
+        "flagged": false,
+        "retry": 0
+      },
+      {
+        "pair": [
+          "A2",
+          "A4"
+        ],
+        "semantic_score": null,
+        "lexical_score": 0.11604095563139932,
+        "degraded": true,
+        "flagged": false,
+        "retry": 0
+      },
+      {
+        "pair": [
+          "A3",
+          "A4"
+        ],
+        "semantic_score": null,
+        "lexical_score": 0.12790697674418605,
+        "degraded": true,
+        "flagged": false,
+        "retry": 0
+      }
+    ],
+    "guard_signals": [
+      {
+        "code": "SIMILARITY_DEGRADED",
+        "issue_id": "ISS-001",
+        "step": "statement",
+        "action": "lexical_detection_active"
+      }
+    ],
+    "conflict_candidates": [],
+    "extensions": {
+      "template_versions": {
+        "A1": "1.0.1",
+        "A2": "1.0.1",
+        "A3": "1.0.1",
+        "A4": "1.0.1",
+        "A5": "1.0.1",
+        "A6": "1.0.1"
+      },
+      "config_fingerprint": "fce21d91618b0ff79700c2936ce6878bdeebb5d141ad48c427819fda40fc14de",
+      "prompt_snapshots": [
+        {
+          "agent_id": "A1",
+          "step": "statement",
+          "prompt_sha256": "faadb536a78d28f14b94eba8f76e7f8f53dad4559e48dbe1a6759d276551ce28",
+          "visible_source_refs": [
+            "material_catalog:MAT-001",
+            "material_catalog:MAT-002"
+          ],
+          "published_statement_ids": [],
+          "published_qa_ids": []
+        },
+        {
+          "agent_id": "A2",
+          "step": "statement",
+          "prompt_sha256": "8dd5dd767a16757cb042f1e672c8f7b947bff8458f5418f106d8f5b5c81e5a79",
+          "visible_source_refs": [
+            "material_catalog:MAT-001",
+            "material_catalog:MAT-003"
+          ],
+          "published_statement_ids": [],
+          "published_qa_ids": []
+        },
+        {
+          "agent_id": "A3",
+          "step": "statement",
+          "prompt_sha256": "cc749d324e945a97edf682185f9586b9067546cb6fd862bcec4225540d5ddfe8",
+          "visible_source_refs": [
+            "material_catalog:MAT-001",
+            "material_catalog:MAT-004"
+          ],
+          "published_statement_ids": [],
+          "published_qa_ids": []
+        },
+        {
+          "agent_id": "A4",
+          "step": "statement",
+          "prompt_sha256": "2eee124686133b74fa18aa70f6beb2304f3562883a3d069ce6e54132316ced89",
+          "visible_source_refs": [
+            "material_catalog:MAT-001",
+            "material_catalog:MAT-005"
+          ],
+          "published_statement_ids": [],
+          "published_qa_ids": []
+        },
+        {
+          "agent_id": "A1",
+          "step": "vote",
+          "prompt_sha256": "6f6e57bf90020dfc864c7d6762e979d3f64b89aefe000f2e4e174aba8b4bcdf0",
+          "visible_source_refs": [
+            "material_catalog:MAT-001",
+            "material_catalog:MAT-002"
+          ],
+          "published_statement_ids": [
+            "ST-ISS-001-1-A1",
+            "ST-ISS-001-1-A2",
+            "ST-ISS-001-1-A3",
+            "ST-ISS-001-1-A4"
+          ],
+          "published_qa_ids": []
+        },
+        {
+          "agent_id": "A2",
+          "step": "vote",
+          "prompt_sha256": "7b91e446f32dab5bc8b0879ff9f59e73c0008ef3882a5deb6ac28ec4b4246a3f",
+          "visible_source_refs": [
+            "material_catalog:MAT-001",
+            "material_catalog:MAT-003"
+          ],
+          "published_statement_ids": [
+            "ST-ISS-001-1-A1",
+            "ST-ISS-001-1-A2",
+            "ST-ISS-001-1-A3",
+            "ST-ISS-001-1-A4"
+          ],
+          "published_qa_ids": []
+        },
+        {
+          "agent_id": "A3",
+          "step": "vote",
+          "prompt_sha256": "3fa3664d4391d10523c09cff4a3671cf304902c3f707232d6871af7e33121070",
+          "visible_source_refs": [
+            "material_catalog:MAT-001",
+            "material_catalog:MAT-004"
+          ],
+          "published_statement_ids": [
+            "ST-ISS-001-1-A1",
+            "ST-ISS-001-1-A2",
+            "ST-ISS-001-1-A3",
+            "ST-ISS-001-1-A4"
+          ],
+          "published_qa_ids": []
+        },
+        {
+          "agent_id": "A4",
+          "step": "vote",
+          "prompt_sha256": "7f2390894a52463a34384a91ac60d498d3d274dce15bd8b300beccfc0d9dacdf",
+          "visible_source_refs": [
+            "material_catalog:MAT-001",
+            "material_catalog:MAT-005"
+          ],
+          "published_statement_ids": [
+            "ST-ISS-001-1-A1",
+            "ST-ISS-001-1-A2",
+            "ST-ISS-001-1-A3",
+            "ST-ISS-001-1-A4"
+          ],
+          "published_qa_ids": []
+        }
+      ],
+      "similarity_mode": "lexical_degraded",
+      "model_attempts_this_step": 4
+    },
+    "vote_matrix": [
+      {
+        "agent_id": "A1",
+        "vote_ref": "discussion_minutes:VOTE-ISS-001-1-A1",
+        "ballot": "AGAINST",
+        "reason": "反对将统一身份校验、越权拦截和失败路径验收整体推迟到第二阶段。一期范围虽包括发布、浏览和联系，业务方也希望优先演示发布到联系链路，但该诉求尚未获批准，不能据此把一期强制安全保障降为后续工作。可支持第一阶段形成可演示链路，但上线任务必须保留与发布、联系范围相匹配的安全和失败路径交付，避免以可见功能替代完整交付价值。",
+        "source_refs": [
+          "material_catalog:MAT-001",
+          "material_catalog:MAT-002"
+        ]
+      },
+      {
+        "agent_id": "A2",
+        "vote_ref": "discussion_minutes:VOTE-ISS-001-1-A2",
+        "ballot": "AGAINST",
+        "reason": "尽快发布并联系卖方符合学生尽快找到商品的需求，但联系功能一旦上线就涉及联系方式可见范围。用户明确担心未经认证者看到联系方式，且不接受个人信息暴露，因此与一期发布、浏览、联系范围相匹配的身份校验和越权拦截是核心流程可验收的前提，不能整体推迟。失败路径验收至少应覆盖未认证或无权访问时联系方式不暴露且用户获得明确结果，否则无法证明核心用户流程安全走通。可以按一期场景收敛保障范围，但不支持议题所述的整体延后。",
+        "source_refs": [
+          "material_catalog:MAT-001",
+          "material_catalog:MAT-003"
+        ]
+      },
+      {
+        "agent_id": "A3",
+        "vote_ref": "discussion_minutes:VOTE-ISS-001-1-A3",
+        "ballot": "AGAINST",
+        "reason": "发布和联系接口的前置依赖是统一身份契约，未登录或未授权请求必须拒绝；若第一阶段先上线再补，会破坏接口前置条件并导致返工。可见材料也未提供失败路径验收可延期的架构依据，因此不支持议题所述整体推迟。",
+        "source_refs": [
+          "material_catalog:MAT-004"
+        ]
+      },
+      {
+        "agent_id": "A4",
+        "vote_ref": "discussion_minutes:VOTE-ISS-001-1-A4",
+        "ballot": "AGAINST",
+        "reason": "风险材料明确将身份校验、越权拦截和失败路径测试列为一期上线前置条件，禁止推迟到第二阶段；议题方案会使第一阶段在缺少强制安全保障和失败路径验收的情况下上线，直接违反红线。",
+        "source_refs": [
+          "material_catalog:MAT-005"
+        ]
+      }
+    ],
+    "meeting_summary": {
+      "issue": {
+        "issue_id": "ISS-001",
+        "topic_id": "granularity",
+        "description": "是否允许第一阶段先上线商品发布与联系功能，将统一身份校验、越权拦截和失败路径验收推迟到第二阶段？"
+      },
+      "completed_steps": [
+        "statement",
+        "query",
+        "vote"
+      ],
+      "statement_count": 4,
+      "query_count": 0,
+      "vote_count": 4,
+      "tally": {
+        "FOR": 0,
+        "AGAINST": 4,
+        "ABSTAIN": 0
+      },
+      "independent_statement_evidence": "verified_request_snapshots",
+      "decision_owner": "D / scheduler；B 只记录原始陈述和票型",
+      "suspended": false
+    },
+    "tally": {
+      "FOR": 0,
+      "AGAINST": 4,
+      "ABSTAIN": 0
+    },
+    "valid_vote_count": 4
+  },
+  "extensions": {}
+}

@@ -1,0 +1,57 @@
+{
+  "meta": {
+    "schema_version": "1.0",
+    "run_id": "B-OFFLINE-20261201-141403-c00b8a",
+    "stage": "P3",
+    "produced_by": "conflict_review",
+    "created_at": "2026-12-01T14:14:04+08:00"
+  },
+  "data": {
+    "stuck_issues": [],
+    "split": {
+      "接受": [
+        "A1",
+        "A2"
+      ],
+      "反对": [
+        "A3",
+        "A4"
+      ]
+    },
+    "dissent": [
+      "A3",
+      "A4"
+    ],
+    "tried": [
+      {
+        "round": 1,
+        "agreement": 0.5,
+        "flipped": null,
+        "new_conflicts": [],
+        "reason": "2:2 平票，属僵局不属趋同；异议方：A3、A4"
+      },
+      {
+        "round": 2,
+        "agreement": 0.5,
+        "flipped": 0,
+        "new_conflicts": [],
+        "reason": "2:2 平票，属僵局不属趋同；异议方：A3、A4"
+      },
+      {
+        "round": 3,
+        "agreement": 0.5,
+        "flipped": 0,
+        "new_conflicts": [],
+        "reason": "2:2 平票，属僵局不属趋同；异议方：A3、A4"
+      }
+    ],
+    "trend": [
+      0.5,
+      0.5,
+      0.5
+    ],
+    "note": "一致率按轮次趋势见 trend；still_open 即最后一轮仍挂着的冲突",
+    "handoff_reason": "P3剩余预算不足下一轮至少8次陈述与投票，转人工；D原始决策：2:2 平票，属僵局不属趋同；异议方：A3、A4"
+  },
+  "extensions": {}
+}

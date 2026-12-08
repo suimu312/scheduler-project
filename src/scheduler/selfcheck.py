@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import mocks
-from .context import RunConfig, RunState, validate_artifact
+from .context import DEFAULT_BUDGET, RunConfig, RunState, validate_artifact
 from .statemachine import Runtime
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -23,7 +23,7 @@ SCHEDULER_DIR = REPO_ROOT / "src" / "scheduler"
 IDEA = "想做一个给小团队用的内部协作工具，能把讨论和文件都收在一处"
 
 
-def _config(run_id: str, run_root: Path, budget: int = 30, per_stage: dict[str, int] | None = None) -> RunConfig:
+def _config(run_id: str, run_root: Path, budget: int = DEFAULT_BUDGET["global_llm_calls"], per_stage: dict[str, int] | None = None) -> RunConfig:
     cfg = RunConfig(
         run_id=run_id,
         idea_text=IDEA,
@@ -43,7 +43,7 @@ def _fresh(
     case: str,
     run_root: Path,
     scenario: dict[str, Any] | None = None,
-    budget: int = 30,
+    budget: int = DEFAULT_BUDGET["global_llm_calls"],
     per_stage: dict[str, int] | None = None,
 ):
     run_id = f"SC-{case}"

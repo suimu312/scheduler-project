@@ -1,0 +1,47 @@
+name: Tests
+
+# 目的：push 到 main 与每个 PR 都跑一遍真实用例，把"本机全绿"变成"提交即可核对"。
+# 只跑测试，不部署、不需要任何密钥：默认 provider 是离线桩，不联网、不花钱。
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 全仓唯一的第三方依赖是 PyYAML（flow.yaml / gate_rule.yaml / agent_config.yaml）
+      - name: 安装依赖
+        run: python -m pip install --disable-pip-version-check pyyaml
+
+      # B：角色、讨论、预算、约束注入（68 条）
+      - name: B 组用例
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python -m unittest discover -s src/agents/tests
+
+      # E 与真实模块集成：导出脚本、收敛判据、冲突意见、可视化水合（155 条）
+      - name: 集成用例
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python -m unittest discover -s tests
+
+      # architecture §15 的 21 条验收用例；失败时 CLI 返回 1，直接把 job 打红
+      - name: 引擎自检（21 条）
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python -m src.scheduler.cli --run-root "$RUNNER_TEMP/selfcheck" selfcheck

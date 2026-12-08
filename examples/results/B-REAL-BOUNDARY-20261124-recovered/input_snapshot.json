@@ -1,0 +1,10 @@
+{
+  "run_id": "B-REAL-20261124-094715-98872d",
+  "issue": {
+    "issue_id": "ISS-001",
+    "topic_id": "granularity",
+    "description": "是否把统一身份接口和安全验收纳入各业务流程任务卡内部，不单列公共前置卡，以完整用户流程作为第一批任务的唯一分解边界？"
+  },
+  "sample": "仓库虚构校园交易材料 / boundary",
+  "private_material_text_exported": false
+}
