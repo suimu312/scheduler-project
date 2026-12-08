@@ -150,7 +150,8 @@ live 模式提示词里也明确要求「只写真实依赖，qa/reviewer 依赖
 - `depends_on` → DAG → Kahn 拓扑分层 → 波次（同波可并行）；
 - 按 `estimate` 加权算**关键路径**，并给出 `max_parallel`、`parallel_gain = 总工作量 / 关键路径`；
 - 策略可配置：`max_retry / retry_backoff_s / timeout_s / max_parallel / on_failure / human_gates / final_gate`；
-- 落盘 `orchestration-plan.json`（机器读）+ `orchestration-plan.md`（人看：波次表 + mermaid 图）。
+- 落盘 `orchestration-plan.json`（机器读）+ `orchestration-plan.md`（人看：波次表 + mermaid 图）；
+- **计划版本**：每次校验通过另存一份 `plan-vN.json` 不可变快照，`plan_version` 写进计划、事件流和 `run-state.json`，能追溯「这次跑的是哪一版计划」。
 
 `validate_plan` 再查一遍：任务号唯一、依赖存在、无环、波次覆盖且不违反依赖、
 关键路径每一步都真的是一条依赖边。计划不合格 main 返回 3。
@@ -181,7 +182,9 @@ stateDiagram-v2
 - **人工门**：`human_gates` 命中任务号 / `role:qa` / `all` 时停下等人，
   支持 `approve / reject（返工一次后再问）/ retry`；工作台里还能**先把产物改掉再通过**
   （改的是 workspace 里的真实文件，集成时会带进最终成果）；`--interactive` 走终端交互，`--auto` 自动通过并留痕；
-- **断点状态**：每次状态变化都原子写 `run-state.json`（任务状态、尝试次数、耗时、门结果、计数），
+- **证据判定**：执行侧声称 `done` 时，编排器检查声明的产出文件是否真的存在（`verify_outputs`，默认开），缺失就判失败；
+- **断点续跑**：`--resume` 读 `run-state.json`，已完成的任务直接沿用结果，只跑没完成的；
+- **断点状态**：每次状态变化都原子写 `run-state.json`（任务状态、尝试次数、耗时、门结果、计数、计划版本），
   作业 3 可以直接渲染进度；进程被杀掉后状态仍在，能看出卡在哪个任务。
 
 ### 4. 事件流 `src/events.py`
@@ -282,6 +285,7 @@ python assignment-2/tools/check_llm.py --json   # 顺带测 JSON 模式（评审
 | `--spec <path>` | 指定规格（作业 1 产物 / 外部团队的规格） |
 | `--plan <path>` | 跳过评审/分解，直接执行一份（人工调整过的）编排计划 |
 | `--dry-run` | 只跑评审 + 分解 + 编排，产出计划就停 |
+| `--resume` | 断点续跑：读 `outputs/run-state.json`，已完成任务跳过 |
 | `--mode live\|offline\|auto` | 模型模式，两侧独立判定 |
 | `--interactive` | 人工门改终端交互（演示用） |
 | `--strict-review` | 模型判 no-go 时也拦流程（默认模型意见只记风险） |

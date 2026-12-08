@@ -595,7 +595,7 @@ function drawGraph(snap, duringDrag) {
       </div>
     </div>
     <div class="card" style="margin-top:12px">${panel}</div>
-    <p class="hint" style="margin-top:8px">人工门：${esc((plan.policies || {}).human_gates || []).toString() || "未配置"}　
+    <p class="hint" style="margin-top:8px">计划版本 v${esc(plan.plan_version || 1)}　人工门：${esc((plan.policies || {}).human_gates || []).toString() || "未配置"}　
       重试上限：${esc((plan.policies || {}).max_retry ?? "—")}　
       失败策略：${esc((plan.policies || {}).on_failure || "—")}　
       拖完/改完点「按此计划运行」，会用 <code>--plan</code> 直接执行这份人工调整过的计划（跳过重新分解）。</p>`;

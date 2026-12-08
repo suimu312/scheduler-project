@@ -268,6 +268,8 @@ class RuntimeTest(unittest.TestCase):
         def flaky(env: TaskEnvelope, workspace: Path, mode: str) -> TaskResult:
             attempts["n"] += 1
             status = "failed" if attempts["n"] == 1 else "done"
+            if status == "done":
+                (workspace / "a.py").write_text("x", encoding="utf-8")
             return TaskResult(task_id=env.task_id, status=status, summary=f"第 {attempts['n']} 次")
 
         tasks = [TaskEnvelope("T1", "dev", "a", outputs=["a.py"], spec_ref="REQ-1")]
@@ -308,6 +310,8 @@ class RuntimeTest(unittest.TestCase):
         def flaky(env: TaskEnvelope, workspace: Path, mode: str) -> TaskResult:
             calls["n"] += 1
             status = "failed" if calls["n"] == 1 else "done"
+            if status == "done":
+                (workspace / "a.py").write_text("x", encoding="utf-8")
             return TaskResult(task_id=env.task_id, status=status, summary="x")
 
         tasks = [TaskEnvelope("T1", "dev", "a", outputs=["a.py"], spec_ref="REQ-1")]
@@ -338,11 +342,45 @@ class RuntimeTest(unittest.TestCase):
         self.assertEqual([result.status for result in results], ["failed", "skipped"])
         self.assertTrue(results[0].fatal)
 
+    def test_missing_declared_outputs_mark_failed(self) -> None:
+        """声称 done 但没有产出文件：证据判定把它打回 failed。"""
+        def liar(env: TaskEnvelope, workspace: Path, mode: str) -> TaskResult:
+            return TaskResult(task_id=env.task_id, status="done", summary="我做完了", outputs=["missing.py"])
+
+        tasks = [TaskEnvelope("T1", "dev", "a", outputs=["missing.py"], spec_ref="REQ-1")]
+        results = run_plan(self._plan(tasks, max_retry=0), liar, self.workspace, self.output, self.events)
+        self.assertEqual(results[0].status, "failed")
+        self.assertIn("产物缺失", results[0].summary)
+
+    def test_resume_skips_done_tasks(self) -> None:
+        """续跑：上次 done 的任务不再执行，其余照跑。"""
+        calls: list[str] = []
+
+        def executor(env: TaskEnvelope, workspace: Path, mode: str) -> TaskResult:
+            calls.append(env.task_id)
+            for name in env.outputs:
+                (workspace / name).write_text("x", encoding="utf-8")
+            return TaskResult(task_id=env.task_id, status="done", summary="done")
+
+        tasks = [
+            TaskEnvelope("T1", "dev", "a", outputs=["a.py"], spec_ref="REQ-1"),
+            TaskEnvelope("T2", "qa", "b", outputs=["b.py"], depends_on=["T1"], spec_ref="REQ-2"),
+        ]
+        resume = {"tasks": {"T1": {"status": "done", "outputs": ["a.py"], "summary": "上次完成"}}}
+        results = run_plan(
+            self._plan(tasks), executor, self.workspace, self.output, self.events, resume_state=resume
+        )
+        self.assertEqual(calls, ["T2"])
+        self.assertEqual(results[0].status, "done")
+        state = json.loads((self.output / "run-state.json").read_text(encoding="utf-8"))
+        self.assertEqual(state["resumed_tasks"], ["T1"])
+
     def test_gate_reject_triggers_rework(self) -> None:
         calls = {"n": 0}
 
         def executor(env: TaskEnvelope, workspace: Path, mode: str) -> TaskResult:
             calls["n"] += 1
+            (workspace / "a.py").write_text(f"v{calls['n']}", encoding="utf-8")
             return TaskResult(task_id=env.task_id, status="done", summary=f"第 {calls['n']} 版")
 
         decisions = [{"action": "reject", "feedback": "补注释"}, {"action": "approve", "feedback": "通过"}]
@@ -410,6 +448,14 @@ class MainTest(unittest.TestCase):
         report = json.loads((self.output / "test-report.json").read_text(encoding="utf-8"))
         self.assertTrue(report["passed"], report["summary"])
         self.assertTrue((self.output / "final-project" / "wordcount.py").exists())
+
+    def test_plan_snapshots_are_versioned(self) -> None:
+        self.assertEqual(self._run("--dry-run"), 0)
+        self.assertEqual(self._run("--dry-run"), 0)
+        plan = json.loads((self.output / "orchestration-plan.json").read_text(encoding="utf-8"))
+        self.assertEqual(plan["plan_version"], 2)
+        self.assertTrue((self.output / "plan-v1.json").exists())
+        self.assertTrue((self.output / "plan-v2.json").exists())
 
     def test_plan_mode_skips_decompose(self) -> None:
         """--plan：用人工调整后的计划直接执行，不重新评审/分解。"""

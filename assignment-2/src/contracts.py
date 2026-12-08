@@ -141,6 +141,7 @@ class OrchestrationPlan:
     edges: list[dict[str, str]] = field(default_factory=list)
     metrics: dict[str, Any] = field(default_factory=dict)
     run_id: str = ""
+    plan_version: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -153,6 +154,7 @@ class OrchestrationPlan:
             "policies": self.policies,
             "edges": self.edges,
             "metrics": self.metrics,
+            "plan_version": self.plan_version,
         }
 
     @classmethod
@@ -167,6 +169,7 @@ class OrchestrationPlan:
             edges=data.get("edges", []),
             metrics=data.get("metrics", {}),
             run_id=data.get("run_id", ""),
+            plan_version=int(data.get("plan_version") or 0),
         )
 
 

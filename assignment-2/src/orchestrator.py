@@ -303,6 +303,7 @@ class _Runtime:
     duration_s: float = 0.0
     gate_action: str = ""
     fatal: bool = False
+    resumed: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -320,6 +321,7 @@ class _Runtime:
             "feedback": self.feedback,
             "gate_action": self.gate_action,
             "fatal": self.fatal,
+            "resumed": self.resumed,
             "started_at": self.started_at,
             "ended_at": self.ended_at,
             "duration_s": round(self.duration_s, 3),
@@ -362,6 +364,7 @@ def run_plan(
     gate: Optional[Gate] = None,
     final_gate: Optional[FinalGate] = None,
     max_parallel: Optional[int] = None,
+    resume_state: Optional[dict[str, Any]] = None,
 ) -> list[TaskResult]:
     """运行期：按波次并发派发任务，收结果、过人工门、推进状态机。"""
     output_dir = Path(output_dir)
@@ -395,9 +398,33 @@ def run_plan(
     for task_id, runtime in runtimes.items():
         runtime.wave = position.get(task_id, 0)
 
+    # 断点续跑：上一次已经 done 的任务直接沿用结果，不再执行
+    resumed_tasks: list[str] = []
+    if resume_state:
+        previous = (resume_state.get("tasks") or {}) if isinstance(resume_state, dict) else {}
+        for task_id, runtime in runtimes.items():
+            info = previous.get(task_id) or {}
+            if info.get("status") != "done":
+                continue
+            runtime.status = "done"
+            runtime.resumed = True
+            runtime.attempts = int(info.get("attempts") or 1)
+            runtime.outputs = list(info.get("outputs") or runtime.outputs)
+            runtime.summary = info.get("summary") or "（上次运行已完成，续跑跳过）"
+            runtime.model_called = bool(info.get("model_called"))
+            runtime.model = info.get("model")
+            runtime.mode = info.get("mode") or mode
+            runtime.duration_s = float(info.get("duration_s") or 0.0)
+            runtime.gate_action = str(info.get("gate_action") or "")
+            runtime.fatal = bool(info.get("fatal"))
+            runtime.started_at = info.get("started_at")
+            runtime.ended_at = info.get("ended_at")
+            resumed_tasks.append(task_id)
+
     state: dict[str, Any] = {
         "run_id": plan.run_id,
         "spec_id": plan.spec_id,
+        "plan_version": plan.plan_version,
         "status": "running",
         "started_at": _now(),
         "finished_at": None,
@@ -405,6 +432,7 @@ def run_plan(
         "waves": plan.waves,
         "critical_path": plan.critical_path,
         "policies": policies,
+        "resumed_tasks": resumed_tasks,
         "tasks": {},
         "counters": {"done": 0, "failed": 0, "skipped": 0, "retried": 0, "gated": 0},
     }
@@ -424,6 +452,18 @@ def run_plan(
     def emit(**kwargs: Any) -> None:
         with lock:
             event_log.emit(**kwargs)
+
+    if resumed_tasks:
+        emit(
+            stage="orchestrate",
+            actor="resume",
+            action="断点续跑",
+            result="跳过上次已完成的任务：" + ", ".join(resumed_tasks),
+            mode=mode,
+            status="running",
+            resumed=resumed_tasks,
+        )
+        flush()
 
     def run_one(envelope: TaskEnvelope, feedback: str = "") -> TaskResult:
         if feedback:
@@ -495,6 +535,16 @@ def run_plan(
 
     def apply_result(task_id: str, result: TaskResult) -> None:
         runtime = runtimes[task_id]
+        # 证据判定：声称 done 就必须真的留下声明的产出文件（组 2 的“完成由证据判定”）
+        if result.status == "done" and policies.get("verify_outputs", True):
+            declared = [item for item in envelopes[task_id].outputs if item and not item.endswith("/")]
+            missing = [item for item in declared if not (workspace / item).exists()]
+            if missing:
+                result.status = "failed"
+                result.summary = (
+                    f"产物缺失：{', '.join(missing)}（声称完成但没有文件）"
+                    + (f"；原摘要：{result.summary}" if result.summary else "")
+                )
         runtime.ended_at = _now()
         runtime.duration_s += result.duration_s
         runtime.outputs = result.outputs or runtime.outputs

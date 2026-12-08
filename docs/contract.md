@@ -46,6 +46,7 @@
 {
   "spec_id": "对应规格编号",
   "run_id": "20261208-160304-todo-cli",
+  "plan_version": 2,
   "tasks": [
     {
       "task_id": "T1",
