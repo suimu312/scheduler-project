@@ -181,21 +181,129 @@ def register(role: str) -> Callable[[Handler], Handler]:
     return decorator
 
 
-def _content_for(filename: str, env: TaskEnvelope) -> str:
+GENERIC_MODULE = '''"""{description}
+
+规格引用：{spec_ref}　任务：{task_id}
+本文件由作业 2 的执行智能体生成，是可直接运行的命令行骨架：
+--help 能列出参数，--json 输出结构化结果，方便被集成与测试。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+
+
+def run(inputs: list[str] | None = None) -> dict:
+    """处理入口：把输入整理成结构化结果，测试与 CLI 共用。"""
+    return {{
+        "task": {task_id!r},
+        "role": {role!r},
+        "spec_ref": {spec_ref!r},
+        "inputs": list(inputs or []),
+    }}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description={summary!r})
+    parser.add_argument("--json", action="store_true", help="以 JSON 输出结果")
+    parser.add_argument("inputs", nargs="*", help="输入参数")
+    args = parser.parse_args(argv)
+    payload = run(args.inputs)
+    if args.json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+    else:
+        print(f"[{{payload['task']}}] {{payload['spec_ref']}} 骨架就绪，输入 {{len(payload['inputs'])}} 项")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+'''
+
+GENERIC_TEST = '''"""冒烟测试：{module} 能被导入，入口能跑通。"""
+
+from __future__ import annotations
+
+import importlib
+import unittest
+
+MODULE = "{module}"
+
+
+class SmokeTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.module = importlib.import_module(MODULE)
+
+    def test_has_entry(self) -> None:
+        self.assertTrue(callable(getattr(self.module, "main", None)))
+
+    def test_main_returns_zero(self) -> None:
+        self.assertEqual(self.module.main([]), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
+'''
+
+GENERIC_README = '''# {title}
+
+由作业 2 的编排器与智能体自动生成的可运行成果。
+
+## 文件
+
+{files}
+
+## 运行
+
+```bash
+python {entry} --help
+python {entry} --json
+```
+
+## 测试
+
+```bash
+python -m unittest discover -p "test_*.py"
+```
+'''
+
+
+def _is_todo_project(workspace: Path | None, env: TaskEnvelope) -> bool:
+    """当前工作区是不是那个待办示例；是才用 todo 专用模板。"""
+    if any(Path(name).name.lower() == "todo.py" for name in env.outputs):
+        return True
+    return bool(workspace and (Path(workspace) / "todo.py").exists())
+
+
+def _module_of_test(filename: str) -> str:
+    stem = Path(filename).stem
+    return stem[5:] if stem.lower().startswith("test_") else stem
+
+
+def _content_for(filename: str, env: TaskEnvelope, workspace: Path | None = None) -> str:
     name = filename.lower()
-    if name.startswith("test_") and name.endswith(".py"):
-        return TEST_PY
+    is_todo = _is_todo_project(workspace, env)
     if name == "todo.py":
         return TODO_PY
+    if name.startswith("test_") and name.endswith(".py"):
+        # 待办示例的测试写死了 todo 的接口，只有工作区里真有 todo.py 时才用
+        return TEST_PY if is_todo else GENERIC_TEST.format(module=_module_of_test(filename))
     if name == "readme.md":
-        return README_MD
-    return (
-        '"""由智能体生成的模块。"""\n\n'
-        f"TASK_ID = {json.dumps(env.task_id)}\n"
-        f"ROLE = {json.dumps(env.role)}\n"
-        f"SPEC_REF = {json.dumps(env.spec_ref)}\n\n"
-        "def run():\n"
-        f"    return {json.dumps(env.description)}\n"
+        if is_todo:
+            return README_MD
+        return GENERIC_README.format(
+            title=env.description[:40] or env.task_id,
+            files="\n".join(f"- `{item}`" for item in env.outputs) or "- （待补）",
+            entry=f"{_module_of_test(env.outputs[0])}.py" if env.outputs else "main.py",
+        )
+    return GENERIC_MODULE.format(
+        description=(env.description or "模块骨架").replace('"', "'")[:120],
+        spec_ref=env.spec_ref,
+        task_id=env.task_id,
+        role=env.role,
+        summary=(env.description or env.task_id)[:60].replace('"', "'"),
     )
 
 
@@ -236,7 +344,7 @@ REQUIRED_SYMBOLS: dict[str, tuple[str, ...]] = {
 
 
 def _validate_content(
-    filename: str, content: str, workspace: Optional[Path] = None
+    filename: str, content: str, workspace: Optional[Path] = None, env: Optional[TaskEnvelope] = None
 ) -> Optional[str]:
     """返回 None 表示通过，否则返回失败原因。"""
     if not content.strip():
@@ -252,6 +360,17 @@ def _validate_content(
         for symbol in REQUIRED_SYMBOLS.get(name, ()):
             if symbol not in content:
                 return f"缺少必需结构：{symbol}"
+        # 非待办项目：测试文件要能被 unittest 发现，主模块要有命令行入口
+        if name.startswith("test_") and name not in REQUIRED_SYMBOLS:
+            if "unittest" not in content:
+                return "测试文件没有使用 unittest"
+            if "def test_" not in content:
+                return "测试文件里没有 test_ 开头的方法"
+        if not name.startswith("test_") and name not in CONTRACT_FUNCTIONS and name.endswith(".py"):
+            # 只对任务的入口文件要求 main()，辅助模块可以只提供函数
+            is_entry = env is None or not env.outputs or Path(env.outputs[0]).name.lower() == name
+            if is_entry and "def main" not in content:
+                return "模块缺少 main() 命令行入口"
         # 主模块的公开函数必须与契约一致（测试模板按这些名字调用）
         defined = {
             node.name
@@ -296,6 +415,37 @@ def _build_prompt(filename: str, env: TaskEnvelope, workspace: Optional[Path] = 
         if peers
         else ""
     )
+    name = filename.lower()
+
+    # 待办示例是固定契约，单独给死接口；其它规格一律按任务信封生成，不预设业务
+    if name == "todo.py":
+        specifics = (
+            "4. 待办工具的主模块固定叫 todo.py，数据用同目录 todos.json 持久化；"
+            "必须定义这五个顶层函数且签名如下（测试会按这些名字调用，改名会导致校验失败）：\n"
+            "   - add(title: str, priority: str = 'normal') -> dict  返回含 title/priority/done 的字典\n"
+            "   - list_all() -> list[dict]  返回所有待办\n"
+            "   - mark_done(item_id) -> dict | None  标记完成\n"
+            "   - delete(item_id) -> bool  删除，成功返回 True\n"
+            "   - main() -> int  命令行入口，支持 add/list/done/delete 四个子命令\n"
+        )
+    elif name.startswith("test_") and name.endswith(".py"):
+        module = _module_of_test(filename)
+        specifics = (
+            f"4. 这是测试文件，必须用 import {module} 引用同目录的主模块 {module}.py"
+            "（名字以工作区里真实存在的文件为准，不要写不存在的模块名）。\n"
+            "5. 用标准库 unittest 写，类名任意但方法名必须以 test_ 开头，"
+            "覆盖任务描述里要求的行为，必须能被 unittest discover 发现并通过。\n"
+        )
+    elif name.endswith(".py"):
+        specifics = (
+            f"4. 这是可独立运行的 Python 3 模块，文件名就是 {filename}；"
+            "必须提供 main(argv=None) -> int 命令行入口，用 argparse 定义参数，"
+            "只用标准库，不要依赖第三方包。\n"
+            "5. 文件要能被同目录的测试 import，模块级不要有副作用代码（只在 __main__ 里跑 main）。\n"
+        )
+    else:
+        specifics = "4. 这是项目说明文档，用 Markdown 写，包含运行命令与测试命令。\n"
+
     return (
         f"你是代码生成智能体。请为一个多智能体项目生成单个文件：{filename}。\n\n"
         f"任务编号：{env.task_id}\n"
@@ -308,17 +458,8 @@ def _build_prompt(filename: str, env: TaskEnvelope, workspace: Optional[Path] = 
         "严格要求：\n"
         "1. 只输出这个文件的完整内容，不要解释、前言或 markdown 代码块标记。\n"
         "2. 从第一行开始就是源码/正文，到文件末尾结束。\n"
-        "3. Python 文件必须能被 Python 3 解析，并实现任务描述要求的函数和命令行入口。\n"
-        "4. 待办工具的主模块固定叫 todo.py，数据用同目录 todos.json 持久化；"
-        "必须定义这五个顶层函数且签名如下（测试会按这些名字调用，改名会导致校验失败）：\n"
-        "   - add(title: str, priority: str = 'normal') -> dict  返回含 title/priority/done 的字典\n"
-        "   - list_all() -> list[dict]  返回所有待办\n"
-        "   - mark_done(item_id) -> dict | None  标记完成\n"
-        "   - delete(item_id) -> bool  删除，成功返回 True\n"
-        "   - main() -> int  命令行入口，支持 add/list/done/delete 四个子命令\n"
-        "5. 测试文件固定叫 test_t2.py，必须用 import todo 或 from todo import ... "
-        "引用主模块（不要写不存在的模块名），并覆盖添加、列表、完成、删除四个流程，"
-        "必须能被 unittest discover 发现并通过。"
+        "3. Python 文件必须能被 Python 3 解析，实现任务描述要求的功能。\n"
+        + specifics
     )
 
 
@@ -326,7 +467,7 @@ def _generate_content(
     filename: str, env: TaskEnvelope, mode: str, workspace: Optional[Path] = None
 ) -> tuple[str, bool, Optional[str], Optional[str]]:
     """返回 (文件内容, 是否真实调用模型, 模型名, 失败原因)。"""
-    template = _content_for(filename, env)
+    template = _content_for(filename, env, workspace)
     if mode != "live":
         return template, False, None, None
 
@@ -343,7 +484,7 @@ def _generate_content(
         return template, False, None, None
 
     content = _strip_code_fence(response.text)
-    error = _validate_content(filename, content, workspace)
+    error = _validate_content(filename, content, workspace, env)
     if error:
         return template, True, response.model, f"模型生成未通过校验（{error}），已回退模板"
     return content, True, response.model, None
