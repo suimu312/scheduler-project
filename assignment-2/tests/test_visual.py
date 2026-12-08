@@ -15,6 +15,22 @@ sys.path.insert(0, str(ROOT / "assignment-2" / "visual"))
 from engine import VisualEngine  # noqa: E402
 
 
+def _read_state(path: Path, attempts: int = 25, delay: float = 0.02) -> dict:
+    """读 state.json。
+
+    Windows 上写侧用 os.replace 换文件，读者可能正好撞上换名瞬间拿到 PermissionError；
+    这属于正常的并发窗口，重试即可，不该判为功能缺陷。
+    """
+    last: Exception | None = None
+    for _ in range(attempts):
+        try:
+            return json.loads(Path(path).read_text(encoding="utf-8"))
+        except (PermissionError, json.JSONDecodeError) as exc:  # 换名中 / 还没写完
+            last = exc
+            time.sleep(delay)
+    raise AssertionError(f"state.json 连续 {attempts} 次读不到：{last}")
+
+
 def _wait(engine: VisualEngine, statuses, timeout: float = 60.0):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -56,7 +72,7 @@ class VisualEngineTest(unittest.TestCase):
         seen_running = False
         deadline = time.monotonic() + 40
         while time.monotonic() < deadline:
-            saved = json.loads((Path(self.tmp.name) / "state.json").read_text(encoding="utf-8"))
+            saved = _read_state(Path(self.tmp.name) / "state.json")
             if any(s["status"] == "running" for s in saved["stages"]):
                 seen_running = True
                 break
