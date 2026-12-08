@@ -111,6 +111,17 @@ class ReviewTest(unittest.TestCase):
         self.assertTrue(report["model_called"])
         self.assertIn("rules+llm", report["reviewer"])
 
+    def test_live_without_model_response_falls_back_to_rules(self) -> None:
+        """live 模式但模型没返回结果时，报告要老实写 offline + 规则评审。"""
+        client = FakeClient("{}")
+        client.call = lambda *a, **k: type("R", (), {"called": False, "text": "", "model": None})()
+        report = review_spec(_sample(), mode="live", client=client)
+        self.assertEqual(report["conclusion"], "go")
+        self.assertFalse(report["model_called"])
+        self.assertEqual(report["mode"], "offline")
+        self.assertEqual(report["requested_mode"], "live")
+        self.assertTrue(any(item["code"] == "llm_unavailable" for item in report["findings"]))
+
 
 class DecomposeTest(unittest.TestCase):
     def test_rule_tasks_build_parallel_waves(self) -> None:

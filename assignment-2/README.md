@@ -161,24 +161,58 @@ B 侧细节以 `src/agents/registry.py` 文件头注释为准。
 
 ## 五、大模型接入
 
-两侧可以接不同模型，都走 `shared/llm/`：
+分工文档第 6 节要求「至少一人接，推荐两人都接」：**A 接规划/评审模型，B 接执行/编码模型**。
+两侧都走 `shared/llm/` 同一个封装，只是环境变量不同：
 
-- **A 侧**（评审 / 分解）：`LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL`；
-- **B 侧**（代码生成）：`LLM_EXEC_API_KEY` / `LLM_EXEC_BASE_URL` / `LLM_EXEC_MODEL`，没配回退 `LLM_*`。
+| 侧 | 用途 | 环境变量 | 没配时 |
+|---|---|---|---|
+| A | 规格评审、任务分解 | `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` | 自动 `offline`，走规则评审 + 规则分解 |
+| B | 智能体执行、代码生成 | `LLM_EXEC_API_KEY` / `LLM_EXEC_BASE_URL` / `LLM_EXEC_MODEL` | 回退到 `LLM_*`，仍然没有就 `offline` 用模板 |
 
-千问（阿里云百炼）示例，写进仓库根 `.env`（已 gitignore）：
+### 接千问（阿里云百炼）三步
+
+1. 打开 [百炼控制台](https://bailian.console.aliyun.com/) → 开通 → 「API-KEY」页创建一个 key；
+2. 在仓库根目录新建 `.env`（已被 `.gitignore` 排除，**不要提交**），内容：
 
 ```env
+# A 侧：规格评审 / 任务分解
 LLM_API_KEY=sk-你的key
 LLM_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
 LLM_MODEL=qwen-plus
+
+# B 侧：代码生成（与 A 用不同模型也可以，比如 qwen-turbo）
 LLM_EXEC_API_KEY=sk-你的key
 LLM_EXEC_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
 LLM_EXEC_MODEL=qwen-plus
 ```
 
-两侧**独立判定**模式：只有 B 侧有 key 时，`--mode live` 会显示 `A侧规划=offline B侧执行=live`，照样出真实成果。
-所有 key 只从环境变量 / `.env` 读，不入库；调用都写进事件流并标 `live / offline`。
+3. 自检（不装第三方包，只看配置和连通性）：
+
+```bash
+python assignment-2/tools/check_llm.py          # 两侧都测
+python assignment-2/tools/check_llm.py --json   # 顺带测 JSON 模式（评审/分解要用）
+```
+
+> 免费额度：百炼新用户按模型发放免费 token（常见是每个模型 100 万，**有效期 90 天**，
+> 从开通/模型发布起算），具体以控制台「模型用量 → 免费额度」为准。
+> 我们一次全链路大约几千 token，演练几十次也用不完。
+
+### 怎么确认「真的调到了模型」
+
+跑 `python assignment-2/src/main.py --mode live`，看三个地方：
+
+1. 终端第一行：`A侧规划=live  B侧执行=live`；
+2. `outputs/review-report.json`：`reviewer` 变成 `rules+llm`、`model_called: true`、`model` 是真实模型名；
+3. `outputs/task-list.json`：`source` 是 `llm`（不是 `rule`），`outputs/task-results/*.json` 里 `model_called: true`。
+
+### 模型不给力时会怎样（答辩要能说清）
+
+- 评审模型输出不是合法 JSON / 调用失败 → `review-report.json` 里 `mode` 会老实写 `offline`，
+  `findings` 里有一条 `llm_unavailable`，流程退回规则评审继续；
+- 分解模型连续两版没通过六条校验 → `task-list.json` 的 `source` 写成 `rule（模型连续两版未通过校验，回退规则分解）`，
+  不会把坏计划塞进编排器；
+- 也就是说：**模型是增强项，不是单点故障**。这也是分工文档「至少一人接」能成立的原因。
+
 
 ---
 
@@ -216,10 +250,10 @@ LLM_EXEC_MODEL=qwen-plus
 python -m unittest discover -s assignment-2/tests -p "test_*.py" -v
 ```
 
-43 个用例，覆盖：
+44 个用例，覆盖：
 
 - 契约结构往返；
-- 评审：go / no-go / REQ 编号缺失 / 编号重复 / 模型评审能否决；
+- 评审：go / no-go / REQ 编号缺失 / 编号重复 / 模型评审能否决 / 模型没响应时回退规则并如实标 offline；
 - 分解：规则依赖与波次、产出文件从需求文本提取、覆盖矩阵、未覆盖需求报错、模型输出不合法回退规则；
 - 编排计划：拓扑波次、加权关键路径、边与指标、波次违反依赖、成环路径、任务号重复；
 - 运行期：失败重试后成功、失败跳过下游、超时标记失败、人工门驳回返工后再通过、needs_human 自动放行、run-state 落盘；

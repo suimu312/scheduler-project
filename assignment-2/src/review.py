@@ -264,6 +264,10 @@ def review_spec(
             findings.append(_finding("llm_suggestion", "info", str(item)))
         if model_review["conclusion"] == "no-go" and not any(f["severity"] == "blocker" for f in findings):
             findings.append(_finding("llm_no_go", "blocker", "模型评审判定不可进入拆解"))
+    elif mode == "live":
+        findings.append(
+            _finding("llm_unavailable", "info", "模型评审没有返回可用结果，已退回规则评审")
+        )
 
     gaps = [f["message"] for f in findings if f["severity"] == "blocker"]
     ambiguities = [f["message"] for f in findings if f["code"] in ("no_requirement_id", "llm_ambiguity")]
@@ -295,7 +299,9 @@ def review_spec(
         "reviewer": reviewer,
         "model_called": model_called,
         "model": model,
-        "mode": mode,
+        # mode 记的是「实际有没有调到模型」；requested_mode 记的是调用方要的模式
+        "mode": "live" if model_called else "offline",
+        "requested_mode": mode,
         "checked_at": now_iso(),
         "summary": summary,
     }
