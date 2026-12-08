@@ -109,47 +109,59 @@ if __name__ == "__main__":
     raise SystemExit(main())
 '''
 
-TEST_PY = '''"""todo.py 的自动化测试：覆盖添加、列表、完成、删除。"""
+TEST_PY = '''"""todo.py 的自动化测试：覆盖添加、列表、完成、删除。
+
+用例之间彻底隔离：每个用例把被测模块复制到独立临时目录并从那里加载，
+不依赖模块内部的存储变量名（模型生成的实现可能叫 STORE，也可能叫 TODOS_FILE），
+这样无论 todo.py 是模板还是模型生成的，这套测试都能真实跑起来。
+"""
 
 from __future__ import annotations
 
 import importlib.util
+import os
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
 
 MODULE_PATH = Path(__file__).with_name("todo.py")
-_spec = importlib.util.spec_from_file_location("todo_under_test", MODULE_PATH)
-todo = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(todo)
 
 
 class TodoTest(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
-        todo.STORE = Path(self._tmp.name) / "todos.json"
+        self.dir = Path(self._tmp.name)
+        self._cwd = Path.cwd()
+        module_copy = self.dir / "todo.py"
+        shutil.copy2(MODULE_PATH, module_copy)
+        _spec = importlib.util.spec_from_file_location("todo_under_test", module_copy)
+        self.todo = importlib.util.module_from_spec(_spec)
+        _spec.loader.exec_module(self.todo)
+        os.chdir(self.dir)  # 兜住按工作目录落盘的实现
 
     def tearDown(self) -> None:
+        os.chdir(self._cwd)
         self._tmp.cleanup()
 
     def test_add_and_list(self) -> None:
-        item = todo.add("写报告", "high")
+        item = self.todo.add("写报告", "high")
         self.assertEqual(item["title"], "写报告")
         self.assertEqual(item["priority"], "high")
-        self.assertEqual(len(todo.list_all()), 1)
+        self.assertEqual(len(self.todo.list_all()), 1)
 
     def test_done_and_delete(self) -> None:
-        item = todo.add("任务一")
-        done = todo.mark_done(item["id"])
+        item = self.todo.add("任务一")
+        done = self.todo.mark_done(item["id"])
         self.assertIsNotNone(done)
         self.assertTrue(done["done"])
-        self.assertTrue(todo.delete(item["id"]))
-        self.assertEqual(todo.list_all(), [])
+        self.assertTrue(self.todo.delete(item["id"]))
+        self.assertEqual(self.todo.list_all(), [])
 
     def test_missing_item(self) -> None:
         """完成/删除不存在的 ID：返回空，不抛异常。"""
-        self.assertIsNone(todo.mark_done(999))
-        self.assertFalse(todo.delete(999))
+        self.assertIsNone(self.todo.mark_done(999))
+        self.assertFalse(self.todo.delete(999))
 
 
 if __name__ == "__main__":
@@ -465,9 +477,60 @@ def _behavior_probe(filename: str, content: str, workspace: Optional[Path] = Non
         except subprocess.TimeoutExpired:
             return "行为探针超时（60s）"
         if proc.returncode == 0 and "PROBE-OK" in (proc.stdout or ""):
+            # 函数层没问题，再确认命令行入口真的被执行（缺 __main__ 守卫时命令会静默什么都不做）
+            if filename.lower() == "todo.py":
+                cli = subprocess.run(
+                    [sys.executable, str(target), "list"],
+                    cwd=str(tmp_path),
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                )
+                if cli.returncode != 0:
+                    return f"命令行入口退出码 {cli.returncode}：{(cli.stderr or '').strip()[:200]}"
+                if not (cli.stdout or "").strip():
+                    return "命令行入口没有任何输出，main() 可能没被 __main__ 守卫调用"
             return None
         detail = ((proc.stdout or "") + (proc.stderr or "")).strip().splitlines()
         return "行为探针未通过：" + (" / ".join(detail[-3:])[:300] if detail else f"退出码 {proc.returncode}")
+
+
+def _test_file_probe(filename: str, content: str, workspace: Optional[Path] = None) -> Optional[str]:
+    """生成的测试文件必须在当前工作区真跑一遍；跑不通说明它引用了不存在的接口。"""
+    if not filename.lower().startswith("test_") or not filename.lower().endswith(".py"):
+        return None
+    import shutil
+    import subprocess
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="a2-testprobe-") as tmp:
+        tmp_path = Path(tmp)
+        if workspace and Path(workspace).exists():
+            for item in Path(workspace).glob("*.py"):
+                if item.name != filename:
+                    shutil.copy2(item, tmp_path / item.name)
+        (tmp_path / filename).write_text(content, encoding="utf-8")
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-m", "unittest", Path(filename).stem],
+                cwd=str(tmp_path),
+                capture_output=True,
+                text=True,
+                timeout=180,
+            )
+        except subprocess.TimeoutExpired:
+            return "测试执行超时（180s）"
+        if proc.returncode == 0:
+            return None
+        lines = ((proc.stderr or "") + (proc.stdout or "")).strip().splitlines()
+        return "测试跑不通：" + (" / ".join(lines[-4:])[:400] if lines else f"退出码 {proc.returncode}")
+
+
+def _probe_content(filename: str, content: str, workspace: Optional[Path] = None) -> Optional[str]:
+    """当前文件需要通过的运行时检查（代码看行为，测试看能否真跑）。"""
+    return _behavior_probe(filename, content, workspace) or _test_file_probe(
+        filename, content, workspace
+    )
 
 
 
@@ -508,6 +571,13 @@ def _validate_content(
         for func in CONTRACT_FUNCTIONS.get(name, ()):
             if func not in defined:
                 return f"缺少契约函数 {func}()，已回退模板保证集成可用"
+        # 有 main() 但没被调用，命令行跑起来什么都不会发生（退出码还是 0，很容易漏）
+        if (
+            "def main" in content
+            and "__main__" not in content
+            and not name.startswith("test_")
+        ):
+            return "缺少 if __name__ == \"__main__\" 调用入口，命令行执行不会生效"
         # 测试文件 import 的本地模块必须在工作区真实存在，否则集成必失败
         if name.startswith("test_") and workspace:
             stems = {p.stem for p in Path(workspace).glob("*.py")} | {Path(filename).stem}
@@ -529,6 +599,64 @@ _STDLIB = {
     "typing", "datetime", "shutil", "subprocess", "collections", "functools",
     "itertools", "math", "random", "string", "csv", "argparse", "dataclasses",
 }
+
+
+def _spec_context(workspace: Optional[Path] = None, limit: int = 12) -> str:
+    """把本轮设计规格的标题/目标/需求塞进提示词，避免模型凭空想象业务（比如把 CLI 工具写成微服务）。"""
+    if not workspace:
+        return ""
+    candidates = [Path(workspace).parent / "input-spec.json", Path(workspace) / "input-spec.json"]
+    spec_path = next((p for p in candidates if p.exists()), None)
+    if spec_path is None:
+        return ""
+    try:
+        spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return ""
+    if not isinstance(spec, dict):
+        return ""
+    requirements = [str(item) for item in (spec.get("requirements") or [])][:limit]
+    lines = [
+        "\n\n项目背景（来自本轮设计规格，必须贴合它，不要自行发明无关的系统）：",
+        f"- 项目：{spec.get('title') or spec.get('spec_id') or '（未命名）'}",
+        f"- 目标：{spec.get('goal') or '（未填写）'}",
+    ]
+    if requirements:
+        lines.append("- 需求清单：")
+        lines.extend(f"  {item}" for item in requirements)
+    return "\n".join(lines) + "\n"
+
+
+def _doc_guidance(role: str, filename: str) -> str:
+    """文档类产出的写法要求：必须贴着规格里的真实项目写，不许套通用技术栈模板。"""
+    common = (
+        "\n\n文档必须围绕「项目背景」里那个具体项目来写，不要写与本项目无关的技术栈"
+        "（微服务、网关、数据库集群、消息队列等），除非需求里明确要求；"
+        "所有命令、文件名、数据字段都要和这个项目的实际交付物一致，"
+        "正文里必须出现规格里列出的真实产出文件名（例如 todo.py、todos.json 这类），不能只写抽象概念。\n"
+    )
+    if role == "analyst":
+        return (
+            "4. 这是需求规格说明，用 Markdown 写，包含：功能点清单（每条对应一条 REQ）、"
+            "每个功能的输入/输出与边界、可验证的验收口径（写成能照着测的步骤）。" + common
+        )
+    if role == "architect":
+        return (
+            "4. 这是架构说明，用 Markdown 写，包含：模块/文件划分（与交付物文件名一致）、"
+            "数据结构（如 JSON 存储的字段与类型）、函数接口签名、异常与边界处理。"
+            "控制在几十行，讲清楚怎么实现，不要堆概念。" + common
+        )
+    if role == "reviewer":
+        return (
+            "4. 这是使用说明，用 Markdown 写，包含：环境要求、安装步骤、各子命令用法与示例、"
+            "如何跑测试、常见问题。" + common
+        )
+    if role == "delivery":
+        return (
+            "4. 这是交付清单，用 Markdown 写，包含：交付文件列表及用途、验收对照表"
+            "（需求 → 实现 → 怎么验证）、干净环境复验步骤。" + common
+        )
+    return "4. 这是项目文档，用 Markdown 写，包含运行命令与测试命令。" + common
 
 
 def _build_prompt(filename: str, env: TaskEnvelope, workspace: Optional[Path] = None) -> str:
@@ -572,10 +700,11 @@ def _build_prompt(filename: str, env: TaskEnvelope, workspace: Optional[Path] = 
             "5. 文件要能被同目录的测试 import，模块级不要有副作用代码（只在 __main__ 里跑 main）。\n"
         )
     else:
-        specifics = "4. 这是项目说明文档，用 Markdown 写，包含运行命令与测试命令。\n"
+        specifics = _doc_guidance(env.role, filename)
 
     return (
-        f"你是代码生成智能体。请为一个多智能体项目生成单个文件：{filename}。\n\n"
+        f"你是代码生成智能体。请为一个多智能体项目生成单个文件：{filename}。\n"
+        f"{_spec_context(workspace)}\n"
         f"任务编号：{env.task_id}\n"
         f"角色：{env.role}\n"
         f"任务描述：{env.description}\n"
@@ -614,7 +743,7 @@ def _generate_content(
     content = _strip_code_fence(response.text)
     error = _validate_content(filename, content, workspace, env)
     if error is None:
-        error = _behavior_probe(filename, content, workspace)
+        error = _probe_content(filename, content, workspace)
     if error:
         fixed = _regenerate_with_feedback(filename, env, workspace, content, error)
         if fixed is not None:
@@ -641,6 +770,12 @@ def _regenerate_with_feedback(
             "- delete(item_id) 必须真的把条目从存储中移除，之后 list_all() 查不到；\n"
             "- main() 提供 add / list / done / delete 四个命令行子命令。"
         )
+    elif filename.lower().startswith("test_"):
+        contract_hint = (
+            "\n\n测试只能调用被测模块里真实存在的函数：add(title, priority='normal')、"
+            "list_all()、mark_done(item_id)、delete(item_id)，不要自造 clear_todos 之类的辅助函数；"
+            "每个用例开始前用唯一标题或临时工作目录隔离数据，避免用例之间互相干扰。"
+        )
     prompt = (
         _build_prompt(filename, env, workspace)
         + contract_hint
@@ -663,7 +798,7 @@ def _regenerate_with_feedback(
     candidate = _strip_code_fence(response.text)
     if _validate_content(filename, candidate, workspace, env):
         return None
-    if _behavior_probe(filename, candidate, workspace):
+    if _probe_content(filename, candidate, workspace):
         return None
     return candidate
 

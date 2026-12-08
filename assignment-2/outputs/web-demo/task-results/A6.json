@@ -8,5 +8,7 @@
   "model": "qwen-plus",
   "mode": "live",
   "feedback": "",
-  "summary": "交付智能体(delivery) 完成 1 个产物：DELIVERY.md；模型真实生成，模型=qwen-plus"
+  "summary": "交付智能体(delivery) 完成 1 个产物：DELIVERY.md；模型真实生成，模型=qwen-plus",
+  "attempts": 1,
+  "duration_s": 0.0
 }

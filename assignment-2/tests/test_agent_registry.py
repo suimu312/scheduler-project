@@ -66,6 +66,10 @@ def delete(item_id):
 
 def main():
     print("model generated")
+
+
+if __name__ == "__main__":
+    main()
 '''
 
 # 逻辑错（delete 只标记不删除）：静态检查全过，只有行为探针能拦下
@@ -182,6 +186,17 @@ class T2(unittest.TestCase):
             result = registry.dispatch(env, self.workspace, mode="live")
         self.assertTrue(result.model_called)
         self.assertNotIn("回退模板", result.summary)
+
+    def test_missing_main_guard_is_rejected(self) -> None:
+        """有 main() 没有 __main__ 守卫：命令行跑起来静默退出，必须拦下。"""
+        no_guard = MODEL_TODO.replace(
+            '\n\nif __name__ == "__main__":\n    main()\n', "\n"
+        )
+        with patch.object(registry, "_execution_client", return_value=FakeClient(no_guard)):
+            result = registry.dispatch(self.env, self.workspace, mode="live")
+        self.assertIn("__main__", result.summary)
+        content = (self.workspace / "todo.py").read_text(encoding="utf-8")
+        self.assertIn('if __name__ == "__main__"', content)
 
     def test_model_logic_bug_is_caught_by_probe_and_fixed_on_retry(self) -> None:
         """模型把 delete 写成只标记：静态检查看不出，行为探针拦下并让它自己修好。"""

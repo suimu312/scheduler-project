@@ -32,3 +32,7 @@ runs/
 # 工作台每次运行的产物（随时可重跑，不入库）
 assignment-2/outputs/workbench/
 assignment-2/outputs/ui-run/
+
+# 演示跑的中间工作区（封存后的成果在 deliverables/，这里不入库）
+assignment-2/outputs/web-demo/workspace/
+assignment-2/outputs/web-demo/final-project/

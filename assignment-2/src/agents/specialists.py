@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import os
@@ -21,7 +20,7 @@ if _SRC not in sys.path:
 
 from contracts import TaskEnvelope, TaskResult  # noqa: E402
 from agents.registry import (  # noqa: E402
-    register, _execution_client, _strip_code_fence, _execute as _base_execute,
+    register, _execute as _base_execute, _generate_content,
 )
 
 # 角色 → 显示名，写进产物和事件，作业 3 能看出是哪个智能体在干活
@@ -36,28 +35,6 @@ ROLE_LABELS: dict[str, str] = {
     "integrator": "集成智能体",
     "delivery": "交付智能体",
 }
-
-
-def _template(filename: str, env: TaskEnvelope, role: str) -> str:
-    label = ROLE_LABELS.get(role, role)
-    if filename.lower().endswith(".md"):
-        return (
-            f"# {label}任务产出：{env.task_id}\n\n"
-            f"- 角色：{label}（{role}）\n"
-            f"- 规格引用：{env.spec_ref}\n"
-            f"- 任务描述：{env.description}\n"
-            f"- 验收标准：{json.dumps(env.acceptance, ensure_ascii=False)}\n\n"
-            "## 交付说明\n\n"
-            "本文件由对应智能体生成，作为流水线该阶段的独立产物。\n"
-        )
-    return (
-        f'"""由 {label} 生成的模块。"""\n\n'
-        f"TASK_ID = {json.dumps(env.task_id)}\n"
-        f"ROLE = {json.dumps(role)}\n"
-        f"SPEC_REF = {json.dumps(env.spec_ref)}\n\n"
-        "def run():\n"
-        f"    return {json.dumps(env.description)}\n"
-    )
 
 
 def _run_specialist(
@@ -83,27 +60,31 @@ def _run_specialist(
     written: list[str] = []
     called = False
     model = None
+    reasons: list[str] = []
 
     for filename in filenames:
         target = workspace / filename
         target.parent.mkdir(parents=True, exist_ok=True)
-        content = _template(filename, env, role)
-        if mode == "live":
-            try:
-                response = _execution_client("live").call(
-                    f"你是{label}，请完成这个任务并给出交付内容（只输出正文）：\n"
-                    f"任务：{env.description}\n规格引用：{env.spec_ref}\n"
-                    f"验收：{json.dumps(env.acceptance, ensure_ascii=False)}",
-                    system="你是严谨的项目交付智能体，只输出交付正文。",
-                )
-                if response.called and response.text.strip():
-                    content = _strip_code_fence(response.text)
-                    called = True
-                    model = response.model
-            except Exception:
-                pass  # 模型不可用时用模板，保证流程不断
+        # 文档也走 registry 的统一生成流程：带项目背景、按角色给写法要求、
+        # 校验不通过就带错误让模型改一版，仍不行才用模板兜底。
+        content, called_one, model_one, error = _generate_content(
+            filename, env, mode, workspace
+        )
+        if called_one:
+            called = True
+            model = model_one or model
+        if error:
+            reasons.append(f"{filename}: {error}")
         target.write_text(content, encoding="utf-8")
         written.append(filename)
+
+    summary = f"{label}({role}) 完成 {len(written)} 个产物：" + ", ".join(written)
+    if called:
+        summary += f"；模型真实生成，模型={model}"
+    else:
+        summary += "；离线模板产出"
+    if reasons:
+        summary += "；" + "；".join(reasons[:2])
 
     return TaskResult(
         task_id=env.task_id,
@@ -112,11 +93,7 @@ def _run_specialist(
         model_called=called,
         model=model,
         mode=mode,
-        summary=(
-            f"{label}({role}) 完成 {len(written)} 个产物："
-            + ", ".join(written)
-            + (f"；模型真实生成，模型={model}" if called else "；离线模板产出")
-        ),
+        summary=summary,
     )
 
 

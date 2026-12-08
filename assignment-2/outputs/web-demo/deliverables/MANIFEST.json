@@ -1,37 +1,37 @@
 {
-  "generated_at": "2026-12-08T20:40:56+08:00",
+  "generated_at": "2026-12-08T22:42:09+08:00",
   "source": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\web-demo\\final-project",
   "file_count": 6,
   "files": [
     {
       "path": "analysis.md",
-      "bytes": 1402,
-      "sha256": "e5811c4bcc8eb4d57ef7a7f2abe4aca17f0e6e6934b8f259865fbb37b6ddc8d5"
+      "bytes": 274,
+      "sha256": "a0e88aa9b6b59724ebfd6b4f7e0722d89f18f35ff7380d7f25d3ecb3b9a1de41"
     },
     {
       "path": "architecture.md",
-      "bytes": 3692,
-      "sha256": "57c6217bbb9205c2cfb53c1109207724f24b1d39c999ff54d084034606ddac13"
+      "bytes": 2173,
+      "sha256": "69486fcb4b6ff9b0b810967a47b4f8202d36ee78da68d6f76a511a8ea663a945"
     },
     {
       "path": "DELIVERY.md",
-      "bytes": 1468,
-      "sha256": "687d167bdad0a0aa7f7cc233a4c33a4547b4612eef0c20a3ddd2b8a418fa2982"
+      "bytes": 4628,
+      "sha256": "3b3e735081587b0461122569cea6f9d892fc4252cbbd3ba662cb3228915b353b"
     },
     {
       "path": "README.md",
-      "bytes": 1010,
-      "sha256": "c00f91678b977ab620d670cce5baf2d83d7cab3e2caf56c9d4437af6ad8e9e0e"
+      "bytes": 2764,
+      "sha256": "f932f3c2a394078be9f84f7d066a608f4f1a4bcb536156cb0495b220f49bc2de"
     },
     {
       "path": "test_T4.py",
-      "bytes": 3241,
-      "sha256": "de60d9ae75bd7fa779f2afea1efb2d2167665dabfb2fa22c9e464adc3c740704"
+      "bytes": 2083,
+      "sha256": "8f7cc62f1df891597987a304b8296cd1757cc26c9a8db7fc1cf61d4e70876f67"
     },
     {
       "path": "todo.py",
-      "bytes": 3559,
-      "sha256": "164785fce3244d366af847d1d15bb2b0d6a97f8d95523240a0262bb91bd27e4f"
+      "bytes": 3619,
+      "sha256": "6555871378fa8f55eec18ecd366285a193b8b105e3256dc16b2d8128a7489897"
     }
   ]
 }

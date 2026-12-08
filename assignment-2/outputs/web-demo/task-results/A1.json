@@ -4,9 +4,11 @@
   "outputs": [
     "analysis.md"
   ],
-  "model_called": true,
-  "model": "qwen-plus",
+  "model_called": false,
+  "model": null,
   "mode": "live",
   "feedback": "",
-  "summary": "需求分析智能体(analyst) 完成 1 个产物：analysis.md；模型真实生成，模型=qwen-plus"
+  "summary": "需求分析智能体(analyst) 完成 1 个产物：analysis.md；离线模板产出；analysis.md: 模型调用失败：The read operation timed out",
+  "attempts": 1,
+  "duration_s": 0.0
 }

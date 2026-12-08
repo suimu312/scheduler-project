@@ -203,10 +203,18 @@ stateDiagram-v2
 
 ## 三、B 侧（执行与交付）
 
-- `src/agents/registry.py`：按 role 注册 dev / qa / reviewer handler，接 `TaskEnvelope` 产出真实文件；
-  live 模式由模型按信封生成，带语法、契约函数、import 引用四道校验，不过就回退模板；
+- `src/agents/registry.py`：按 role 注册 analyst / architect / coder / test-engineer / reviewer / delivery handler，
+  接 `TaskEnvelope` 产出真实文件；live 模式由模型按信封生成，**六道校验**：
+  ① Python 语法（`ast.parse`）② 契约函数齐全 ③ import 的本地模块真实存在 ④ 上游模块名透传
+  ⑤ **行为探针**：在临时目录里真的调一遍 `add → list_all → mark_done → delete`，确认 `delete` 之后列表真的为空
+  ⑥ **测试可跑**：生成的 `test_*.py` 必须当场跑通，跑不通说明它引用了不存在的接口。
+  任何一道不过 → 把报错原文回喂给模型让它自己修一版 → 仍不过才回退模板，并在任务摘要里写清原因。
+  探针的意义：静态检查看不出「delete 只标记不删除」这类逻辑错，只有真跑才知道。
 - `src/integrator.py`：合并产出、记录缺失与冲突；
 - `src/tester.py`：跑 `unittest discover`、真实执行入口、复制到临时目录做干净环境复验，只看退出码。
+
+> 提示词里会带本轮设计规格的标题 / 目标 / 需求清单（读 `outputs/<run>/input-spec.json`），
+> 否则模型容易凭空想象业务——比如把「命令行待办工具」写成一套带 API 网关和 PostgreSQL 的微服务架构。
 
 B 侧细节以 `src/agents/registry.py` 文件头注释为准。
 
@@ -327,7 +335,7 @@ python assignment-2/tools/check_llm.py --json   # 顺带测 JSON 模式（评审
 python -m unittest discover -s assignment-2/tests -p "test_*.py" -v
 ```
 
-45 个用例，覆盖：
+71 个用例，覆盖：
 
 - 契约结构往返；
 - 评审：go / go-with-risks / no-go、REQ 编号缺失 / 重复、模型意见默认只记风险、`--strict-review` 时才拦、
@@ -337,7 +345,9 @@ python -m unittest discover -s assignment-2/tests -p "test_*.py" -v
 - 编排计划：拓扑波次、加权关键路径、边与指标、波次违反依赖、成环路径、任务号重复；
 - 运行期：失败重试后成功、失败跳过下游、超时标记失败、人工门驳回返工后再通过、needs_human 自动放行、run-state 落盘；
 - 入口：`--dry-run` 不执行、no-go 退出码 2、第二份规格端到端跑通；
-- B 侧：真实生成 / 代码块清洗 / 契约函数校验 / import 校验 / 配置独立；
+- B 侧：真实生成 / 代码块清洗 / 契约函数校验 / import 校验 / 配置独立 /
+  行为探针（delete 只标记不删除会被拦下）/ 探针失败后带反馈重生成 / 两版都坏才回退模板 /
+  缺 `__main__` 守卫被拦下 / 生成的测试当场跑不通会被退回；
 - 三条端到端路径：自带样例、换规格、作业 1 产物。
 
 ---

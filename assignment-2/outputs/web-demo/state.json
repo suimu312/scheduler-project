@@ -1,5 +1,5 @@
 {
-  "run_id": "20261208-203929",
+  "run_id": "20261208-223905",
   "status": "done",
   "mode": "live",
   "planning_mode": "offline",
@@ -136,8 +136,8 @@
       "decision": "approve",
       "attempts": 1,
       "duration_s": 0.001,
-      "started_at": "2026-12-08T20:39:29+08:00",
-      "finished_at": "2026-12-08T20:39:29+08:00",
+      "started_at": "2026-12-08T22:39:05+08:00",
+      "finished_at": "2026-12-08T22:39:05+08:00",
       "detail": {
         "spec_id": "A2-FLOW-TODO",
         "title": "命令行待办清单（完整多智能体流程演示规格）",
@@ -256,15 +256,48 @@
       "decision": "approve",
       "attempts": 1,
       "duration_s": 0.003,
-      "started_at": "2026-12-08T20:39:29+08:00",
-      "finished_at": "2026-12-08T20:39:29+08:00",
+      "started_at": "2026-12-08T22:39:05+08:00",
+      "finished_at": "2026-12-08T22:39:05+08:00",
       "detail": {
         "spec_id": "A2-FLOW-TODO",
         "conclusion": "go",
+        "model_conclusion": null,
+        "strict": false,
         "gaps": [],
+        "risks": [],
         "ambiguities": [],
-        "non_acceptable": [],
-        "checked_at": "2026-12-08T20:39:29+08:00",
+        "non_acceptable": [
+          "acceptance[4] 看不出怎么验证：每一阶段都有独立状态文件与人工决策记录"
+        ],
+        "suggestions": [],
+        "findings": [
+          {
+            "code": "acceptance_not_checkable",
+            "severity": "warning",
+            "message": "acceptance[4] 看不出怎么验证：每一阶段都有独立状态文件与人工决策记录",
+            "ref": "acceptance[4]"
+          }
+        ],
+        "scores": {
+          "completeness": 1.0,
+          "traceability": 1.0,
+          "testability": 0.8,
+          "overall": 0.94
+        },
+        "requirement_ids": [
+          "REQ-1",
+          "REQ-2",
+          "REQ-3",
+          "REQ-4",
+          "REQ-5",
+          "REQ-6"
+        ],
+        "reviewer": "rules",
+        "model_called": false,
+        "model": null,
+        "mode": "offline",
+        "requested_mode": "offline",
+        "checked_at": "2026-12-08T22:39:05+08:00",
         "summary": "规格完整，可进入任务拆解"
       }
     },
@@ -281,8 +314,8 @@
       "decision": "approve",
       "attempts": 1,
       "duration_s": 0.0,
-      "started_at": "2026-12-08T20:39:29+08:00",
-      "finished_at": "2026-12-08T20:39:29+08:00",
+      "started_at": "2026-12-08T22:39:05+08:00",
+      "finished_at": "2026-12-08T22:39:05+08:00",
       "detail": {
         "roles": [
           "A1:analyst",
@@ -307,9 +340,9 @@
       ],
       "decision": "approve",
       "attempts": 1,
-      "duration_s": 0.002,
-      "started_at": "2026-12-08T20:39:29+08:00",
-      "finished_at": "2026-12-08T20:39:29+08:00",
+      "duration_s": 0.003,
+      "started_at": "2026-12-08T22:39:05+08:00",
+      "finished_at": "2026-12-08T22:39:05+08:00",
       "detail": {
         "waves": [
           [
@@ -338,8 +371,12 @@
         ],
         "policies": {
           "max_retry": 1,
+          "retry_backoff_s": 0.0,
           "timeout_s": 900,
-          "human_gates": []
+          "max_parallel": 4,
+          "on_failure": "continue",
+          "human_gates": [],
+          "final_gate": false
         },
         "dag": {
           "A1": [],
@@ -368,18 +405,18 @@
       "name": "多智能体分工执行",
       "side": "B",
       "status": "done",
-      "summary": "6 个智能体任务执行完成，真实模型调用 6 次",
+      "summary": "6 个智能体任务执行完成，真实模型调用 5 次",
       "artifacts": [
         "task-results/",
         "workspace/"
       ],
       "decision": "approve",
       "attempts": 1,
-      "duration_s": 86.55,
-      "started_at": "2026-12-08T20:39:29+08:00",
-      "finished_at": "2026-12-08T20:40:55+08:00",
+      "duration_s": 183.152,
+      "started_at": "2026-12-08T22:39:05+08:00",
+      "finished_at": "2026-12-08T22:42:09+08:00",
       "detail": {
-        "model_calls": 6,
+        "model_calls": 5,
         "results": [
           {
             "task_id": "A1",
@@ -387,11 +424,13 @@
             "outputs": [
               "analysis.md"
             ],
-            "model_called": true,
-            "model": "qwen-plus",
+            "model_called": false,
+            "model": null,
             "mode": "live",
             "feedback": "",
-            "summary": "需求分析智能体(analyst) 完成 1 个产物：analysis.md；模型真实生成，模型=qwen-plus"
+            "summary": "需求分析智能体(analyst) 完成 1 个产物：analysis.md；离线模板产出；analysis.md: 模型调用失败：The read operation timed out",
+            "attempts": 1,
+            "duration_s": 0.0
           },
           {
             "task_id": "A2",
@@ -403,7 +442,9 @@
             "model": "qwen-plus",
             "mode": "live",
             "feedback": "",
-            "summary": "架构设计智能体(architect) 完成 1 个产物：architecture.md；模型真实生成，模型=qwen-plus"
+            "summary": "架构设计智能体(architect) 完成 1 个产物：architecture.md；模型真实生成，模型=qwen-plus",
+            "attempts": 1,
+            "duration_s": 0.0
           },
           {
             "task_id": "A3",
@@ -415,7 +456,9 @@
             "model": "qwen-plus",
             "mode": "live",
             "feedback": "",
-            "summary": "编码智能体(coder) / coder 生成 1 个文件：todo.py；模型真实生成 1 个：todo.py"
+            "summary": "编码智能体(coder) / coder 生成 1 个文件：todo.py；模型真实生成 1 个：todo.py",
+            "attempts": 1,
+            "duration_s": 0.0
           },
           {
             "task_id": "A4",
@@ -427,7 +470,9 @@
             "model": "qwen-plus",
             "mode": "live",
             "feedback": "",
-            "summary": "测试工程智能体(test-engineer) / test-engineer 生成 1 个文件：test_T4.py；模型真实生成 1 个：test_T4.py"
+            "summary": "测试工程智能体(test-engineer) / test-engineer 生成 1 个文件：test_T4.py；test_T4.py: 模型生成未通过校验（测试跑不通：---------------------------------------------------------------------- / Ran 1 test in 0.000s /  / FAILED (errors=1)），已回退模板",
+            "attempts": 1,
+            "duration_s": 0.0
           },
           {
             "task_id": "A5",
@@ -439,7 +484,9 @@
             "model": "qwen-plus",
             "mode": "live",
             "feedback": "",
-            "summary": "reviewer 生成 1 个文件：README.md；模型真实生成 1 个：README.md"
+            "summary": "reviewer 生成 1 个文件：README.md；模型真实生成 1 个：README.md",
+            "attempts": 1,
+            "duration_s": 0.0
           },
           {
             "task_id": "A6",
@@ -451,7 +498,9 @@
             "model": "qwen-plus",
             "mode": "live",
             "feedback": "",
-            "summary": "交付智能体(delivery) 完成 1 个产物：DELIVERY.md；模型真实生成，模型=qwen-plus"
+            "summary": "交付智能体(delivery) 完成 1 个产物：DELIVERY.md；模型真实生成，模型=qwen-plus",
+            "attempts": 1,
+            "duration_s": 0.0
           }
         ]
       }
@@ -468,9 +517,9 @@
       ],
       "decision": "approve",
       "attempts": 1,
-      "duration_s": 0.682,
-      "started_at": "2026-12-08T20:40:55+08:00",
-      "finished_at": "2026-12-08T20:40:56+08:00",
+      "duration_s": 0.574,
+      "started_at": "2026-12-08T22:42:09+08:00",
+      "finished_at": "2026-12-08T22:42:09+08:00",
       "detail": {
         "passed": true,
         "checks": [
@@ -479,7 +528,7 @@
             "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py",
             "exit_code": 0,
             "stdout": "",
-            "stderr": ".......\n----------------------------------------------------------------------\nRan 7 tests in 0.096s\n\nOK\n"
+            "stderr": "...\n----------------------------------------------------------------------\nRan 3 tests in 0.036s\n\nOK\n"
           },
           {
             "name": "run-project",
@@ -492,7 +541,7 @@
             "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py",
             "exit_code": 0,
             "stdout": "",
-            "stderr": ".......\n----------------------------------------------------------------------\nRan 7 tests in 0.031s\n\nOK\n",
+            "stderr": "...\n----------------------------------------------------------------------\nRan 3 tests in 0.036s\n\nOK\n",
             "name": "clean-env-verify"
           }
         ],
@@ -512,9 +561,9 @@
       ],
       "decision": "approve",
       "attempts": 1,
-      "duration_s": 0.026,
-      "started_at": "2026-12-08T20:40:56+08:00",
-      "finished_at": "2026-12-08T20:40:56+08:00",
+      "duration_s": 0.024,
+      "started_at": "2026-12-08T22:42:09+08:00",
+      "finished_at": "2026-12-08T22:42:09+08:00",
       "detail": {
         "copied": [
           "analysis.md",
@@ -544,9 +593,9 @@
       ],
       "decision": "approve",
       "attempts": 1,
-      "duration_s": 0.465,
-      "started_at": "2026-12-08T20:40:56+08:00",
-      "finished_at": "2026-12-08T20:40:57+08:00",
+      "duration_s": 0.393,
+      "started_at": "2026-12-08T22:42:09+08:00",
+      "finished_at": "2026-12-08T22:42:10+08:00",
       "detail": {
         "passed": true,
         "sealed_dir": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\web-demo\\deliverables",
@@ -557,11 +606,11 @@
             "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py",
             "exit_code": 0,
             "stdout": "",
-            "stderr": ".......\n----------------------------------------------------------------------\nRan 7 tests in 0.044s\n\nOK\n"
+            "stderr": "...\n----------------------------------------------------------------------\nRan 3 tests in 0.036s\n\nOK\n"
           },
           {
             "name": "clean-env-run-entry",
-            "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe C:\\Users\\suimu\\AppData\\Local\\Temp\\a2-delivery-h3fn0t6n\\project\\todo.py list",
+            "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe C:\\Users\\suimu\\AppData\\Local\\Temp\\a2-delivery-k5t6pao7\\project\\todo.py list",
             "exit_code": 0,
             "stdout": "No todos.\n",
             "stderr": ""
@@ -592,10 +641,10 @@
       "spec_ref": "REQ-1",
       "status": "done",
       "wave": 1,
-      "model_called": true,
-      "model": "qwen-plus",
-      "summary": "需求分析智能体(analyst) 完成 1 个产物：analysis.md；模型真实生成，模型=qwen-plus",
-      "duration_s": 9.022
+      "model_called": false,
+      "model": null,
+      "summary": "需求分析智能体(analyst) 完成 1 个产物：analysis.md；离线模板产出；analysis.md: 模型调用失败：The read operation timed out",
+      "duration_s": 60.127
     },
     {
       "task_id": "A2",
@@ -616,7 +665,7 @@
       "model_called": true,
       "model": "qwen-plus",
       "summary": "架构设计智能体(architect) 完成 1 个产物：architecture.md；模型真实生成，模型=qwen-plus",
-      "duration_s": 25.075
+      "duration_s": 15.505
     },
     {
       "task_id": "A3",
@@ -638,7 +687,7 @@
       "model_called": true,
       "model": "qwen-plus",
       "summary": "编码智能体(coder) / coder 生成 1 个文件：todo.py；模型真实生成 1 个：todo.py",
-      "duration_s": 20.023
+      "duration_s": 40.139
     },
     {
       "task_id": "A4",
@@ -658,8 +707,8 @@
       "wave": 4,
       "model_called": true,
       "model": "qwen-plus",
-      "summary": "测试工程智能体(test-engineer) / test-engineer 生成 1 个文件：test_T4.py；模型真实生成 1 个：test_T4.py",
-      "duration_s": 16.102
+      "summary": "测试工程智能体(test-engineer) / test-engineer 生成 1 个文件：test_T4.py；test_T4.py: 模型生成未通过校验（测试跑不通：---------------------------------------------------------------------- / Ran 1 test in 0.000s /  / FAILED (errors=1)），已回退模板",
+      "duration_s": 20.848
     },
     {
       "task_id": "A5",
@@ -680,7 +729,7 @@
       "model_called": true,
       "model": "qwen-plus",
       "summary": "reviewer 生成 1 个文件：README.md；模型真实生成 1 个：README.md",
-      "duration_s": 5.956
+      "duration_s": 18.139
     },
     {
       "task_id": "A6",
@@ -702,7 +751,7 @@
       "model_called": true,
       "model": "qwen-plus",
       "summary": "交付智能体(delivery) 完成 1 个产物：DELIVERY.md；模型真实生成，模型=qwen-plus",
-      "duration_s": 10.196
+      "duration_s": 28.233
     }
   ],
   "waves": [
@@ -732,7 +781,9 @@
   ],
   "events": [
     {
-      "ts": "2026-12-08T20:39:29+08:00",
+      "ts": "2026-12-08T22:39:05+08:00",
+      "run_id": "",
+      "seq": 361,
       "stage": "stage",
       "actor": "stage-01",
       "action": "开始：规格读入与校验",
@@ -742,7 +793,9 @@
       "mode": "offline"
     },
     {
-      "ts": "2026-12-08T20:39:29+08:00",
+      "ts": "2026-12-08T22:39:05+08:00",
+      "run_id": "",
+      "seq": 362,
       "stage": "stage",
       "actor": "stage-01",
       "action": "结束：规格读入与校验",
@@ -752,7 +805,9 @@
       "mode": "offline"
     },
     {
-      "ts": "2026-12-08T20:39:29+08:00",
+      "ts": "2026-12-08T22:39:05+08:00",
+      "run_id": "",
+      "seq": 363,
       "stage": "gate",
       "actor": "intake",
       "action": "自动批准阶段",
@@ -762,7 +817,9 @@
       "mode": "auto"
     },
     {
-      "ts": "2026-12-08T20:39:29+08:00",
+      "ts": "2026-12-08T22:39:05+08:00",
+      "run_id": "",
+      "seq": 364,
       "stage": "stage",
       "actor": "stage-02",
       "action": "开始：规格评审",
@@ -772,7 +829,9 @@
       "mode": "offline"
     },
     {
-      "ts": "2026-12-08T20:39:29+08:00",
+      "ts": "2026-12-08T22:39:05+08:00",
+      "run_id": "",
+      "seq": 365,
       "stage": "stage",
       "actor": "stage-02",
       "action": "结束：规格评审",
@@ -782,7 +841,9 @@
       "mode": "offline"
     },
     {
-      "ts": "2026-12-08T20:39:29+08:00",
+      "ts": "2026-12-08T22:39:05+08:00",
+      "run_id": "",
+      "seq": 366,
       "stage": "gate",
       "actor": "review",
       "action": "自动批准阶段",
@@ -792,7 +853,9 @@
       "mode": "auto"
     },
     {
-      "ts": "2026-12-08T20:39:29+08:00",
+      "ts": "2026-12-08T22:39:05+08:00",
+      "run_id": "",
+      "seq": 367,
       "stage": "stage",
       "actor": "stage-03",
       "action": "开始：任务分解",
@@ -802,7 +865,9 @@
       "mode": "offline"
     },
     {
-      "ts": "2026-12-08T20:39:29+08:00",
+      "ts": "2026-12-08T22:39:05+08:00",
+      "run_id": "",
+      "seq": 368,
       "stage": "stage",
       "actor": "stage-03",
       "action": "结束：任务分解",
@@ -812,7 +877,9 @@
       "mode": "offline"
     },
     {
-      "ts": "2026-12-08T20:39:29+08:00",
+      "ts": "2026-12-08T22:39:05+08:00",
+      "run_id": "",
+      "seq": 369,
       "stage": "gate",
       "actor": "decompose",
       "action": "自动批准阶段",
@@ -822,7 +889,9 @@
       "mode": "auto"
     },
     {
-      "ts": "2026-12-08T20:39:29+08:00",
+      "ts": "2026-12-08T22:39:05+08:00",
+      "run_id": "",
+      "seq": 370,
       "stage": "stage",
       "actor": "stage-04",
       "action": "开始：编排计划（DAG/波次/关键路径）",
@@ -832,7 +901,9 @@
       "mode": "offline"
     },
     {
-      "ts": "2026-12-08T20:39:29+08:00",
+      "ts": "2026-12-08T22:39:05+08:00",
+      "run_id": "",
+      "seq": 371,
       "stage": "stage",
       "actor": "stage-04",
       "action": "结束：编排计划（DAG/波次/关键路径）",
@@ -842,7 +913,9 @@
       "mode": "offline"
     },
     {
-      "ts": "2026-12-08T20:39:29+08:00",
+      "ts": "2026-12-08T22:39:05+08:00",
+      "run_id": "",
+      "seq": 372,
       "stage": "gate",
       "actor": "orchestrate",
       "action": "自动批准阶段",
@@ -852,7 +925,9 @@
       "mode": "auto"
     },
     {
-      "ts": "2026-12-08T20:39:29+08:00",
+      "ts": "2026-12-08T22:39:05+08:00",
+      "run_id": "",
+      "seq": 373,
       "stage": "stage",
       "actor": "stage-05",
       "action": "开始：多智能体分工执行",
@@ -862,7 +937,9 @@
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:39:29+08:00",
+      "ts": "2026-12-08T22:39:05+08:00",
+      "run_id": "",
+      "seq": 374,
       "stage": "orchestrate",
       "actor": "wave-1",
       "action": "开始波次",
@@ -872,7 +949,9 @@
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:39:29+08:00",
+      "ts": "2026-12-08T22:39:06+08:00",
+      "run_id": "",
+      "seq": 375,
       "stage": "execute",
       "actor": "A1",
       "action": "任务开始",
@@ -882,17 +961,21 @@
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:39:38+08:00",
+      "ts": "2026-12-08T22:40:06+08:00",
+      "run_id": "",
+      "seq": 376,
       "stage": "execute",
       "actor": "A1",
       "action": "analyst 执行任务",
-      "result": "done：需求分析智能体(analyst) 完成 1 个产物：analysis.md；模型真实生成，模型=qwen-plus",
-      "model_called": true,
-      "model": "qwen-plus",
+      "result": "done：需求分析智能体(analyst) 完成 1 个产物：analysis.md；离线模板产出；analysis.md: 模型调用失败：The read operation timed out",
+      "model_called": false,
+      "model": null,
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:39:38+08:00",
+      "ts": "2026-12-08T22:40:06+08:00",
+      "run_id": "",
+      "seq": 377,
       "stage": "orchestrate",
       "actor": "wave-2",
       "action": "开始波次",
@@ -902,7 +985,9 @@
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:39:38+08:00",
+      "ts": "2026-12-08T22:40:06+08:00",
+      "run_id": "",
+      "seq": 378,
       "stage": "execute",
       "actor": "A2",
       "action": "任务开始",
@@ -912,7 +997,9 @@
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:40:03+08:00",
+      "ts": "2026-12-08T22:40:21+08:00",
+      "run_id": "",
+      "seq": 379,
       "stage": "execute",
       "actor": "A2",
       "action": "architect 执行任务",
@@ -922,7 +1009,9 @@
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:40:03+08:00",
+      "ts": "2026-12-08T22:40:21+08:00",
+      "run_id": "",
+      "seq": 380,
       "stage": "orchestrate",
       "actor": "wave-3",
       "action": "开始波次",
@@ -932,7 +1021,9 @@
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:40:03+08:00",
+      "ts": "2026-12-08T22:40:21+08:00",
+      "run_id": "",
+      "seq": 381,
       "stage": "execute",
       "actor": "A3",
       "action": "任务开始",
@@ -942,7 +1033,9 @@
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:40:23+08:00",
+      "ts": "2026-12-08T22:41:01+08:00",
+      "run_id": "",
+      "seq": 382,
       "stage": "execute",
       "actor": "A3",
       "action": "coder 执行任务",
@@ -952,7 +1045,9 @@
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:40:23+08:00",
+      "ts": "2026-12-08T22:41:01+08:00",
+      "run_id": "",
+      "seq": 383,
       "stage": "orchestrate",
       "actor": "wave-4",
       "action": "开始波次",
@@ -962,7 +1057,9 @@
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:40:23+08:00",
+      "ts": "2026-12-08T22:41:01+08:00",
+      "run_id": "",
+      "seq": 384,
       "stage": "execute",
       "actor": "A4",
       "action": "任务开始",
@@ -972,17 +1069,21 @@
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:40:39+08:00",
+      "ts": "2026-12-08T22:41:22+08:00",
+      "run_id": "",
+      "seq": 385,
       "stage": "execute",
       "actor": "A4",
       "action": "test-engineer 执行任务",
-      "result": "done：测试工程智能体(test-engineer) / test-engineer 生成 1 个文件：test_T4.py；模型真实生成 1 个：test_T4.py",
+      "result": "done：测试工程智能体(test-engineer) / test-engineer 生成 1 个文件：test_T4.py；test_T4.py: 模型生成未通过校验（测试跑不通：---------------------------------------------------------------------- / Ran 1 test in 0.000s /  / FAILED (errors=1)），已回退模板",
       "model_called": true,
       "model": "qwen-plus",
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:40:39+08:00",
+      "ts": "2026-12-08T22:41:22+08:00",
+      "run_id": "",
+      "seq": 386,
       "stage": "execute",
       "actor": "A5",
       "action": "任务开始",
@@ -992,7 +1093,9 @@
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:40:45+08:00",
+      "ts": "2026-12-08T22:41:40+08:00",
+      "run_id": "",
+      "seq": 387,
       "stage": "execute",
       "actor": "A5",
       "action": "reviewer 执行任务",
@@ -1002,7 +1105,9 @@
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:40:45+08:00",
+      "ts": "2026-12-08T22:41:40+08:00",
+      "run_id": "",
+      "seq": 388,
       "stage": "orchestrate",
       "actor": "wave-5",
       "action": "开始波次",
@@ -1012,7 +1117,9 @@
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:40:45+08:00",
+      "ts": "2026-12-08T22:41:40+08:00",
+      "run_id": "",
+      "seq": 389,
       "stage": "execute",
       "actor": "A6",
       "action": "任务开始",
@@ -1022,7 +1129,9 @@
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:40:55+08:00",
+      "ts": "2026-12-08T22:42:09+08:00",
+      "run_id": "",
+      "seq": 390,
       "stage": "execute",
       "actor": "A6",
       "action": "delivery 执行任务",
@@ -1032,7 +1141,9 @@
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:40:55+08:00",
+      "ts": "2026-12-08T22:42:09+08:00",
+      "run_id": "",
+      "seq": 391,
       "stage": "orchestrate",
       "actor": "orchestrator",
       "action": "全部波次结束",
@@ -1042,27 +1153,33 @@
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:40:55+08:00",
+      "ts": "2026-12-08T22:42:09+08:00",
+      "run_id": "",
+      "seq": 392,
       "stage": "stage",
       "actor": "stage-05",
       "action": "结束：多智能体分工执行",
-      "result": "done | 6 个智能体任务执行完成，真实模型调用 6 次",
+      "result": "done | 6 个智能体任务执行完成，真实模型调用 5 次",
       "model_called": false,
       "model": null,
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:40:55+08:00",
+      "ts": "2026-12-08T22:42:09+08:00",
+      "run_id": "",
+      "seq": 393,
       "stage": "gate",
       "actor": "execute",
       "action": "自动批准阶段",
-      "result": "6 个智能体任务执行完成，真实模型调用 6 次",
+      "result": "6 个智能体任务执行完成，真实模型调用 5 次",
       "model_called": false,
       "model": null,
       "mode": "auto"
     },
     {
-      "ts": "2026-12-08T20:40:55+08:00",
+      "ts": "2026-12-08T22:42:09+08:00",
+      "run_id": "",
+      "seq": 394,
       "stage": "stage",
       "actor": "stage-06",
       "action": "开始：自动化测试（独立阶段）",
@@ -1072,7 +1189,9 @@
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:40:56+08:00",
+      "ts": "2026-12-08T22:42:09+08:00",
+      "run_id": "",
+      "seq": 395,
       "stage": "stage",
       "actor": "stage-06",
       "action": "结束：自动化测试（独立阶段）",
@@ -1082,7 +1201,9 @@
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:40:56+08:00",
+      "ts": "2026-12-08T22:42:09+08:00",
+      "run_id": "",
+      "seq": 396,
       "stage": "gate",
       "actor": "test",
       "action": "自动批准阶段",
@@ -1092,7 +1213,9 @@
       "mode": "auto"
     },
     {
-      "ts": "2026-12-08T20:40:56+08:00",
+      "ts": "2026-12-08T22:42:09+08:00",
+      "run_id": "",
+      "seq": 397,
       "stage": "stage",
       "actor": "stage-07",
       "action": "开始：集成各智能体产出（独立阶段）",
@@ -1102,7 +1225,9 @@
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:40:56+08:00",
+      "ts": "2026-12-08T22:42:09+08:00",
+      "run_id": "",
+      "seq": 398,
       "stage": "stage",
       "actor": "stage-07",
       "action": "结束：集成各智能体产出（独立阶段）",
@@ -1112,7 +1237,9 @@
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:40:56+08:00",
+      "ts": "2026-12-08T22:42:09+08:00",
+      "run_id": "",
+      "seq": 399,
       "stage": "gate",
       "actor": "integrate",
       "action": "自动批准阶段",
@@ -1122,7 +1249,9 @@
       "mode": "auto"
     },
     {
-      "ts": "2026-12-08T20:40:56+08:00",
+      "ts": "2026-12-08T22:42:09+08:00",
+      "run_id": "",
+      "seq": 400,
       "stage": "stage",
       "actor": "stage-08",
       "action": "开始：成果封存与复验（独立阶段）",
@@ -1132,7 +1261,9 @@
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:40:57+08:00",
+      "ts": "2026-12-08T22:42:10+08:00",
+      "run_id": "",
+      "seq": 401,
       "stage": "stage",
       "actor": "stage-08",
       "action": "结束：成果封存与复验（独立阶段）",
@@ -1142,7 +1273,9 @@
       "mode": "live"
     },
     {
-      "ts": "2026-12-08T20:40:57+08:00",
+      "ts": "2026-12-08T22:42:10+08:00",
+      "run_id": "",
+      "seq": 402,
       "stage": "gate",
       "actor": "output",
       "action": "自动批准阶段",
@@ -1158,7 +1291,7 @@
       {
         "name": "test_T4.py",
         "path": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\web-demo\\workspace\\test_T4.py",
-        "content": "import unittest\nimport os\nimport json\nimport todo\n\nTEST_DATA_FILE = \"todos.json\"\n\nclass TestTodoApp(unittest.TestCase):\n    def setUp(self):\n        # Ensure clean state before each test\n        if os.path.exists(TEST_DATA_FILE):\n            os.remove(TEST_DATA_FILE)\n        # Initialize with empty list to avoid file not found issues\n        with open(TEST_DATA_FILE, \"w\") as f:\n            json.dump([], f)\n\n    def tearDown(self):\n        # Clean up test data file after each test\n        if os.path.exists(TEST_DATA_FILE):\n            os.remove(TEST_DATA_FILE)\n\n    def test_add_then_list(self):\n        # Add an item\n        item = todo.add(\"Test task\", \"high\")\n        self.assertIsInstance(item, dict)\n        self.assertEqual(item[\"title\"], \"Test task\")\n        self.assertEqual(item[\"priority\"], \"high\")\n        self.assertFalse(item[\"done\"])\n        self.assertIn(\"id\", item)\n\n        # List all items\n        items = todo.list_all()\n        self.assertEqual(len(items), 1)\n        self.assertEqual(items[0][\"title\"], \"Test task\")\n        self.assertEqual(items[0][\"priority\"], \"high\")\n        self.assertFalse(items[0][\"done\"])\n\n    def test_add_multiple_then_list(self):\n        todo.add(\"First task\", \"low\")\n        todo.add(\"Second task\", \"normal\")\n        todo.add(\"Third task\", \"high\")\n        items = todo.list_all()\n        self.assertEqual(len(items), 3)\n        self.assertEqual(items[0][\"title\"], \"First task\")\n        self.assertEqual(items[1][\"title\"], \"Second task\")\n        self.assertEqual(items[2][\"title\"], \"Third task\")\n\n    def test_mark_done(self):\n        item = todo.add(\"Task to complete\")\n        item_id = item[\"id\"]\n        result = todo.mark_done(item_id)\n        self.assertIsInstance(result, dict)\n        self.assertEqual(result[\"id\"], item_id)\n        self.assertTrue(result[\"done\"])\n\n        # Verify persistence in list\n        items = todo.list_all()\n        self.assertEqual(len(items), 1)\n        self.assertTrue(items[0][\"done\"])\n\n    def test_mark_done_nonexistent(self):\n        result = todo.mark_done(9999)\n        self.assertIsNone(result)\n\n    def test_delete(self):\n        item = todo.add(\"Task to delete\")\n        item_id = item[\"id\"]\n        success = todo.delete(item_id)\n        self.assertTrue(success)\n\n        # Verify it's gone\n        items = todo.list_all()\n        self.assertEqual(len(items), 0)\n\n    def test_delete_nonexistent(self):\n        success = todo.delete(9999)\n        self.assertFalse(success)\n\n    def test_full_workflow(self):\n        # Add\n        item1 = todo.add(\"Buy milk\", \"high\")\n        item2 = todo.add(\"Call mom\", \"normal\")\n        self.assertEqual(len(todo.list_all()), 2)\n\n        # Mark done\n        todo.mark_done(item1[\"id\"])\n        items = todo.list_all()\n        self.assertTrue(any(i[\"id\"] == item1[\"id\"] and i[\"done\"] for i in items))\n        self.assertFalse(any(i[\"id\"] == item2[\"id\"] and i[\"done\"] for i in items))\n\n        # Delete\n        todo.delete(item2[\"id\"])\n        items = todo.list_all()\n        self.assertEqual(len(items), 1)\n        self.assertEqual(items[0][\"id\"], item1[\"id\"])\n\nif __name__ == \"__main__\":\n    unittest.main()"
+        "content": "\"\"\"todo.py 的自动化测试：覆盖添加、列表、完成、删除。\n\n用例之间彻底隔离：每个用例把被测模块复制到独立临时目录并从那里加载，\n不依赖模块内部的存储变量名（模型生成的实现可能叫 STORE，也可能叫 TODOS_FILE），\n这样无论 todo.py 是模板还是模型生成的，这套测试都能真实跑起来。\n\"\"\"\n\nfrom __future__ import annotations\n\nimport importlib.util\nimport os\nimport shutil\nimport tempfile\nimport unittest\nfrom pathlib import Path\n\nMODULE_PATH = Path(__file__).with_name(\"todo.py\")\n\n\nclass TodoTest(unittest.TestCase):\n    def setUp(self) -> None:\n        self._tmp = tempfile.TemporaryDirectory()\n        self.dir = Path(self._tmp.name)\n        self._cwd = Path.cwd()\n        module_copy = self.dir / \"todo.py\"\n        shutil.copy2(MODULE_PATH, module_copy)\n        _spec = importlib.util.spec_from_file_location(\"todo_under_test\", module_copy)\n        self.todo = importlib.util.module_from_spec(_spec)\n        _spec.loader.exec_module(self.todo)\n        os.chdir(self.dir)  # 兜住按工作目录落盘的实现\n\n    def tearDown(self) -> None:\n        os.chdir(self._cwd)\n        self._tmp.cleanup()\n\n    def test_add_and_list(self) -> None:\n        item = self.todo.add(\"写报告\", \"high\")\n        self.assertEqual(item[\"title\"], \"写报告\")\n        self.assertEqual(item[\"priority\"], \"high\")\n        self.assertEqual(len(self.todo.list_all()), 1)\n\n    def test_done_and_delete(self) -> None:\n        item = self.todo.add(\"任务一\")\n        done = self.todo.mark_done(item[\"id\"])\n        self.assertIsNotNone(done)\n        self.assertTrue(done[\"done\"])\n        self.assertTrue(self.todo.delete(item[\"id\"]))\n        self.assertEqual(self.todo.list_all(), [])\n\n    def test_missing_item(self) -> None:\n        \"\"\"完成/删除不存在的 ID：返回空，不抛异常。\"\"\"\n        self.assertIsNone(self.todo.mark_done(999))\n        self.assertFalse(self.todo.delete(999))\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
       }
     ],
     "report": {
@@ -1169,7 +1302,7 @@
           "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py",
           "exit_code": 0,
           "stdout": "",
-          "stderr": ".......\n----------------------------------------------------------------------\nRan 7 tests in 0.096s\n\nOK\n"
+          "stderr": "...\n----------------------------------------------------------------------\nRan 3 tests in 0.036s\n\nOK\n"
         },
         {
           "name": "run-project",
@@ -1182,7 +1315,7 @@
           "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py",
           "exit_code": 0,
           "stdout": "",
-          "stderr": ".......\n----------------------------------------------------------------------\nRan 7 tests in 0.031s\n\nOK\n",
+          "stderr": "...\n----------------------------------------------------------------------\nRan 3 tests in 0.036s\n\nOK\n",
           "name": "clean-env-verify"
         }
       ],
@@ -1199,11 +1332,11 @@
         "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py",
         "exit_code": 0,
         "stdout": "",
-        "stderr": ".......\n----------------------------------------------------------------------\nRan 7 tests in 0.044s\n\nOK\n"
+        "stderr": "...\n----------------------------------------------------------------------\nRan 3 tests in 0.036s\n\nOK\n"
       },
       {
         "name": "clean-env-run-entry",
-        "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe C:\\Users\\suimu\\AppData\\Local\\Temp\\a2-delivery-h3fn0t6n\\project\\todo.py list",
+        "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe C:\\Users\\suimu\\AppData\\Local\\Temp\\a2-delivery-k5t6pao7\\project\\todo.py list",
         "exit_code": 0,
         "stdout": "No todos.\n",
         "stderr": ""
@@ -1228,35 +1361,68 @@
     "test-engineer"
   ],
   "error": "",
-  "started_at": "2026-12-08T20:39:29+08:00",
-  "finished_at": "2026-12-08T20:40:57+08:00",
+  "started_at": "2026-12-08T22:39:05+08:00",
+  "finished_at": "2026-12-08T22:42:10+08:00",
   "log": [
-    "[2026-12-08T20:39:29+08:00] 流程启动（单步=False）模式=live",
-    "[2026-12-08T20:39:29+08:00] 开始阶段 1/8：规格读入与校验",
-    "[2026-12-08T20:39:29+08:00] 阶段完成 1/8：规格读入与校验（done，0.001s）",
-    "[2026-12-08T20:39:29+08:00] 开始阶段 2/8：规格评审",
-    "[2026-12-08T20:39:29+08:00] 阶段完成 2/8：规格评审（done，0.003s）",
-    "[2026-12-08T20:39:29+08:00] 开始阶段 3/8：任务分解",
-    "[2026-12-08T20:39:29+08:00] 阶段完成 3/8：任务分解（done，0.0s）",
-    "[2026-12-08T20:39:29+08:00] 开始阶段 4/8：编排计划（DAG/波次/关键路径）",
-    "[2026-12-08T20:39:29+08:00] 阶段完成 4/8：编排计划（DAG/波次/关键路径）（done，0.002s）",
-    "[2026-12-08T20:39:29+08:00] 开始阶段 5/8：多智能体分工执行",
-    "[2026-12-08T20:40:55+08:00] 阶段完成 5/8：多智能体分工执行（done，86.55s）",
-    "[2026-12-08T20:40:55+08:00] 开始阶段 6/8：自动化测试（独立阶段）",
-    "[2026-12-08T20:40:56+08:00] 阶段完成 6/8：自动化测试（独立阶段）（done，0.682s）",
-    "[2026-12-08T20:40:56+08:00] 开始阶段 7/8：集成各智能体产出（独立阶段）",
-    "[2026-12-08T20:40:56+08:00] 阶段完成 7/8：集成各智能体产出（独立阶段）（done，0.026s）",
-    "[2026-12-08T20:40:56+08:00] 开始阶段 8/8：成果封存与复验（独立阶段）",
-    "[2026-12-08T20:40:57+08:00] 阶段完成 8/8：成果封存与复验（独立阶段）（done，0.465s）",
-    "[2026-12-08T20:40:57+08:00] 全部 8 个独立阶段执行完成"
+    "[2026-12-08T22:39:05+08:00] 流程启动（单步=False）模式=live",
+    "[2026-12-08T22:39:05+08:00] 开始阶段 1/8：规格读入与校验",
+    "[2026-12-08T22:39:05+08:00] 阶段完成 1/8：规格读入与校验（done，0.001s）",
+    "[2026-12-08T22:39:05+08:00] 开始阶段 2/8：规格评审",
+    "[2026-12-08T22:39:05+08:00] 阶段完成 2/8：规格评审（done，0.003s）",
+    "[2026-12-08T22:39:05+08:00] 开始阶段 3/8：任务分解",
+    "[2026-12-08T22:39:05+08:00] 阶段完成 3/8：任务分解（done，0.0s）",
+    "[2026-12-08T22:39:05+08:00] 开始阶段 4/8：编排计划（DAG/波次/关键路径）",
+    "[2026-12-08T22:39:05+08:00] 阶段完成 4/8：编排计划（DAG/波次/关键路径）（done，0.003s）",
+    "[2026-12-08T22:39:05+08:00] 开始阶段 5/8：多智能体分工执行",
+    "[2026-12-08T22:42:09+08:00] 阶段完成 5/8：多智能体分工执行（done，183.152s）",
+    "[2026-12-08T22:42:09+08:00] 开始阶段 6/8：自动化测试（独立阶段）",
+    "[2026-12-08T22:42:09+08:00] 阶段完成 6/8：自动化测试（独立阶段）（done，0.574s）",
+    "[2026-12-08T22:42:09+08:00] 开始阶段 7/8：集成各智能体产出（独立阶段）",
+    "[2026-12-08T22:42:09+08:00] 阶段完成 7/8：集成各智能体产出（独立阶段）（done，0.024s）",
+    "[2026-12-08T22:42:09+08:00] 开始阶段 8/8：成果封存与复验（独立阶段）",
+    "[2026-12-08T22:42:10+08:00] 阶段完成 8/8：成果封存与复验（独立阶段）（done，0.393s）",
+    "[2026-12-08T22:42:10+08:00] 全部 8 个独立阶段执行完成"
   ],
   "review_report": {
     "spec_id": "A2-FLOW-TODO",
     "conclusion": "go",
+    "model_conclusion": null,
+    "strict": false,
     "gaps": [],
+    "risks": [],
     "ambiguities": [],
-    "non_acceptable": [],
-    "checked_at": "2026-12-08T20:39:29+08:00",
+    "non_acceptable": [
+      "acceptance[4] 看不出怎么验证：每一阶段都有独立状态文件与人工决策记录"
+    ],
+    "suggestions": [],
+    "findings": [
+      {
+        "code": "acceptance_not_checkable",
+        "severity": "warning",
+        "message": "acceptance[4] 看不出怎么验证：每一阶段都有独立状态文件与人工决策记录",
+        "ref": "acceptance[4]"
+      }
+    ],
+    "scores": {
+      "completeness": 1.0,
+      "traceability": 1.0,
+      "testability": 0.8,
+      "overall": 0.94
+    },
+    "requirement_ids": [
+      "REQ-1",
+      "REQ-2",
+      "REQ-3",
+      "REQ-4",
+      "REQ-5",
+      "REQ-6"
+    ],
+    "reviewer": "rules",
+    "model_called": false,
+    "model": null,
+    "mode": "offline",
+    "requested_mode": "offline",
+    "checked_at": "2026-12-08T22:39:05+08:00",
     "summary": "规格完整，可进入任务拆解"
   }
 }

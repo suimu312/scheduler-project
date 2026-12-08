@@ -1,9 +1,42 @@
 {
   "spec_id": "A2-FLOW-TODO",
   "conclusion": "go",
+  "model_conclusion": null,
+  "strict": false,
   "gaps": [],
+  "risks": [],
   "ambiguities": [],
-  "non_acceptable": [],
-  "checked_at": "2026-12-08T20:39:29+08:00",
+  "non_acceptable": [
+    "acceptance[4] 看不出怎么验证：每一阶段都有独立状态文件与人工决策记录"
+  ],
+  "suggestions": [],
+  "findings": [
+    {
+      "code": "acceptance_not_checkable",
+      "severity": "warning",
+      "message": "acceptance[4] 看不出怎么验证：每一阶段都有独立状态文件与人工决策记录",
+      "ref": "acceptance[4]"
+    }
+  ],
+  "scores": {
+    "completeness": 1.0,
+    "traceability": 1.0,
+    "testability": 0.8,
+    "overall": 0.94
+  },
+  "requirement_ids": [
+    "REQ-1",
+    "REQ-2",
+    "REQ-3",
+    "REQ-4",
+    "REQ-5",
+    "REQ-6"
+  ],
+  "reviewer": "rules",
+  "model_called": false,
+  "model": null,
+  "mode": "offline",
+  "requested_mode": "offline",
+  "checked_at": "2026-12-08T22:39:05+08:00",
   "summary": "规格完整，可进入任务拆解"
 }

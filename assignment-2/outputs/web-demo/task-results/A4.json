@@ -8,5 +8,7 @@
   "model": "qwen-plus",
   "mode": "live",
   "feedback": "",
-  "summary": "测试工程智能体(test-engineer) / test-engineer 生成 1 个文件：test_T4.py；模型真实生成 1 个：test_T4.py"
+  "summary": "测试工程智能体(test-engineer) / test-engineer 生成 1 个文件：test_T4.py；test_T4.py: 模型生成未通过校验（测试跑不通：---------------------------------------------------------------------- / Ran 1 test in 0.000s /  / FAILED (errors=1)），已回退模板",
+  "attempts": 1,
+  "duration_s": 0.0
 }

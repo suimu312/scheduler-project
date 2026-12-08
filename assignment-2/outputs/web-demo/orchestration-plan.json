@@ -1,5 +1,6 @@
 {
   "spec_id": "A2-FLOW-TODO",
+  "run_id": "20261208-223905-A2-FLOW-TODO",
   "tasks": [
     {
       "task_id": "A1",
@@ -13,7 +14,8 @@
       "acceptance": [
         "覆盖全部 REQ 条目"
       ],
-      "spec_ref": "REQ-1"
+      "spec_ref": "REQ-1",
+      "estimate": 1
     },
     {
       "task_id": "A2",
@@ -29,7 +31,8 @@
       "acceptance": [
         "说明模块边界与数据格式"
       ],
-      "spec_ref": "REQ-2"
+      "spec_ref": "REQ-2",
+      "estimate": 1
     },
     {
       "task_id": "A3",
@@ -46,7 +49,8 @@
         "四个命令可执行",
         "数据持久化"
       ],
-      "spec_ref": "REQ-3"
+      "spec_ref": "REQ-3",
+      "estimate": 1
     },
     {
       "task_id": "A4",
@@ -62,7 +66,8 @@
       "acceptance": [
         "unittest discover 通过"
       ],
-      "spec_ref": "REQ-4"
+      "spec_ref": "REQ-4",
+      "estimate": 1
     },
     {
       "task_id": "A5",
@@ -78,7 +83,8 @@
       "acceptance": [
         "包含命令行用法与测试命令"
       ],
-      "spec_ref": "REQ-5"
+      "spec_ref": "REQ-5",
+      "estimate": 1
     },
     {
       "task_id": "A6",
@@ -95,7 +101,8 @@
       "acceptance": [
         "包含交付清单与复验步骤"
       ],
-      "spec_ref": "REQ-6"
+      "spec_ref": "REQ-6",
+      "estimate": 1
     }
   ],
   "dag": {
@@ -144,7 +151,54 @@
   ],
   "policies": {
     "max_retry": 1,
+    "retry_backoff_s": 0.0,
     "timeout_s": 900,
-    "human_gates": []
+    "max_parallel": 4,
+    "on_failure": "continue",
+    "human_gates": [],
+    "final_gate": false
+  },
+  "edges": [
+    {
+      "from": "A1",
+      "to": "A2"
+    },
+    {
+      "from": "A2",
+      "to": "A3"
+    },
+    {
+      "from": "A3",
+      "to": "A4"
+    },
+    {
+      "from": "A3",
+      "to": "A5"
+    },
+    {
+      "from": "A4",
+      "to": "A6"
+    },
+    {
+      "from": "A5",
+      "to": "A6"
+    }
+  ],
+  "metrics": {
+    "task_count": 6,
+    "wave_count": 5,
+    "max_parallel": 2,
+    "critical_path_tasks": 5,
+    "critical_path_estimate": 5,
+    "total_estimate": 6,
+    "parallel_gain": 1.2,
+    "role_distribution": {
+      "analyst": 1,
+      "architect": 1,
+      "coder": 1,
+      "test-engineer": 1,
+      "reviewer": 1,
+      "delivery": 1
+    }
   }
 }

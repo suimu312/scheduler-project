@@ -8,5 +8,7 @@
   "model": "qwen-plus",
   "mode": "live",
   "feedback": "",
-  "summary": "reviewer 生成 1 个文件：README.md；模型真实生成 1 个：README.md"
+  "summary": "reviewer 生成 1 个文件：README.md；模型真实生成 1 个：README.md",
+  "attempts": 1,
+  "duration_s": 0.0
 }

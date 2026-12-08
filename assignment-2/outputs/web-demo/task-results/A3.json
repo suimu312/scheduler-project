@@ -8,5 +8,7 @@
   "model": "qwen-plus",
   "mode": "live",
   "feedback": "",
-  "summary": "编码智能体(coder) / coder 生成 1 个文件：todo.py；模型真实生成 1 个：todo.py"
+  "summary": "编码智能体(coder) / coder 生成 1 个文件：todo.py；模型真实生成 1 个：todo.py",
+  "attempts": 1,
+  "duration_s": 0.0
 }
