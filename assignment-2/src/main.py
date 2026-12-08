@@ -48,6 +48,30 @@ from tester import test_project  # noqa: E402
 DEFAULT_SPEC = HERE.parent / "samples" / "design-specs" / "todo-cli.json"
 DEFAULT_OUTPUT = HERE.parent / "outputs"
 
+# --fresh 只清本次运行的产物，不动同级的其它 run 目录（演示证据要留着）
+RUN_ARTIFACTS = (
+    "review-report.json",
+    "task-list.json",
+    "orchestration-plan.json",
+    "orchestration-plan.md",
+    "run-state.json",
+    "events.jsonl",
+    "integration-report.json",
+    "test-report.json",
+    "task-results",
+    "workspace",
+    "final-project",
+)
+
+
+def _clean_run_artifacts(output_dir: Path) -> None:
+    for name in RUN_ARTIFACTS:
+        target = output_dir / name
+        if target.is_dir():
+            shutil.rmtree(target)
+        elif target.exists():
+            target.unlink()
+
 
 def _resolve_modes(arg: str) -> tuple[str, str]:
     """A/B 两侧独立判定模式：各自有 key 才走 live，互不挡路。
@@ -236,13 +260,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     output_dir = Path(args.output_dir).resolve()
-    if args.fresh and output_dir.exists():
-        for child in output_dir.iterdir():
-            if child.is_dir():
-                shutil.rmtree(child)
-            else:
-                child.unlink()
     output_dir.mkdir(parents=True, exist_ok=True)
+    if args.fresh:
+        _clean_run_artifacts(output_dir)
 
     planning_mode, exec_mode = _resolve_modes(args.mode)
     spec_path = Path(args.spec).resolve()

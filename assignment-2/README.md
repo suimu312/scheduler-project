@@ -195,7 +195,7 @@ LLM_EXEC_MODEL=qwen-plus
 | `--final-gate` | 全部任务完成后、集成之前再加一道验收门 |
 | `--max-retry N` / `--max-parallel N` / `--timeout S` | 覆盖调度策略 |
 | `--policy policy.json` | 策略文件（字段同 `policies`） |
-| `--fresh` | 运行前清空输出目录 |
+| `--fresh` | 清空**本次运行**的产物再跑（同级的历史 run 目录保留，演示证据不会丢） |
 | `--debug-task "T1=fail:1,T2=fail:always,T3=slow:3"` | 仅演示/自测：注入失败或延迟，用来稳定复现重试 / 跳过 / 超时 |
 
 ---
