@@ -46,6 +46,7 @@
 {
   "spec_id": "对应规格编号",
   "run_id": "20261208-160304-todo-cli",
+  "plan_version": 2,
   "tasks": [
     {
       "task_id": "T1",
@@ -65,7 +66,7 @@
   "edges": [{"from": "T1", "to": "T2"}],
   "metrics": { "task_count": 3, "wave_count": 2, "max_parallel": 2, "parallel_gain": 1.2 },
   "policies": {
-    "max_retry": 1, "retry_backoff_s": 0, "timeout_s": 900,
+    "max_retry": 1, "retry_backoff_s": 0, "retry_backoff_max_s": 60, "timeout_s": 900,
     "max_parallel": 4, "on_failure": "continue",
     "human_gates": [], "final_gate": false
   }
@@ -97,12 +98,13 @@
   "feedback": "",
   "summary": "执行摘要",
   "attempts": 1,
-  "duration_s": 0.42
+  "duration_s": 0.42,
+  "fatal": false
 }
 ```
 
 `status` 取 `done` / `failed` / `needs_human`；`mode` 取 `live` / `offline`。编排器据此推进状态机；没有这个文件，编排器就是空转。
-最后两个字段由编排器回填，执行侧不填也能跑。
+`attempts` / `duration_s` 由编排器回填；`fatal=true` 表示重试也没用的失败（预算、鉴权），编排器不会重试。
 
 ### 4. 最终成果
 

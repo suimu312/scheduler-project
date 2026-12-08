@@ -113,6 +113,8 @@ def _load_policies(path: str | None, args: argparse.Namespace) -> dict[str, Any]
         policies["max_parallel"] = args.max_parallel
     if args.timeout is not None:
         policies["timeout_s"] = args.timeout
+    if args.retry_backoff is not None:
+        policies["retry_backoff_s"] = args.retry_backoff
     if args.gates:
         policies["human_gates"] = [item.strip() for item in args.gates.split(",") if item.strip()]
     if args.final_gate:
@@ -245,12 +247,33 @@ def _debug_dispatch(real, plan: dict[str, tuple[str, float]]):
     return dispatch
 
 
+def _next_plan_version(output_dir: Path) -> int:
+    versions: list[int] = []
+    for path in output_dir.glob("plan-v*.json"):
+        suffix = path.stem.rsplit("-v", 1)[-1]
+        if suffix.isdigit():
+            versions.append(int(suffix))
+    return max(versions, default=0) + 1
+
+
+def _snapshot_plan(plan: Any, output_dir: Path) -> Path:
+    """每次校验通过的计划都留一份不可变快照，执行时能说清跑的是哪一版。"""
+    if plan.plan_version <= 0:
+        plan.plan_version = _next_plan_version(output_dir)
+    target = output_dir / f"plan-v{plan.plan_version}.json"
+    payload = plan.to_dict()
+    payload["saved_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+    target.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    return target
+
+
 def _execute_and_deliver(
     plan: Any,
     args: argparse.Namespace,
     output_dir: Path,
     event_log: Any,
     exec_mode: str,
+    resume_state: Any = None,
 ) -> int:
     """运行期 + 集成 + 测试 + 成果输出（CLI 与 --plan 模式共用）。"""
     workspace = output_dir / "workspace"
@@ -271,6 +294,7 @@ def _execute_and_deliver(
         gate=gate,
         final_gate=_console_final_gate if (args.interactive and plan.policies.get("final_gate")) else None,
         max_parallel=plan.policies.get("max_parallel"),
+        resume_state=resume_state,
     )
     _print_run_summary(results)
 
@@ -300,6 +324,7 @@ def _run_from_plan(
     event_log: Any,
     exec_mode: str,
     run_id: str,
+    resume_state: Any = None,
 ) -> int:
     """--plan：跳过评审和分解，直接用人工调整过的编排计划执行。"""
     plan_path = Path(args.plan).resolve()
@@ -319,6 +344,7 @@ def _run_from_plan(
         for error in errors:
             print(f"  - 计划校验失败：{error}")
         return 3
+    _snapshot_plan(plan, output_dir)
     write_plan(plan, output_dir)
     write_plan_markdown(plan, output_dir)
     event_log.emit(
@@ -329,12 +355,12 @@ def _run_from_plan(
         mode=exec_mode,
         metrics=plan.metrics,
     )
-    print(f"[plan] 使用人工调整后的编排计划：{plan_path}")
+    print(f"[plan] 使用人工调整后的编排计划：{plan_path}（v{plan.plan_version}）")
     _print_plan(plan)
     if args.dry_run:
         print("[dry-run] 只校验计划，不执行任务。")
         return 0
-    return _execute_and_deliver(plan, args, output_dir, event_log, exec_mode)
+    return _execute_and_deliver(plan, args, output_dir, event_log, exec_mode, resume_state)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -351,6 +377,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-retry", type=int, default=None, help="单任务最大重试次数")
     parser.add_argument("--max-parallel", type=int, default=None, help="同一波次最大并行任务数")
     parser.add_argument("--timeout", type=float, default=None, help="单任务超时秒数")
+    parser.add_argument("--retry-backoff", type=float, default=None, help="重试退避基数秒（指数增长，上限 retry_backoff_max_s）")
     parser.add_argument("--gates", default=None, help="人工门，逗号分隔：T1,role:qa,all")
     parser.add_argument("--final-gate", action="store_true", help="全部任务完成后加一道最终验收门")
     parser.add_argument("--interactive", action="store_true", help="人工门改为终端逐个确认（演示用）")
@@ -360,6 +387,7 @@ def main(argv: list[str] | None = None) -> int:
         help="严格评审：模型判 no-go 时也拦下流程（默认模型意见只记风险）",
     )
     parser.add_argument("--dry-run", action="store_true", help="只跑到编排计划，不执行任务")
+    parser.add_argument("--resume", action="store_true", help="断点续跑：读 outputs/run-state.json，已完成任务跳过")
     parser.add_argument("--fresh", action="store_true", help="运行前清空输出目录")
     parser.add_argument(
         "--debug-task",
@@ -385,8 +413,28 @@ def main(argv: list[str] | None = None) -> int:
     print(f"        规格={spec_path}")
     print(f"        产物={output_dir}")
 
+    resume_state = None
+    if args.resume:
+        if args.fresh:
+            print("[resume] --resume 不能和 --fresh 一起用（--fresh 会清掉上次状态）")
+            return 3
+        state_path = output_dir / "run-state.json"
+        if not state_path.exists():
+            print(f"[resume] 找不到上次运行状态：{state_path}")
+            return 3
+        try:
+            resume_state = json.loads(state_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            print(f"[resume] 运行状态不是合法 JSON：{exc}")
+            return 3
+        done_ids = [
+            task_id for task_id, info in (resume_state.get("tasks") or {}).items()
+            if isinstance(info, dict) and info.get("status") == "done"
+        ]
+        print(f"[resume] 续跑：跳过 {len(done_ids)} 个已完成任务（{', '.join(done_ids) or '无'}）")
+
     if args.plan:
-        return _run_from_plan(args, output_dir, event_log, exec_mode, run_id)
+        return _run_from_plan(args, output_dir, event_log, exec_mode, run_id, resume_state)
 
     # A1：读入并校验规格
     spec = load_spec(spec_path)
@@ -461,6 +509,7 @@ def main(argv: list[str] | None = None) -> int:
         for error in errors:
             print(f"  - 计划校验失败：{error}")
         return 3
+    _snapshot_plan(plan, output_dir)
     write_plan(plan, output_dir)
     write_plan_markdown(plan, output_dir)
     event_log.emit(
@@ -471,14 +520,14 @@ def main(argv: list[str] | None = None) -> int:
         mode=planning_mode,
         metrics=plan.metrics,
     )
-    print("[4/6] 编排计划：")
+    print(f"[4/6] 编排计划（v{plan.plan_version}）：")
     _print_plan(plan)
-    print(f"      计划文件：{output_dir / 'orchestration-plan.json'}")
+    print(f"      计划文件：{output_dir / 'orchestration-plan.json'}　快照：plan-v{plan.plan_version}.json")
     if args.dry_run:
         print("[dry-run] 只产出评审报告、任务清单与编排计划，不执行任务。")
         return 0
 
-    return _execute_and_deliver(plan, args, output_dir, event_log, exec_mode)
+    return _execute_and_deliver(plan, args, output_dir, event_log, exec_mode, resume_state)
 
 
 if __name__ == "__main__":

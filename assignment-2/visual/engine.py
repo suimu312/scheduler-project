@@ -135,7 +135,16 @@ class VisualEngine:
         tmp.write_text(
             json.dumps(self._state, ensure_ascii=False, indent=2), encoding="utf-8"
         )
-        os.replace(tmp, self.state_path)
+        last_error: Exception | None = None
+        for _ in range(10):
+            try:
+                os.replace(tmp, self.state_path)
+                return
+            except PermissionError as exc:
+                last_error = exc
+                time.sleep(0.02)
+        if last_error is not None:
+            raise last_error
 
     def _log(self, message: str) -> None:
         with self._lock:

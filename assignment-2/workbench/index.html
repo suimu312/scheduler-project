@@ -94,6 +94,12 @@
     <h2>人工确认点</h2>
     <p id="gateText">任务已完成，等待你的决定。</p>
     <textarea id="gateFeedback" rows="3" placeholder="驳回/重跑时填原因，会写进下一个任务的输入（可留空）"></textarea>
+    <div class="gate-artifact">
+      <label>任务产物（可以先改再通过）</label>
+      <select id="gateFile"></select>
+      <textarea id="gateArtifact" rows="8" placeholder="选中上面的产物文件后在这里查看/修改"></textarea>
+      <button id="gateSaveApprove" class="ghost" style="width:auto;margin-top:8px">保存修改并批准</button>
+    </div>
     <div class="modal-actions">
       <button class="ghost" data-action="retry">重跑</button>
       <button class="danger" data-action="reject">驳回返工</button>

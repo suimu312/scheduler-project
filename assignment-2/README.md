@@ -45,7 +45,7 @@ python assignment-2/src/main.py --interactive --gates T1
 ## 可视化工作台（演示主入口）
 
 ```bash
-python assignment-2/workbench/server.py --open      # 默认 http://127.0.0.1:8765
+python assignment-2/workbench/server.py --open      # 默认 http://127.0.0.1:8766
 python assignment-2/workbench/server.py --port 9000
 ```
 
@@ -161,7 +161,8 @@ live 模式提示词里也明确要求「只写真实依赖，qa/reviewer 依赖
 - `depends_on` → DAG → Kahn 拓扑分层 → 波次（同波可并行）；
 - 按 `estimate` 加权算**关键路径**，并给出 `max_parallel`、`parallel_gain = 总工作量 / 关键路径`；
 - 策略可配置：`max_retry / retry_backoff_s / timeout_s / max_parallel / on_failure / human_gates / final_gate`；
-- 落盘 `orchestration-plan.json`（机器读）+ `orchestration-plan.md`（人看：波次表 + mermaid 图）。
+- 落盘 `orchestration-plan.json`（机器读）+ `orchestration-plan.md`（人看：波次表 + mermaid 图）；
+- **计划版本**：每次校验通过另存一份 `plan-vN.json` 不可变快照，`plan_version` 写进计划、事件流和 `run-state.json`，能追溯「这次跑的是哪一版计划」。
 
 `validate_plan` 再查一遍：任务号唯一、依赖存在、无环、波次覆盖且不违反依赖、
 关键路径每一步都真的是一条依赖边。计划不合格 main 返回 3。
@@ -187,11 +188,14 @@ stateDiagram-v2
 
 - **并发**：同一波次按 `max_parallel` 分组并发执行，用 daemon 线程，超时不会拖住进程退出；
 - **超时**：单任务 `timeout_s` 到点标记失败并进入重试；
-- **重试**：`max_retry` 次，失败原因写进下一次的 `TaskEnvelope.inputs.feedback`；
+- **重试**：`max_retry` 次，失败原因写进下一次的 `TaskEnvelope.inputs.feedback`；两次之间按 `retry_backoff_s` 指数退避（上限 `retry_backoff_max_s`）；执行侧标记 `fatal=True` 的失败（预算/鉴权这类，重试也没用）直接不重试；
 - **失败传播**：`on_failure=continue` 时只把依赖它的下游任务标 `skipped`；`abort` 时整轮中止；
 - **人工门**：`human_gates` 命中任务号 / `role:qa` / `all` 时停下等人，
-  支持 `approve / reject（返工一次后再问）/ retry`；`--interactive` 走终端交互，`--auto` 自动通过并留痕；
-- **断点状态**：每次状态变化都原子写 `run-state.json`（任务状态、尝试次数、耗时、门结果、计数），
+  支持 `approve / reject（返工一次后再问）/ retry`；工作台里还能**先把产物改掉再通过**
+  （改的是 workspace 里的真实文件，集成时会带进最终成果）；`--interactive` 走终端交互，`--auto` 自动通过并留痕；
+- **证据判定**：执行侧声称 `done` 时，编排器检查声明的产出文件是否真的存在（`verify_outputs`，默认开），缺失就判失败；
+- **断点续跑**：`--resume` 读 `run-state.json`，已完成的任务直接沿用结果，只跑没完成的；
+- **断点状态**：每次状态变化都原子写 `run-state.json`（任务状态、尝试次数、耗时、门结果、计数、计划版本），
   作业 3 可以直接渲染进度；进程被杀掉后状态仍在，能看出卡在哪个任务。
 
 ### 4. 事件流 `src/events.py`
@@ -227,7 +231,7 @@ B 侧细节以 `src/agents/registry.py` 文件头注释为准。
 | 结构 | 方向 | 关键字段 |
 |---|---|---|
 | `TaskEnvelope` | A → B | `task_id / role / description / inputs / outputs / depends_on / acceptance / spec_ref / estimate` |
-| `TaskResult` | B → A | `task_id / status(done,failed,needs_human) / outputs / model_called / model / mode / feedback / summary` |
+| `TaskResult` | B → A | `task_id / status(done,failed,needs_human) / outputs / model_called / model / mode / feedback / summary / fatal` |
 | `OrchestrationPlan` | A → 所有人 | `tasks / dag / waves / critical_path / policies / edges / metrics / run_id` |
 | `run-state.json` | A 落盘 | 每个任务的 `status / attempts / duration_s / gate_action` + 全局 `counters` |
 
@@ -300,12 +304,13 @@ python assignment-2/tools/check_llm.py --json   # 顺带测 JSON 模式（评审
 | `--spec <path>` | 指定规格（作业 1 产物 / 外部团队的规格） |
 | `--plan <path>` | 跳过评审/分解，直接执行一份（人工调整过的）编排计划 |
 | `--dry-run` | 只跑评审 + 分解 + 编排，产出计划就停 |
+| `--resume` | 断点续跑：读 `outputs/run-state.json`，已完成任务跳过 |
 | `--mode live\|offline\|auto` | 模型模式，两侧独立判定 |
 | `--interactive` | 人工门改终端交互（演示用） |
 | `--strict-review` | 模型判 no-go 时也拦流程（默认模型意见只记风险） |
 | `--gates T1,role:qa,all` | 配置人工确认点 |
 | `--final-gate` | 全部任务完成后、集成之前再加一道验收门 |
-| `--max-retry N` / `--max-parallel N` / `--timeout S` | 覆盖调度策略 |
+| `--max-retry N` / `--max-parallel N` / `--timeout S` / `--retry-backoff S` | 覆盖调度策略（退避按指数增长，上限 `retry_backoff_max_s`） |
 | `--policy policy.json` | 策略文件（字段同 `policies`） |
 | `--fresh` | 清空**本次运行**的产物再跑（同级的历史 run 目录保留，演示证据不会丢） |
 | `--debug-task "T1=fail:1,T2=fail:always,T3=slow:3"` | 仅演示/自测：注入失败或延迟，用来稳定复现重试 / 跳过 / 超时 |
@@ -335,7 +340,7 @@ python assignment-2/tools/check_llm.py --json   # 顺带测 JSON 模式（评审
 python -m unittest discover -s assignment-2/tests -p "test_*.py" -v
 ```
 
-71 个用例，覆盖：
+76 个用例，覆盖：
 
 - 契约结构往返；
 - 评审：go / go-with-risks / no-go、REQ 编号缺失 / 重复、模型意见默认只记风险、`--strict-review` 时才拦、

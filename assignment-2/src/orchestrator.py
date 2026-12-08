@@ -302,6 +302,8 @@ class _Runtime:
     ended_at: Optional[str] = None
     duration_s: float = 0.0
     gate_action: str = ""
+    fatal: bool = False
+    resumed: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -318,6 +320,8 @@ class _Runtime:
             "mode": self.mode,
             "feedback": self.feedback,
             "gate_action": self.gate_action,
+            "fatal": self.fatal,
+            "resumed": self.resumed,
             "started_at": self.started_at,
             "ended_at": self.ended_at,
             "duration_s": round(self.duration_s, 3),
@@ -360,6 +364,7 @@ def run_plan(
     gate: Optional[Gate] = None,
     final_gate: Optional[FinalGate] = None,
     max_parallel: Optional[int] = None,
+    resume_state: Optional[dict[str, Any]] = None,
 ) -> list[TaskResult]:
     """运行期：按波次并发派发任务，收结果、过人工门、推进状态机。"""
     output_dir = Path(output_dir)
@@ -373,6 +378,8 @@ def run_plan(
     policies.update(plan.policies or {})
     max_retry = max(0, int(policies.get("max_retry", 1)))
     timeout_s = float(policies.get("timeout_s", 900) or 0)
+    backoff_s = max(0.0, float(policies.get("retry_backoff_s", 0) or 0))
+    backoff_max_s = max(0.0, float(policies.get("retry_backoff_max_s", 60) or 0))
     parallel = int(max_parallel or policies.get("max_parallel", 4) or 1)
     on_failure = str(policies.get("on_failure", "continue"))
     max_rework = max(0, int(policies.get("max_rework", 1)))
@@ -391,9 +398,33 @@ def run_plan(
     for task_id, runtime in runtimes.items():
         runtime.wave = position.get(task_id, 0)
 
+    # 断点续跑：上一次已经 done 的任务直接沿用结果，不再执行
+    resumed_tasks: list[str] = []
+    if resume_state:
+        previous = (resume_state.get("tasks") or {}) if isinstance(resume_state, dict) else {}
+        for task_id, runtime in runtimes.items():
+            info = previous.get(task_id) or {}
+            if info.get("status") != "done":
+                continue
+            runtime.status = "done"
+            runtime.resumed = True
+            runtime.attempts = int(info.get("attempts") or 1)
+            runtime.outputs = list(info.get("outputs") or runtime.outputs)
+            runtime.summary = info.get("summary") or "（上次运行已完成，续跑跳过）"
+            runtime.model_called = bool(info.get("model_called"))
+            runtime.model = info.get("model")
+            runtime.mode = info.get("mode") or mode
+            runtime.duration_s = float(info.get("duration_s") or 0.0)
+            runtime.gate_action = str(info.get("gate_action") or "")
+            runtime.fatal = bool(info.get("fatal"))
+            runtime.started_at = info.get("started_at")
+            runtime.ended_at = info.get("ended_at")
+            resumed_tasks.append(task_id)
+
     state: dict[str, Any] = {
         "run_id": plan.run_id,
         "spec_id": plan.spec_id,
+        "plan_version": plan.plan_version,
         "status": "running",
         "started_at": _now(),
         "finished_at": None,
@@ -401,6 +432,7 @@ def run_plan(
         "waves": plan.waves,
         "critical_path": plan.critical_path,
         "policies": policies,
+        "resumed_tasks": resumed_tasks,
         "tasks": {},
         "counters": {"done": 0, "failed": 0, "skipped": 0, "retried": 0, "gated": 0},
     }
@@ -420,6 +452,18 @@ def run_plan(
     def emit(**kwargs: Any) -> None:
         with lock:
             event_log.emit(**kwargs)
+
+    if resumed_tasks:
+        emit(
+            stage="orchestrate",
+            actor="resume",
+            action="断点续跑",
+            result="跳过上次已完成的任务：" + ", ".join(resumed_tasks),
+            mode=mode,
+            status="running",
+            resumed=resumed_tasks,
+        )
+        flush()
 
     def run_one(envelope: TaskEnvelope, feedback: str = "") -> TaskResult:
         if feedback:
@@ -491,6 +535,16 @@ def run_plan(
 
     def apply_result(task_id: str, result: TaskResult) -> None:
         runtime = runtimes[task_id]
+        # 证据判定：声称 done 就必须真的留下声明的产出文件（组 2 的“完成由证据判定”）
+        if result.status == "done" and policies.get("verify_outputs", True):
+            declared = [item for item in envelopes[task_id].outputs if item and not item.endswith("/")]
+            missing = [item for item in declared if not (workspace / item).exists()]
+            if missing:
+                result.status = "failed"
+                result.summary = (
+                    f"产物缺失：{', '.join(missing)}（声称完成但没有文件）"
+                    + (f"；原摘要：{result.summary}" if result.summary else "")
+                )
         runtime.ended_at = _now()
         runtime.duration_s += result.duration_s
         runtime.outputs = result.outputs or runtime.outputs
@@ -498,6 +552,7 @@ def run_plan(
         runtime.model_called = result.model_called
         runtime.model = result.model
         runtime.mode = result.mode
+        runtime.fatal = bool(getattr(result, "fatal", False))
         if result.status == "needs_human":
             runtime.status = "needs_human"
         elif result.status == "done":
@@ -621,10 +676,39 @@ def run_plan(
                     continue
                 apply_result(task_id, result)
                 if runtimes[task_id].status == "failed":
-                    if attempt_round <= max_retry:
+                    fatal = bool(getattr(result, "fatal", False))
+                    can_retry = attempt_round <= max_retry and not fatal
+                    if can_retry:
+                        # 指数退避（组 2 的 equal jitter 简化为确定性退避，方便复现和测试）
+                        delay = min(backoff_s * (2 ** (attempt_round - 1)), backoff_max_s)
+                        if delay > 0:
+                            emit(
+                                stage="orchestrate",
+                                actor=task_id,
+                                action="失败退避",
+                                result=f"{delay:.2f}s 后重试（第 {attempt_round}/{max_retry} 次重试）",
+                                mode=mode,
+                                task_id=task_id,
+                                attempt=attempt_round,
+                                status="retrying",
+                                delay_s=round(delay, 3),
+                            )
+                            time.sleep(delay)
                         retry_next.append(task_id)
                         reopen(task_id, result.summary or "执行失败")
                     else:
+                        if fatal:
+                            emit(
+                                stage="orchestrate",
+                                actor=task_id,
+                                action="致命失败，不重试",
+                                result=result.summary or "执行失败",
+                                mode=mode,
+                                task_id=task_id,
+                                attempt=attempt_round,
+                                status="failed",
+                                fatal=True,
+                            )
                         if on_failure == "abort":
                             aborted = True
                         skip_downstream(task_id)
@@ -800,6 +884,7 @@ def run_plan(
             summary=runtime.summary,
             attempts=runtime.attempts,
             duration_s=runtime.duration_s,
+            fatal=runtime.fatal,
         )
         for runtime in ordered
     ]
