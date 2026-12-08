@@ -110,25 +110,98 @@ def _acceptance_for(role: str, ref: str, spec: dict[str, Any]) -> list[str]:
 
 # ---------------------------------------------------------------- 规则分解
 
+def _explicit_candidates(spec: dict[str, Any], declared: list[Any]) -> list[dict[str, Any]]:
+    """显式计划优先：规格里已经写了 tasks，就先按它拆；缺的需求再自动补任务。"""
+    spec_id = str(spec.get("spec_id", "") or "SPEC")
+    candidates: list[dict[str, Any]] = []
+    used_ids: set[str] = set()
+
+    for index, raw in enumerate(declared):
+        if not isinstance(raw, dict):
+            continue
+        task_id = str(raw.get("task_id") or f"T{index + 1}").strip()
+        while task_id in used_ids:
+            task_id = f"{task_id}_x"
+        used_ids.add(task_id)
+        text = str(raw.get("description") or raw.get("name") or "").strip()
+        role = str(raw.get("role") or "").strip().lower()
+        if role not in ROLES:
+            role = _role_for(text)
+        outputs = raw.get("outputs")
+        if isinstance(outputs, str):
+            outputs = [outputs]
+        files = [str(item) for item in (outputs or []) if str(item).strip()]
+        files = files or _files_in(text) or _default_outputs(role, task_id)
+        deps = raw.get("depends_on") or []
+        if isinstance(deps, str):
+            deps = [deps]
+        ref = str(raw.get("spec_ref") or spec_ref_for(text, spec_id, index))
+        acceptance = raw.get("acceptance") or _acceptance_for(role, ref, spec)
+        if isinstance(acceptance, str):
+            acceptance = [acceptance]
+        try:
+            estimate = max(1, min(8, int(raw.get("estimate") or ROLE_ESTIMATE.get(role, 1))))
+        except (TypeError, ValueError):
+            estimate = ROLE_ESTIMATE.get(role, 1)
+        candidates.append(
+            {
+                "task_id": task_id,
+                "role": role,
+                "description": text or f"按规格任务 {task_id} 执行",
+                "inputs": {"spec_id": spec_id, "spec_ref": ref},
+                "outputs": files,
+                "depends_on": [str(dep) for dep in deps if str(dep).strip()],
+                "acceptance": acceptance,
+                "spec_ref": ref,
+                "estimate": estimate,
+            }
+        )
+
+    # 显式计划没覆盖到的需求，自动补一个任务，保证覆盖矩阵仍然完整
+    refs = known_refs(spec)
+    covered = {candidate["spec_ref"] for candidate in candidates}
+    for ref, text in refs.items():
+        if ref in covered:
+            continue
+        index = len(candidates) + 1
+        task_id = f"T{index}"
+        while task_id in used_ids:
+            index += 1
+            task_id = f"T{index}"
+        used_ids.add(task_id)
+        role = _role_for(text)
+        candidates.append(
+            {
+                "task_id": task_id,
+                "role": role,
+                "description": text,
+                "inputs": {"spec_id": spec_id, "spec_ref": ref},
+                "outputs": _files_in(text) or _default_outputs(role, task_id),
+                "depends_on": [],
+                "acceptance": _acceptance_for(role, ref, spec),
+                "spec_ref": ref,
+                "estimate": ROLE_ESTIMATE.get(role, 1),
+            }
+        )
+    return candidates
+
+
 def _rule_candidates(spec: dict[str, Any]) -> list[dict[str, Any]]:
-    """offline 模式：一条需求一个任务，按角色重排依赖（dev 并行 → qa/reviewer 收口）。"""
+    """offline 模式：规格给了显式 tasks 就先用它；否则一条需求一个任务，按角色重排依赖。"""
+    declared = spec.get("tasks") if isinstance(spec.get("tasks"), list) else []
+    if declared:
+        return _explicit_candidates(spec, declared)
+
     spec_id = str(spec.get("spec_id", "") or "SPEC")
     requirements = spec.get("requirements", []) or []
-    declared_tasks = spec.get("tasks") if isinstance(spec.get("tasks"), list) else []
-
     candidates: list[dict[str, Any]] = []
+
     for index, raw in enumerate(requirements):
         text = _text(raw)
         task_id = f"T{index + 1}"
         ref = spec_ref_for(text, spec_id, index)
         role = _role_for(text)
         files = _files_in(text) or _default_outputs(role, task_id)
-
-        # 规格里若已经写了 tasks[i].depends_on，优先听规格的
-        declared_deps: list[str] = []
-        if index < len(declared_tasks) and isinstance(declared_tasks[index], dict):
-            declared_deps = [str(dep) for dep in (declared_tasks[index].get("depends_on") or [])]
-
         candidates.append(
             {
                 "task_id": task_id,
@@ -136,18 +209,16 @@ def _rule_candidates(spec: dict[str, Any]) -> list[dict[str, Any]]:
                 "description": text,
                 "inputs": {"spec_id": spec_id, "spec_ref": ref},
                 "outputs": files,
-                "depends_on": declared_deps,
+                "depends_on": [],
                 "acceptance": _acceptance_for(role, ref, spec),
                 "spec_ref": ref,
                 "estimate": ROLE_ESTIMATE.get(role, 1),
             }
         )
 
-    # 规则补依赖：dev 先并行，qa / reviewer 等全部 dev 完成；显式声明过的依赖不覆盖
+    # 规则补依赖：dev 先并行，qa / reviewer 等全部 dev 完成
     dev_ids = [c["task_id"] for c in candidates if c["role"] == "dev"]
     for candidate in candidates:
-        if candidate["depends_on"]:
-            continue
         if candidate["role"] in ("qa", "reviewer") and dev_ids:
             candidate["depends_on"] = list(dev_ids)
     return candidates

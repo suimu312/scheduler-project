@@ -152,6 +152,27 @@ class DecomposeTest(unittest.TestCase):
         self.assertEqual(by_id["T1"].outputs, ["todo.py"])
         self.assertEqual(by_id["T3"].outputs, ["README.md"])
 
+    def test_explicit_tasks_take_priority(self) -> None:
+        """规格里写了显式 tasks：先按它拆，缺的需求自动补任务。"""
+        spec = {
+            "spec_id": "S1",
+            "title": "t",
+            "goal": "g",
+            "requirements": [
+                "REQ-1 实现核心模块 a.py",
+                "REQ-2 编写测试 test_a.py",
+                "REQ-3 编写 README.md",
+            ],
+            "tasks": [
+                {"task_id": "T1", "name": "显式任务", "description": "REQ-1 实现核心模块 a.py", "depends_on": []}
+            ],
+            "acceptance": ["能运行"],
+        }
+        tasks = decompose(spec)
+        self.assertEqual(len(tasks), 3)
+        self.assertEqual(tasks[0].description, "REQ-1 实现核心模块 a.py")
+        self.assertEqual(sorted(task.spec_ref for task in tasks), ["REQ-1", "REQ-2", "REQ-3"])
+
     def test_coverage_matrix_complete(self) -> None:
         coverage = coverage_matrix(decompose(_sample()), _sample())
         self.assertEqual(coverage["uncovered"], [])
