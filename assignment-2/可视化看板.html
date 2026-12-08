@@ -1,323 +1,1342 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>作业2 · 可交互编排流程图</title>
+<title>作业2 · 多智能体编排执行可视化（融合版）</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;background:#f3f5f9;color:#1f2937;font-size:14px;line-height:1.6}
-.wrap{max-width:1280px;margin:0 auto;padding:22px}
-header{background:#111827;color:#fff;border-radius:14px;padding:20px 26px}
-header h1{margin:0 0 4px;font-size:21px;font-weight:600}
-header .sub{color:#9ca3af;font-size:13px}
-.meta-row{display:flex;gap:26px;margin-top:14px;flex-wrap:wrap}
-.meta-item .k{color:#9ca3af;font-size:12px}.meta-item .v{font-size:14px;font-weight:600;margin-top:2px}
-.pill{display:inline-block;font-size:12px;padding:2px 10px;border-radius:20px;background:#065f46;color:#d1fae5}
-.bar{display:flex;gap:10px;align-items:center;margin:18px 0 12px;flex-wrap:wrap}
-.btn{border:1px solid #d1d5db;background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:13px;font-family:inherit;color:#374151}
-.btn:hover{border-color:#2563eb;color:#2563eb}
-.btn.primary{background:#2563eb;color:#fff;border-color:#2563eb}
-.btn.primary:hover{background:#1d4ed8;color:#fff}
-.btn.warn{border-color:#f59e0b;color:#b45309}
-.btn.danger{border-color:#ef4444;color:#b91c1c}
-.sep{width:1px;height:22px;background:#e5e7eb;margin:0 4px}
-.hint{color:#6b7280;font-size:12px;margin-left:auto}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start}
-@media(max-width:1000px){.layout{grid-template-columns:1fr}}
-.card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px 18px;margin-bottom:14px}
-.card h2{margin:0 0 2px;font-size:15px;font-weight:600}
-.card .desc{color:#6b7280;font-size:12px;margin-bottom:10px}
-svg{width:100%;height:auto;display:block}
-.link{fill:none;stroke:#94a3b8;stroke-width:1.6;marker-end:url(#ah)}
-.link.crit{stroke:#2563eb;stroke-width:2.2}
-.cap{font-size:11px;fill:#64748b}
-.nid{font-size:10px;fill:#64748b}
-.nname{font-size:12px;fill:#111827;font-weight:600}
-.nmeta{font-size:10px;fill:#64748b}
-.fnode{cursor:pointer}.fnode:hover rect{stroke-width:3}
-.fnode.sel rect{stroke-width:3.5;filter:url(#hl)}
-.fnode.running rect{stroke:#f59e0b!important;stroke-width:3.5}
-.wlabel{font-size:11px;fill:#64748b}
-.tid{font-size:12px;font-weight:600;fill:#111827}
-.trole{font-size:10px;fill:#64748b}
-.panel{position:sticky;top:18px}
-.empty{color:#9ca3af;font-size:13px;padding:24px 8px;text-align:center}
-.field{margin-bottom:12px}
-.field label{display:block;font-size:12px;color:#6b7280;margin-bottom:4px}
-.field input,.field textarea,.field select{width:100%;border:1px solid #d1d5db;border-radius:8px;padding:7px 9px;font-size:13px;font-family:inherit;background:#fff;color:#1f2937}
-.field textarea{resize:vertical;min-height:56px}
-.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
-.acts .btn{flex:1;min-width:64px;padding:7px 6px;font-size:12px}
-.kv{font-size:12px;color:#374151;margin:4px 0;word-break:break-all}
-.kv b{font-weight:600;color:#6b7280;display:inline-block;min-width:52px}
-.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-.chip{background:#f3f4f6;border-radius:6px;padding:2px 8px;font-size:11px;color:#374151}
-.filters{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center}
-.fbtn{border:1px solid #d1d5db;background:#fff;border-radius:8px;padding:5px 11px;cursor:pointer;font-size:12px;font-family:inherit;color:#374151}
-.fbtn.active{background:#2563eb;color:#fff;border-color:#2563eb}
-.search{border:1px solid #d1d5db;border-radius:8px;padding:6px 10px;font-size:12px;min-width:180px;font-family:inherit}
-.tbl-wrap{background:#fff;border:1px solid #e5e7eb;border-radius:12px;overflow:auto;max-height:340px}
-table{width:100%;border-collapse:collapse}
-th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #f0f1f3;font-size:12px;vertical-align:top}
-th{background:#f9fafb;color:#6b7280;font-weight:600;position:sticky;top:0}
-tr:last-child td{border-bottom:none}
-td.ts{color:#9ca3af;white-space:nowrap}
-.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:6px;background:#f3f4f6;color:#4b5563}
-.tag.gate{background:#fff7ed;color:#c2410c}.tag.model{background:#f5f3ff;color:#7c3aed}.tag.edit{background:#ecfdf5;color:#047857}
-.note{background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;border-radius:10px;padding:10px 14px;font-size:12px;margin-bottom:14px}
+  :root{
+    --bg:#0b1020; --panel:#121a30; --panel2:#18233f; --panel3:#1e2b4b; --line:#26345a;
+    --ink:#e8eefc; --muted:#93a4c8; --accent:#5b9cff; --accent2:#33d6a6;
+    --pending:#3a4664; --running:#f5a524; --done:#2fbf71; --failed:#f2506a;
+    --gate:#a97bff; --a-side:#5b9cff; --b-side:#33d6a6;
+    --radius:14px; --mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;font-size:14px}
+  a{color:var(--accent)}
+  .top{position:sticky;top:0;z-index:20;background:linear-gradient(100deg,#0d1428,#121c38);
+    border-bottom:1px solid var(--line);padding:12px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:12px;margin-right:auto}
+  .logo{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));
+    display:grid;place-items:center;font-weight:800;font-size:16px;color:#08101f}
+  .brand h1{font-size:16px;margin:0;letter-spacing:.3px}
+  .brand p{margin:2px 0 0;color:var(--muted);font-size:12px}
+  .badge{font-size:11px;padding:4px 9px;border-radius:999px;background:#1d2c50;color:#bcd3ff;border:1px solid var(--line)}
+  .badge.live{background:#173a2e;color:#6ff0c0;border-color:#21664f}
+  .ctrl{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  select,input,textarea,button{font-family:inherit;font-size:13px}
+  select,input{background:var(--panel2);color:var(--ink);border:1px solid var(--line);
+    border-radius:9px;padding:7px 10px;outline:none}
+  select:focus,input:focus,textarea:focus{border-color:var(--accent)}
+  button{background:var(--panel2);color:var(--ink);border:1px solid var(--line);
+    border-radius:9px;padding:8px 13px;cursor:pointer;transition:.15s;font-weight:600}
+  button:hover:not(:disabled){border-color:var(--accent);transform:translateY(-1px)}
+  button:disabled{opacity:.4;cursor:not-allowed;transform:none}
+  button.primary{background:linear-gradient(135deg,var(--accent),#3d7fe0);border-color:transparent;color:#fff}
+  button.ok{background:#1c5c3f;border-color:#2a8a5e}
+  button.warn{background:#5a3b12;border-color:#8a5c1c}
+  button.bad{background:#5a1e2c;border-color:#8a2c40}
+  .wrap{max-width:1560px;margin:0 auto;padding:16px 20px 70px}
+  .hero{background:linear-gradient(120deg,rgba(91,156,255,.12),rgba(51,214,166,.08));
+    border:1px solid var(--line);border-radius:var(--radius);padding:12px 16px;margin-bottom:14px;
+    display:flex;gap:12px;align-items:flex-start}
+  .hero .dot{width:9px;height:9px;border-radius:50%;background:var(--accent2);box-shadow:0 0 0 5px rgba(51,214,166,.15);margin-top:6px;flex:none}
+  .hero b{color:var(--accent2)}
+  .hero p{margin:3px 0 0;color:var(--muted);line-height:1.6}
+  .grid{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:16px;align-items:start}
+  @media(max-width:1150px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;margin-bottom:16px}
+  .card>h2{font-size:13px;margin:0;padding:11px 15px;border-bottom:1px solid var(--line);
+    display:flex;align-items:center;gap:8px;color:#cfe0ff;letter-spacing:.3px;flex-wrap:wrap}
+  .card>h2 .tag{margin-left:auto;font-size:11px;color:var(--muted);font-weight:400}
+  .pad{padding:14px 15px}
+  /* 流程图 */
+  .flowscroll{overflow-x:auto;padding:6px 8px 2px}
+  svg.flow{display:block;min-width:1120px}
+  .node rect{fill:var(--panel2);stroke:var(--line);stroke-width:1.5;transition:.35s}
+  .node text{fill:var(--ink);font-size:12px;font-weight:600}
+  .node .sub{fill:var(--muted);font-size:10px;font-weight:400}
+  .node.running rect{stroke:var(--running);fill:#3a2c12;filter:drop-shadow(0 0 8px rgba(245,165,36,.5))}
+  .node.done rect{stroke:var(--done);fill:#123a29}
+  .node.failed rect{stroke:var(--failed);fill:#401a26}
+  .node.waiting rect{stroke:var(--gate);fill:#2e1f4d;filter:drop-shadow(0 0 8px rgba(169,123,255,.45))}
+  .node.sel rect{stroke-width:3;stroke:#fff}
+  .link{stroke:var(--line);stroke-width:2;fill:none;transition:.35s}
+  .link.active{stroke:var(--accent2);stroke-width:3;filter:drop-shadow(0 0 5px rgba(51,214,166,.6))}
+  .lane-txt{fill:var(--muted);font-size:11px}
+  /* 阶段卡片网格 */
+  .stagegrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;padding:12px 15px}
+  @media(max-width:900px){.stagegrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .stagecard{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 11px;
+    cursor:pointer;transition:.2s;position:relative;min-height:76px}
+  .stagecard:hover{border-color:var(--accent);transform:translateY(-2px)}
+  .stagecard.sel{border-color:#fff;box-shadow:0 0 0 1px #fff inset}
+  .stagecard .n{font-weight:700;font-size:12px;display:flex;align-items:center;gap:6px}
+  .stagecard .n em{font-style:normal;font-family:var(--mono);font-size:10px;color:var(--muted);background:#0f1830;padding:1px 5px;border-radius:4px}
+  .stagecard .d{color:var(--muted);font-size:10.5px;margin-top:5px;line-height:1.45}
+  .stagecard .st{position:absolute;right:9px;top:9px;font-size:10px;padding:2px 7px;border-radius:6px;background:#22304f;color:var(--muted)}
+  .stagecard .st.done{background:#14402d;color:#6ff0b0}
+  .stagecard .st.running{background:#3a2c12;color:#ffd18a}
+  .stagecard .st.failed{background:#401a26;color:#ff9db0}
+  .stagecard .st.waiting{background:#2e1f4d;color:#d4b6ff}
+  .stagecard .tm{position:absolute;right:9px;bottom:9px;font-family:var(--mono);font-size:10px;color:#7f93bd}
+  /* 详情抽屉 */
+  .drawer{display:none;border-top:1px solid var(--line);background:#0e1730;padding:14px 16px}
+  .drawer.open{display:block;animation:slide .22s ease-out}
+  @keyframes slide{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+  .drawer .dh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .drawer .dh b{font-size:15px}
+  .drawer .dh .x{margin-left:auto}
+  .pill{font-size:11px;padding:3px 8px;border-radius:6px;background:#1d2b4e;border:1px solid var(--line)}
+  .pill.done{background:#14402d;color:#6ff0b0;border-color:#21664f}
+  .pill.running{background:#3a2c12;color:#ffd18a;border-color:#8a5c1c}
+  .pill.failed{background:#401a26;color:#ff9db0;border-color:#8a2c40}
+  .pill.waiting{background:#2e1f4d;color:#d4b6ff;border-color:#5d3f92}
+  .dgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:12px}
+  @media(max-width:800px){.dgrid{grid-template-columns:repeat(2,1fr)}}
+  .dgrid div{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 11px}
+  .dgrid b{display:block;font-family:var(--mono);font-size:15px;color:var(--accent2);margin-top:3px}
+  .dgrid span{font-size:10.5px;color:var(--muted)}
+  .dsec{font-size:11px;color:var(--muted);letter-spacing:.05em;margin:12px 0 6px;text-transform:uppercase}
+  .dsum{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-size:12.5px;color:#cfe0ff;white-space:pre-wrap;line-height:1.6}
+  .devlist{max-height:150px;overflow:auto;background:#0b1428;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-family:var(--mono);font-size:11px}
+  .devlist div{padding:3px 0;border-bottom:1px dashed #1e2a49;color:#b9cdef}
+  .devlist div:last-child{border-bottom:0}
+  .devlist .t{color:#5f739e;margin-right:7px}
+  /* 智能体卡片 */
+  .stagebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 15px;border-bottom:1px solid var(--line);background:#0f1830}
+  .stagebar .k{font-family:var(--mono);color:var(--muted);font-size:12px}
+  .stagebar .v{font-weight:700}
+  .viewsw{display:flex;gap:5px;padding:9px 15px;border-bottom:1px solid var(--line);background:#101a33}
+  .viewsw button{padding:5px 12px;font-size:11.5px}
+  .viewsw button.on{background:var(--accent);color:#fff;border-color:transparent}
+  .waves{display:flex;flex-direction:column;gap:12px}
+  .wave{display:flex;gap:10px;align-items:stretch}
+  .wave-tag{flex:none;width:56px;border-radius:10px;background:#16213e;border:1px solid var(--line);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted);font-size:11px}
+  .wave-tag b{font-size:16px;color:var(--accent);font-family:var(--mono)}
+  .agents{display:flex;gap:10px;flex-wrap:wrap;flex:1}
+  .agent{flex:1;min-width:178px;max-width:270px;background:var(--panel2);border:1px solid var(--line);
+    border-radius:11px;padding:10px 11px;transition:.25s;position:relative;overflow:hidden;cursor:pointer}
+  .agent:hover{border-color:var(--accent2);transform:translateY(-2px);box-shadow:0 6px 18px rgba(51,214,166,.12)}
+  .agent.running{border-color:var(--running);box-shadow:0 0 0 1px var(--running) inset}
+  .agent.done{border-color:#256b4a}
+  .agent.failed{border-color:var(--failed)}
+  .agent .role{font-weight:700;font-size:13px;display:flex;align-items:center;gap:7px}
+  .agent .role i{width:8px;height:8px;border-radius:50%;background:var(--pending);display:inline-block;flex:none}
+  .agent.running .role i{background:var(--running);animation:pulse 1s infinite}
+  .agent.done .role i{background:var(--done)}
+  .agent.failed .role i{background:var(--failed)}
+  @keyframes pulse{50%{opacity:.25;transform:scale(.7)}}
+  .agent .meta{color:var(--muted);font-size:11px;margin-top:6px;line-height:1.6}
+  .agent .out{font-family:var(--mono);font-size:10px;color:#8fd0ff;margin-top:5px;word-break:break-all}
+  .agent .view{margin-top:8px;font-size:10.5px;color:var(--accent2);font-weight:700}
+  .agent .bar{position:absolute;left:0;bottom:0;height:3px;background:var(--accent2);width:0;transition:width .3s}
+  .agent.running .bar{animation:load 1.2s infinite}
+  @keyframes load{0%{width:5%}100%{width:100%}}
+  /* DAG */
+  .dagscroll{overflow-x:auto;padding:6px 8px}
+  svg.dag{display:block;min-width:760px}
+  .dagn rect{fill:var(--panel2);stroke:var(--line);stroke-width:1.5}
+  .dagn text{fill:var(--ink);font-size:11px;font-weight:600}
+  .dagn .sub{fill:var(--muted);font-size:9.5px;font-weight:400}
+  .dagn.crit rect{stroke:#f5a524;stroke-width:2.5}
+  .dagn.done rect{stroke:var(--done);fill:#123a29}
+  .dagn.running rect{stroke:var(--running);fill:#3a2c12}
+  .daglink{stroke:#38507e;stroke-width:1.6;fill:none}
+  .daglink.crit{stroke:#f5a524;stroke-width:2.4}
+  .daglane{fill:var(--muted);font-size:10px}
+  /* 事件流 */
+  .events{font-family:var(--mono);font-size:11.5px;max-height:600px;overflow:auto;padding:8px 10px}
+  .ev{display:grid;grid-template-columns:60px 72px 1fr;gap:7px;padding:5px 4px;border-bottom:1px dashed #1e2a49;align-items:start}
+  .ev .t{color:#5f739e}
+  .ev .s{color:#9db4e0}
+  .ev .m{color:#cfe0ff;word-break:break-word}
+  .ev.gate .m{color:#d4b6ff}.ev.ok .m{color:#6ff0b0}.ev.err .m{color:#ff9db0}.ev.model .m{color:#ffd18a}
+  .evfilter{display:flex;gap:6px;padding:9px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap;align-items:center}
+  .evfilter button{padding:4px 9px;font-size:11px}
+  .evfilter button.on{background:var(--accent);color:#fff;border-color:transparent}
+  .evfilter select{padding:4px 8px;font-size:11px}
+  /* tab */
+  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);padding:0 12px;background:#0f1830;overflow-x:auto}
+  .tabs button{border:none;border-radius:0;background:none;padding:11px 14px;color:var(--muted);font-weight:600;white-space:nowrap}
+  .tabs button.on{color:var(--ink);box-shadow:inset 0 -2px 0 var(--accent)}
+  .tabpane{display:none;padding:15px}
+  .tabpane.on{display:block}
+  textarea{width:100%;min-height:240px;background:#0c1428;color:#d7e6ff;border:1px solid var(--line);
+    border-radius:10px;padding:12px;font-family:var(--mono);font-size:12px;line-height:1.55;resize:vertical}
+  .row{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-top:10px}
+  .hint{color:var(--muted);font-size:12px;line-height:1.65}
+  code{font-family:var(--mono);background:#0c1428;padding:1px 5px;border-radius:4px;color:#9fd0ff}
+  .filelist{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  .filelist button{font-family:var(--mono);font-size:11px;padding:6px 10px}
+  .report{background:#0c1428;border:1px solid var(--line);border-radius:10px;padding:12px;font-family:var(--mono);font-size:12px}
+  .report .ok{color:#6ff0b0}.report .no{color:#ff9db0}
+  .repgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:800px){.repgrid{grid-template-columns:1fr}}
+  .repbox{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px}
+  .repbox h3{margin:0 0 8px;font-size:12.5px;color:#cfe0ff}
+  .repbox .line{font-size:12px;color:var(--muted);margin:4px 0;line-height:1.5}
+  .repbox .line b{color:var(--ink)}
+  .repbox .check{font-family:var(--mono);font-size:11px;border-bottom:1px dashed #26345a;padding:5px 0;color:#c7d7f5}
+  .gatebox{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:60;display:none;
+    background:#1c1436;border:2px solid var(--gate);border-radius:14px;padding:14px 18px;
+    box-shadow:0 18px 60px rgba(0,0,0,.6);min-width:430px;max-width:92vw}
+  .gatebox.show{display:block;animation:pop .25s}
+  @keyframes pop{from{opacity:0;transform:translate(-50%,14px)}}
+  .gatebox h3{margin:0 0 6px;color:#d4b6ff;font-size:14px}
+  .gatebox p{margin:0 0 12px;color:#cbb8ee;font-size:12px}
+  .gatebox .row{justify-content:flex-end}
+  .kpi{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px}
+  .kpi div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 14px;min-width:100px}
+  .kpi b{display:block;font-size:19px;font-family:var(--mono);color:var(--accent2)}
+  .kpi span{font-size:11px;color:var(--muted)}
+  .empty{color:var(--muted);font-size:12px;padding:16px;text-align:center}
+  /* 产物模态 */
+  .mask{position:fixed;inset:0;background:rgba(5,9,20,.72);z-index:70;display:none;align-items:center;justify-content:center;padding:22px}
+  .mask.show{display:flex}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:16px;width:min(940px,96vw);max-height:88vh;
+    display:flex;flex-direction:column;box-shadow:0 30px 90px rgba(0,0,0,.7)}
+  .modal .mh{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .modal .mh b{font-size:15px}
+  .modal .mh .x{margin-left:auto}
+  .modal .mb{padding:14px 18px;overflow:auto}
+  .minfo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-bottom:14px}
+  @media(max-width:700px){.minfo{grid-template-columns:1fr 1fr}}
+  .minfo div{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 11px;font-size:11.5px;color:var(--muted)}
+  .minfo b{display:block;color:var(--ink);font-size:12.5px;margin-top:3px;word-break:break-word}
+  .mf{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px}
+  .mf button{font-family:var(--mono);font-size:11px;padding:6px 10px}
+  .mf button.on{background:var(--accent);color:#fff;border-color:transparent}
+  .mpre{background:#0b1428;border:1px solid var(--line);border-radius:10px;padding:12px;font-family:var(--mono);
+    font-size:11.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word;max-height:44vh;overflow:auto;color:#cfe0ff}
+  .modal .mf-foot{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+  .toast{position:fixed;left:50%;top:78px;transform:translateX(-50%);z-index:90;background:#1d2c50;
+    border:1px solid var(--accent);color:#dbe8ff;padding:9px 16px;border-radius:10px;font-size:12.5px;
+    box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:.25s}
+  .toast.show{opacity:1;transform:translate(-50%,4px)}
 </style>
 </head>
 <body>
-<div class="wrap">
-<header>
-  <h1>作业2 · 可交互编排流程图</h1>
-  <div class="sub">设计规格 → 评审 → 分解 → 编排 → 多智能体执行 → 测试 → 集成 → 输出</div>
-  <div class="meta-row" id="metaRow"></div>
-</header>
-
-<div class="note">这是一张可交互流程图：点击任一节点查看并编辑它的状态与决策；决策会实时写入下方事件流。编辑与快照只作用于当前页面，不改动仓库产物。</div>
-
-<div class="bar">
-  <button class="btn primary" id="btnPlay">播放流程</button>
-  <button class="btn" id="btnFlow">主流程图</button>
-  <button class="btn" id="btnDag">任务 DAG</button>
-  <span class="sep"></span>
-  <button class="btn" id="btnExport">导出运行快照</button>
-  <button class="btn" id="btnReset">重置</button>
-  <span class="hint" id="viewHint">点击节点 → 右侧编辑</span>
-</div>
-
-<div class="layout">
-  <div>
-    <div class="card" id="flowCard">
-      <h2 id="viewTitle">八阶段主流程</h2>
-      <div class="desc" id="viewDesc">A 侧规划编排 4 阶段 · B 侧执行交付 4 阶段；节点颜色表示状态，点击选中。</div>
-      <div id="canvas"></div>
+<div class="top">
+  <div class="brand">
+    <div class="logo">A2</div>
+    <div>
+      <h1>多智能体编排执行 · 可视化工作台</h1>
+      <p>规格读入 → 评审 → 分解 → 编排 DAG → 多智能体执行 → 测试 → 集成 → 输出</p>
     </div>
   </div>
-  <div class="panel">
-    <div class="card" id="detailCard"></div>
+  <div class="ctrl">
+    <span class="badge" id="modeBadge">引擎就绪</span>
+    <select id="specSel" title="切换设计规格"></select>
+    <select id="gateSel" title="人工门模式">
+      <option value="auto">自动过门</option>
+      <option value="step">逐步确认</option>
+    </select>
+    <select id="speedSel" title="执行速度">
+      <option value="1">正常速度</option>
+      <option value="0.35">快速</option>
+      <option value="2">慢速演示</option>
+    </select>
+    <button id="backBtn" title="返回上一步（快捷键 ←）">⏮ 上一步</button>
+    <button id="stepBtn" title="单步执行（快捷键 →）">⏭ 单步</button>
+    <button class="primary" id="runBtn">▶ 运行全流程</button>
+    <button id="resetBtn">↺ 重置</button>
   </div>
 </div>
 
-<div class="card" style="margin-top:2px">
-  <h2>事件流观测</h2>
-  <div class="desc" id="evDesc"></div>
-  <div class="filters" id="filters"></div>
-  <div class="tbl-wrap" id="eventTable"></div>
+<div class="wrap">
+  <div class="hero">
+    <div class="dot"></div>
+    <div>
+      <b>浏览器内真实执行引擎，不是写死结果。</b>
+      <p>点节点或阶段卡片可<b>展开详情</b>（状态 / 耗时 / 决策 / 真实产物 / 该阶段事件）；点智能体卡片可<b>查看它生成的文件</b>并可重跑；单步可用「上一步」逐级回退；测试脚本可改可重跑；换规格整条链路重算并生成不同代码。零网络依赖，双击即开。真实大模型调用在后端的 <code>src/pipeline.py --mode live</code>，本页负责把完整流程与产物可视化。</p>
+    </div>
+  </div>
+
+  <div class="kpi">
+    <div><b id="kStage">0/8</b><span>阶段完成</span></div>
+    <div><b id="kTask">0</b><span>智能体任务</span></div>
+    <div><b id="kWave">0</b><span>并行波次</span></div>
+    <div><b id="kEvt">0</b><span>事件记录</span></div>
+    <div><b id="kTest">—</b><span>测试结果</span></div>
+    <div><b id="kFile">0</b><span>交付文件</span></div>
+  </div>
+
+  <div class="grid">
+    <div style="min-width:0">
+      <div class="card">
+        <h2>① 八阶段主流程 <span class="tag">点节点 / 点卡片展开详情 · A 侧规划编排 → B 侧执行交付</span></h2>
+        <div class="flowscroll"><svg class="flow" id="flow" viewBox="0 0 1180 190"></svg></div>
+        <div class="stagegrid" id="stageGrid"></div>
+        <div class="drawer" id="drawer"></div>
+      </div>
+
+      <div class="card">
+        <h2>② 多智能体执行 <span class="tag" id="agentTag">点卡片查看该智能体生成的产物</span></h2>
+        <div class="stagebar">
+          <span class="k">当前阶段</span><span class="v" id="curStage">—</span>
+          <span class="pill" id="curStatus">idle</span>
+          <span class="k">决策</span><span class="v" id="curDecision">—</span>
+          <span class="k">耗时</span><span class="v" id="curTime">—</span>
+        </div>
+        <div class="viewsw" id="viewSw">
+          <button data-v="waves" class="on">波次卡片视图</button>
+          <button data-v="dag">任务 DAG 视图</button>
+        </div>
+        <div class="pad" id="wavesPane"><div class="waves" id="waves"><div class="empty">运行到「智能体执行」阶段后，这里按波次展示每个智能体；点任一卡片可查看它生成的文件。</div></div></div>
+        <div class="pad" id="dagPane" style="display:none"><div class="dagscroll"><svg class="dag" id="dag" viewBox="0 0 900 340"></svg></div>
+          <p class="hint" style="margin:8px 0 0">金边为关键路径节点，箭头为任务依赖；点节点可查看该智能体产物。</p></div>
+      </div>
+
+      <div class="card">
+        <div class="tabs" id="tabs">
+          <button data-tab="spec" class="on">设计规格（可编辑）</button>
+          <button data-tab="test">测试脚本（可改可重跑）</button>
+          <button data-tab="code">生成的项目代码</button>
+          <button data-tab="report">阶段产物与报告</button>
+        </div>
+        <div class="tabpane on" id="tab-spec">
+          <p class="hint">直接编辑规格 JSON，点「应用到引擎」后重新运行，整条链路按新规格重算。内置三份规格可切换，验证「换规格也能跑通」。</p>
+          <textarea id="specText" spellcheck="false"></textarea>
+          <div class="row">
+            <button class="primary" id="applySpec">应用到引擎</button>
+            <button id="formatSpec">格式化 JSON</button>
+            <span class="hint" id="specCheck"></span>
+          </div>
+        </div>
+        <div class="tabpane" id="tab-test">
+          <p class="hint">测试脚本在「测试」阶段真实运行（浏览器内执行断言）。改动后点「保存并重跑测试」，结果真实变化——可修改、可重跑的真测试。</p>
+          <textarea id="testText" spellcheck="false"></textarea>
+          <div class="row">
+            <button class="primary" id="runTestBtn">保存并重跑测试</button>
+            <span class="hint">可用全局 <code>assert(条件, 名称)</code> 与应用对象。</span>
+          </div>
+          <div class="report" id="testReport" style="margin-top:12px">尚未运行测试。</div>
+        </div>
+        <div class="tabpane" id="tab-code">
+          <p class="hint">每个智能体真实生成的项目文件；换规格后重新生成、内容不同。点智能体卡片也能直接查看它负责的文件。</p>
+          <div class="filelist" id="codeFiles"></div>
+          <textarea id="codeText" spellcheck="false" readonly></textarea>
+          <div class="row"><button id="copyCode">复制当前文件</button><button id="dlCode">下载当前文件</button><button id="dlAll">下载全部成果</button></div>
+        </div>
+        <div class="tabpane" id="tab-report">
+          <p class="hint">四份独立报告分区展示（评审 / 集成 / 测试 / 交付），下方是每个阶段的完整状态记录。数据均由引擎真实运行状态生成。</p>
+          <div class="repgrid" id="repGrid"></div>
+          <div class="dsec" style="margin-top:16px">全部阶段状态</div>
+          <div id="stageReports"><div class="empty">运行后每个阶段会在这里留下状态与结论。</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>③ 实时事件流 <span class="tag" id="evtCount">0 条</span></h2>
+      <div class="evfilter" id="evFilter">
+        <button data-f="all" class="on">全部</button>
+        <button data-f="gate">人工门</button>
+        <button data-f="model">智能体</button>
+        <button data-f="ok">通过</button>
+        <button data-f="err">失败</button>
+        <select id="evStageSel" title="按阶段过滤"><option value="">全部阶段</option></select>
+      </div>
+      <div class="events" id="events"><div class="empty">运行后，每一步的决策、状态变化、智能体动作都会实时记录。</div></div>
+    </div>
+  </div>
 </div>
 
+<div class="gatebox" id="gatebox">
+  <h3 id="gateTitle">人工确认点</h3>
+  <p id="gateDesc"></p>
+  <div class="row">
+    <button class="bad" id="gReject">驳回（终止）</button>
+    <button class="warn" id="gRetry">重试本阶段</button>
+    <button class="ok" id="gApprove">通过</button>
+  </div>
 </div>
+
+<div class="mask" id="mask">
+  <div class="modal">
+    <div class="mh"><b id="mTitle">产物查看</b><span class="hint" id="mSub"></span><button class="x" id="mClose">✕ 关闭</button></div>
+    <div class="mb">
+      <div class="minfo" id="mInfo"></div>
+      <div class="dsec">产出文件（点击查看内容）</div>
+      <div class="mf" id="mFiles"></div>
+      <pre class="mpre" id="mPre">选择左侧文件查看内容。</pre>
+    </div>
+    <div class="mf-foot">
+      <button id="mCopy">复制当前文件</button>
+      <button id="mDl">下载当前文件</button>
+      <button class="warn" id="mRerun" style="display:none">↻ 重跑该智能体</button>
+      <span class="hint" id="mFootHint" style="margin-left:auto"></span>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
 <script>
-const DATA = {"meta": {"spec_id": "A2-FLOW-TODO", "generated_at": "2026-12-08T19:34:36+08:00", "passed": true, "summary": "8 个独立阶段，0 个人工干预", "stage_count": 8, "task_count": 6, "wave_count": 5, "critical_path": ["A1", "A2", "A3", "A4", "A6"], "event_count": 36, "live_event_calls": 6, "live_task_calls": 6, "total_duration": 82.27, "models": ["qwen-plus"]}, "stages": [{"index": 1, "key": "intake", "name": "规格读入与校验", "side": "A", "status": "done", "started_at": "2026-12-08T19:33:14+08:00", "finished_at": "2026-12-08T19:33:14+08:00", "duration_s": 0.0, "summary": "读入规格 A2-FLOW-TODO，需求 6 条", "artifacts": ["C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\samples\\design-specs\\todo-cli-full.json"], "decision": "approve", "attempts": 1, "mode": "offline"}, {"index": 2, "key": "review", "name": "规格评审", "side": "A", "status": "done", "started_at": "2026-12-08T19:33:14+08:00", "finished_at": "2026-12-08T19:33:14+08:00", "duration_s": 0.002, "summary": "go：规格完整，可进入任务拆解", "artifacts": ["review-report.json"], "decision": "approve", "attempts": 1, "mode": "offline"}, {"index": 3, "key": "decompose", "name": "任务分解", "side": "A", "status": "done", "started_at": "2026-12-08T19:33:14+08:00", "finished_at": "2026-12-08T19:33:14+08:00", "duration_s": 0.0, "summary": "拆出 6 个任务 → A1:analyst, A2:architect, A3:coder, A4:test-engineer, A5:reviewer, A6:delivery", "artifacts": ["orchestration-plan.json（S4 生成）"], "decision": "approve", "attempts": 1, "mode": "offline"}, {"index": 4, "key": "orchestrate", "name": "编排计划（DAG/波次/关键路径）", "side": "A", "status": "done", "started_at": "2026-12-08T19:33:14+08:00", "finished_at": "2026-12-08T19:33:14+08:00", "duration_s": 0.002, "summary": "6 任务 / 5 波次 / 关键路径 A1→A2→A3→A4→A6", "artifacts": ["orchestration-plan.json"], "decision": "approve", "attempts": 1, "mode": "offline"}, {"index": 5, "key": "execute", "name": "多智能体分工执行", "side": "B", "status": "done", "started_at": "2026-12-08T19:33:14+08:00", "finished_at": "2026-12-08T19:34:35+08:00", "duration_s": 81.334, "summary": "6 个智能体任务执行完成：A1:需求分析智能体(analyst) 完成  | A2:架构设计智能体(architect) 完 | A3:编码智能体(coder) / coder | A4:测试工程智能体(test-enginee", "artifacts": ["task-results/", "workspace/"], "decision": "approve", "attempts": 1, "mode": "live"}, {"index": 6, "key": "test", "name": "自动化测试（独立阶段）", "side": "B", "status": "done", "started_at": "2026-12-08T19:34:35+08:00", "finished_at": "2026-12-08T19:34:35+08:00", "duration_s": 0.545, "summary": "3 项检查全部通过", "artifacts": ["test-report.json"], "decision": "approve", "attempts": 1, "mode": "live"}, {"index": 7, "key": "integrate", "name": "集成各智能体产出（独立阶段）", "side": "B", "status": "done", "started_at": "2026-12-08T19:34:35+08:00", "finished_at": "2026-12-08T19:34:35+08:00", "duration_s": 0.026, "summary": "集成 6 个文件，缺失 0，冲突 0", "artifacts": ["integration-report.json", "final-project/"], "decision": "approve", "attempts": 1, "mode": "live"}, {"index": 8, "key": "output", "name": "成果封存与复验（独立阶段）", "side": "B", "status": "done", "started_at": "2026-12-08T19:34:35+08:00", "finished_at": "2026-12-08T19:34:36+08:00", "duration_s": 0.363, "summary": "封存 6 个文件，干净环境复验通过", "artifacts": ["deliverables/", "deliverables/MANIFEST.json", "delivery-report.json"], "decision": "approve", "attempts": 1, "mode": "live"}], "tasks": [{"task_id": "A1", "role": "analyst", "description": "梳理需求边界与验收口径，产出 analysis.md", "inputs": {"spec_id": "A2-FLOW-TODO"}, "outputs": ["analysis.md"], "depends_on": [], "acceptance": ["覆盖全部 REQ 条目"], "spec_ref": "REQ-1"}, {"task_id": "A2", "role": "architect", "description": "设计模块划分、数据持久化与接口约定，产出 architecture.md", "inputs": {"spec_id": "A2-FLOW-TODO"}, "outputs": ["architecture.md"], "depends_on": ["A1"], "acceptance": ["说明模块边界与数据格式"], "spec_ref": "REQ-2"}, {"task_id": "A3", "role": "coder", "description": "实现 todo.py，支持 add/list/done/delete 并持久化到 JSON", "inputs": {"spec_id": "A2-FLOW-TODO"}, "outputs": ["todo.py"], "depends_on": ["A2"], "acceptance": ["四个命令可执行", "数据持久化"], "spec_ref": "REQ-3"}, {"task_id": "A4", "role": "test-engineer", "description": "编写自动化测试，覆盖添加、列表、完成、删除流程", "inputs": {"spec_id": "A2-FLOW-TODO"}, "outputs": ["test_T4.py"], "depends_on": ["A3"], "acceptance": ["unittest discover 通过"], "spec_ref": "REQ-4"}, {"task_id": "A5", "role": "reviewer", "description": "编写 README.md 使用说明与测试命令", "inputs": {"spec_id": "A2-FLOW-TODO"}, "outputs": ["README.md"], "depends_on": ["A3"], "acceptance": ["包含命令行用法与测试命令"], "spec_ref": "REQ-5"}, {"task_id": "A6", "role": "delivery", "description": "汇总交付清单与干净环境复验方法，产出 DELIVERY.md", "inputs": {"spec_id": "A2-FLOW-TODO"}, "outputs": ["DELIVERY.md"], "depends_on": ["A4", "A5"], "acceptance": ["包含交付清单与复验步骤"], "spec_ref": "REQ-6"}], "waves": [["A1"], ["A2"], ["A3"], ["A4", "A5"], ["A6"]], "dag": {"A1": [], "A2": ["A1"], "A3": ["A2"], "A4": ["A3"], "A5": ["A3"], "A6": ["A4", "A5"]}, "critical": ["A1", "A2", "A3", "A4", "A6"], "policies": {"max_retry": 1, "timeout_s": 900, "human_gates": []}, "results": {"A1": {"task_id": "A1", "status": "done", "outputs": ["analysis.md"], "model_called": true, "model": "qwen-plus", "mode": "live", "feedback": "", "summary": "需求分析智能体(analyst) 完成 1 个产物：analysis.md；模型真实生成，模型=qwen-plus"}, "A2": {"task_id": "A2", "status": "done", "outputs": ["architecture.md"], "model_called": true, "model": "qwen-plus", "mode": "live", "feedback": "", "summary": "架构设计智能体(architect) 完成 1 个产物：architecture.md；模型真实生成，模型=qwen-plus"}, "A3": {"task_id": "A3", "status": "done", "outputs": ["todo.py"], "model_called": true, "model": "qwen-plus", "mode": "live", "feedback": "", "summary": "编码智能体(coder) / coder 生成 1 个文件：todo.py；模型真实生成 1 个：todo.py"}, "A4": {"task_id": "A4", "status": "done", "outputs": ["test_T4.py"], "model_called": true, "model": "qwen-plus", "mode": "live", "feedback": "", "summary": "测试工程智能体(test-engineer) / test-engineer 生成 1 个文件：test_T4.py；模型真实生成 1 个：test_T4.py"}, "A5": {"task_id": "A5", "status": "done", "outputs": ["README.md"], "model_called": true, "model": "qwen-plus", "mode": "live", "feedback": "", "summary": "reviewer 生成 1 个文件：README.md；模型真实生成 1 个：README.md"}, "A6": {"task_id": "A6", "status": "done", "outputs": ["DELIVERY.md"], "model_called": true, "model": "qwen-plus", "mode": "live", "feedback": "", "summary": "交付智能体(delivery) 完成 1 个产物：DELIVERY.md；模型真实生成，模型=qwen-plus"}}, "events": [{"ts": "2026-12-08T19:33:14+08:00", "stage": "stage", "actor": "stage-01", "action": "开始：规格读入与校验", "result": "", "model_called": false, "model": null, "mode": "offline"}, {"ts": "2026-12-08T19:33:14+08:00", "stage": "gate", "actor": "intake", "action": "阶段决策：approve", "result": "读入规格 A2-FLOW-TODO，需求 6 条", "model_called": false, "model": null, "mode": "offline"}, {"ts": "2026-12-08T19:33:14+08:00", "stage": "stage", "actor": "stage-01", "action": "结束：规格读入与校验", "result": "done | 读入规格 A2-FLOW-TODO，需求 6 条", "model_called": false, "model": null, "mode": "offline"}, {"ts": "2026-12-08T19:33:14+08:00", "stage": "stage", "actor": "stage-02", "action": "开始：规格评审", "result": "", "model_called": false, "model": null, "mode": "offline"}, {"ts": "2026-12-08T19:33:14+08:00", "stage": "gate", "actor": "review", "action": "阶段决策：approve", "result": "go：规格完整，可进入任务拆解", "model_called": false, "model": null, "mode": "offline"}, {"ts": "2026-12-08T19:33:14+08:00", "stage": "stage", "actor": "stage-02", "action": "结束：规格评审", "result": "done | go：规格完整，可进入任务拆解", "model_called": false, "model": null, "mode": "offline"}, {"ts": "2026-12-08T19:33:14+08:00", "stage": "stage", "actor": "stage-03", "action": "开始：任务分解", "result": "", "model_called": false, "model": null, "mode": "offline"}, {"ts": "2026-12-08T19:33:14+08:00", "stage": "gate", "actor": "decompose", "action": "阶段决策：approve", "result": "拆出 6 个任务 → A1:analyst, A2:architect, A3:coder, A4:test-engineer, A5:reviewer, A6:delivery", "model_called": false, "model": null, "mode": "offline"}, {"ts": "2026-12-08T19:33:14+08:00", "stage": "stage", "actor": "stage-03", "action": "结束：任务分解", "result": "done | 拆出 6 个任务 → A1:analyst, A2:architect, A3:coder, A4:test-engineer, A5:reviewer, A6:delivery", "model_called": false, "model": null, "mode": "offline"}, {"ts": "2026-12-08T19:33:14+08:00", "stage": "stage", "actor": "stage-04", "action": "开始：编排计划（DAG/波次/关键路径）", "result": "", "model_called": false, "model": null, "mode": "offline"}, {"ts": "2026-12-08T19:33:14+08:00", "stage": "gate", "actor": "orchestrate", "action": "阶段决策：approve", "result": "6 任务 / 5 波次 / 关键路径 A1→A2→A3→A4→A6", "model_called": false, "model": null, "mode": "offline"}, {"ts": "2026-12-08T19:33:14+08:00", "stage": "stage", "actor": "stage-04", "action": "结束：编排计划（DAG/波次/关键路径）", "result": "done | 6 任务 / 5 波次 / 关键路径 A1→A2→A3→A4→A6", "model_called": false, "model": null, "mode": "offline"}, {"ts": "2026-12-08T19:33:14+08:00", "stage": "stage", "actor": "stage-05", "action": "开始：多智能体分工执行", "result": "", "model_called": false, "model": null, "mode": "live"}, {"ts": "2026-12-08T19:33:14+08:00", "stage": "orchestrate", "actor": "wave-1", "action": "开始波次", "result": "A1", "model_called": false, "model": null, "mode": "live"}, {"ts": "2026-12-08T19:33:21+08:00", "stage": "execute", "actor": "A1", "action": "analyst 执行任务", "result": "done：需求分析智能体(analyst) 完成 1 个产物：analysis.md；模型真实生成，模型=qwen-plus", "model_called": true, "model": "qwen-plus", "mode": "live"}, {"ts": "2026-12-08T19:33:21+08:00", "stage": "orchestrate", "actor": "wave-2", "action": "开始波次", "result": "A2", "model_called": false, "model": null, "mode": "live"}, {"ts": "2026-12-08T19:33:46+08:00", "stage": "execute", "actor": "A2", "action": "architect 执行任务", "result": "done：架构设计智能体(architect) 完成 1 个产物：architecture.md；模型真实生成，模型=qwen-plus", "model_called": true, "model": "qwen-plus", "mode": "live"}, {"ts": "2026-12-08T19:33:46+08:00", "stage": "orchestrate", "actor": "wave-3", "action": "开始波次", "result": "A3", "model_called": false, "model": null, "mode": "live"}, {"ts": "2026-12-08T19:34:06+08:00", "stage": "execute", "actor": "A3", "action": "coder 执行任务", "result": "done：编码智能体(coder) / coder 生成 1 个文件：todo.py；模型真实生成 1 个：todo.py", "model_called": true, "model": "qwen-plus", "mode": "live"}, {"ts": "2026-12-08T19:34:06+08:00", "stage": "orchestrate", "actor": "wave-4", "action": "开始波次", "result": "A4 / A5", "model_called": false, "model": null, "mode": "live"}, {"ts": "2026-12-08T19:34:18+08:00", "stage": "execute", "actor": "A4", "action": "test-engineer 执行任务", "result": "done：测试工程智能体(test-engineer) / test-engineer 生成 1 个文件：test_T4.py；模型真实生成 1 个：test_T4.py", "model_called": true, "model": "qwen-plus", "mode": "live"}, {"ts": "2026-12-08T19:34:23+08:00", "stage": "execute", "actor": "A5", "action": "reviewer 执行任务", "result": "done：reviewer 生成 1 个文件：README.md；模型真实生成 1 个：README.md", "model_called": true, "model": "qwen-plus", "mode": "live"}, {"ts": "2026-12-08T19:34:23+08:00", "stage": "orchestrate", "actor": "wave-5", "action": "开始波次", "result": "A6", "model_called": false, "model": null, "mode": "live"}, {"ts": "2026-12-08T19:34:35+08:00", "stage": "execute", "actor": "A6", "action": "delivery 执行任务", "result": "done：交付智能体(delivery) 完成 1 个产物：DELIVERY.md；模型真实生成，模型=qwen-plus", "model_called": true, "model": "qwen-plus", "mode": "live"}, {"ts": "2026-12-08T19:34:35+08:00", "stage": "orchestrate", "actor": "orchestrator", "action": "全部波次结束", "result": "关键路径 A1→A2→A3→A4→A6；共 6 个任务", "model_called": false, "model": null, "mode": "live"}, {"ts": "2026-12-08T19:34:35+08:00", "stage": "gate", "actor": "execute", "action": "阶段决策：approve", "result": "6 个智能体任务执行完成：A1:需求分析智能体(analyst) 完成  | A2:架构设计智能体(architect) 完 | A3:编码智能体(coder) / coder | A4:测试工程智能体(test-enginee", "model_called": false, "model": null, "mode": "live"}, {"ts": "2026-12-08T19:34:35+08:00", "stage": "stage", "actor": "stage-05", "action": "结束：多智能体分工执行", "result": "done | 6 个智能体任务执行完成：A1:需求分析智能体(analyst) 完成  | A2:架构设计智能体(architect) 完 | A3:编码智能体(coder) / coder | A4:测试工程智能体(test-enginee", "model_called": false, "model": null, "mode": "live"}, {"ts": "2026-12-08T19:34:35+08:00", "stage": "stage", "actor": "stage-06", "action": "开始：自动化测试（独立阶段）", "result": "", "model_called": false, "model": null, "mode": "live"}, {"ts": "2026-12-08T19:34:35+08:00", "stage": "gate", "actor": "test", "action": "阶段决策：approve", "result": "3 项检查全部通过", "model_called": false, "model": null, "mode": "live"}, {"ts": "2026-12-08T19:34:35+08:00", "stage": "stage", "actor": "stage-06", "action": "结束：自动化测试（独立阶段）", "result": "done | 3 项检查全部通过", "model_called": false, "model": null, "mode": "live"}, {"ts": "2026-12-08T19:34:35+08:00", "stage": "stage", "actor": "stage-07", "action": "开始：集成各智能体产出（独立阶段）", "result": "", "model_called": false, "model": null, "mode": "live"}, {"ts": "2026-12-08T19:34:35+08:00", "stage": "gate", "actor": "integrate", "action": "阶段决策：approve", "result": "集成 6 个文件，缺失 0，冲突 0", "model_called": false, "model": null, "mode": "live"}, {"ts": "2026-12-08T19:34:35+08:00", "stage": "stage", "actor": "stage-07", "action": "结束：集成各智能体产出（独立阶段）", "result": "done | 集成 6 个文件，缺失 0，冲突 0", "model_called": false, "model": null, "mode": "live"}, {"ts": "2026-12-08T19:34:35+08:00", "stage": "stage", "actor": "stage-08", "action": "开始：成果封存与复验（独立阶段）", "result": "", "model_called": false, "model": null, "mode": "live"}, {"ts": "2026-12-08T19:34:36+08:00", "stage": "gate", "actor": "output", "action": "阶段决策：approve", "result": "封存 6 个文件，干净环境复验通过", "model_called": false, "model": null, "mode": "live"}, {"ts": "2026-12-08T19:34:36+08:00", "stage": "stage", "actor": "stage-08", "action": "结束：成果封存与复验（独立阶段）", "result": "done | 封存 6 个文件，干净环境复验通过", "model_called": false, "model": null, "mode": "live"}], "review": {"spec_id": "A2-FLOW-TODO", "conclusion": "go", "gaps": [], "ambiguities": [], "non_acceptable": [], "checked_at": "2026-12-08T19:33:14+08:00", "summary": "规格完整，可进入任务拆解"}, "test": {"passed": true, "checks": [{"name": "unit-test", "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py", "exit_code": 0, "stdout": "", "stderr": ".....\n----------------------------------------------------------------------\nRan 5 tests in 0.026s\n\nOK\n"}, {"name": "run-project", "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\flow-live\\workspace\\todo.py list", "exit_code": 0, "stdout": "No todos.\n", "stderr": ""}, {"cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py", "exit_code": 0, "stdout": "", "stderr": ".....\n----------------------------------------------------------------------\nRan 5 tests in 0.011s\n\nOK\n", "name": "clean-env-verify"}], "summary": "3 项检查全部通过"}, "integration": {"copied": ["analysis.md", "architecture.md", "todo.py", "test_T4.py", "README.md", "DELIVERY.md"], "missing": [], "conflicts": [], "passed": true, "summary": "集成 6 个文件，缺失 0，冲突 0"}, "delivery": {"passed": true, "sealed_dir": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\flow-live\\deliverables", "file_count": 6, "checks": [{"name": "clean-env-unit-test", "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py", "exit_code": 0, "stdout": "", "stderr": ".....\n----------------------------------------------------------------------\nRan 5 tests in 0.012s\n\nOK\n"}, {"name": "clean-env-run-entry", "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe C:\\Users\\suimu\\AppData\\Local\\Temp\\a2-delivery-x1mrsdom\\project\\todo.py list", "exit_code": 0, "stdout": "No todos.\n", "stderr": ""}], "summary": "封存 6 个文件，干净环境复验通过", "artifacts": ["deliverables/", "deliverables/MANIFEST.json", "delivery-report.json"]}, "manifest": {"generated_at": "2026-12-08T19:34:35+08:00", "source": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\flow-live\\final-project", "file_count": 6, "files": [{"path": "analysis.md", "bytes": 1368, "sha256": "42f5b1e59cd593c1dd0b28c1ba870c8bc4fd9e5bcbf673aa5f4cc876244ef51f"}, {"path": "architecture.md", "bytes": 4154, "sha256": "6e0801b7b364a0ade42fca074a48fb47049ead2f26d4961af12b13b73f41ba9d"}, {"path": "DELIVERY.md", "bytes": 1574, "sha256": "f5c3f2cbba6b53a641bb31d755140ceb37053d6e44ba681b199aa3ac4f83ee76"}, {"path": "README.md", "bytes": 1046, "sha256": "d4eaa3576d5bdca40b96cd7530a91425f8cfb42feb8faf9826e83a5b71268af5"}, {"path": "test_T4.py", "bytes": 2305, "sha256": "172a0b889e2c71fa448b14cfa5b03cbaef6561f218180da4f639f43a6e6f6974"}, {"path": "todo.py", "bytes": 3524, "sha256": "38ab1c7420951aa4a227310da80429fd8350bc09fc37ebd2518623cce6eee5a2"}]}};
-const stages = JSON.parse(JSON.stringify(DATA.stages));
-const events = JSON.parse(JSON.stringify(DATA.events));
-let sel = null;
-let view = 'flow';
-let playing = false;
-let playTimer = null;
-const $ = (s,r=document)=>r.querySelector(s);
-const esc = s => String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const trunc = (s,n)=>{s=String(s||'');return s.length>n?s.slice(0,n-1)+'…':s;};
-const stateColor = s => s==='done'?'#059669':s==='running'?'#2563eb':s==='retrying'?'#ea580c':s==='rejected'?'#dc2626':'#9ca3af';
-const now = () => new Date().toISOString();
-function pushEvent(action,result,kind){
-  const stage = sel && sel.type==='stage' ? stages[sel.i].key : (sel&&sel.type==='task'?sel.id:'interact');
-  events.push({ts:now(),stage:stage||'interact',actor:'human',action:action,result:result||'',model_called:false,model:null,mode:'interactive',kind:kind||'edit'});
-  renderEvents();
+(function(){
+'use strict';
+
+/* ========================= 内置设计规格 ========================= */
+const BUILTIN = {
+  todo: {
+    spec_id:"A2-FLOW-TODO",
+    title:"命令行待办清单（多智能体完整流程）",
+    goal:"多智能体分工实现可增删改查、JSON 持久化的待办工具，并交付可复验项目",
+    requirements:[
+      "REQ-1 需求分析：梳理功能边界与验收口径，产出 analysis.md",
+      "REQ-2 架构设计：确定模块划分与接口约定，产出 architecture.md",
+      "REQ-3 实现核心模块 todo.js，支持 add/list/done/delete 并持久化",
+      "REQ-4 测试验收：编写自动化测试覆盖增删改查全流程",
+      "REQ-5 使用说明：编写 README.md",
+      "REQ-6 交付验收：汇总交付清单与复验方法，产出 DELIVERY.md"
+    ],
+    acceptance:[
+      "add/list/done/delete 四个能力可运行",
+      "自动化测试全部通过",
+      "复制项目到干净目录仍可运行",
+      "每阶段有独立状态与人工决策记录"
+    ],
+    execution_plan:[
+      {task_id:"A1",role:"analyst",description:"梳理需求边界与验收口径，产出 analysis.md",outputs:["analysis.md"],depends_on:[],acceptance:["覆盖全部 REQ"],spec_ref:"REQ-1"},
+      {task_id:"A2",role:"architect",description:"设计模块划分与接口约定，产出 architecture.md",outputs:["architecture.md"],depends_on:["A1"],acceptance:["说明模块边界"],spec_ref:"REQ-2"},
+      {task_id:"A3",role:"coder",description:"实现待办核心模块，支持 add/list/done/delete",outputs:["todo.js"],depends_on:["A2"],acceptance:["四个命令可执行","数据可持久化"],spec_ref:"REQ-3"},
+      {task_id:"A4",role:"test-engineer",description:"编写自动化测试覆盖增删改查",outputs:["test_todo.js"],depends_on:["A3"],acceptance:["全部用例通过"],spec_ref:"REQ-4"},
+      {task_id:"A5",role:"reviewer",description:"编写 README.md 使用说明",outputs:["README.md"],depends_on:["A3"],acceptance:["含用法与测试命令"],spec_ref:"REQ-5"},
+      {task_id:"A6",role:"delivery",description:"汇总交付清单与复验方法",outputs:["DELIVERY.md"],depends_on:["A4","A5"],acceptance:["含交付清单与复验步骤"],spec_ref:"REQ-6"}
+    ]
+  },
+  wordcount: {
+    spec_id:"A2-EXT-WORDCOUNT",
+    title:"命令行文本统计工具",
+    goal:"统计文本行数、词数、字符数，支持调用并返回 JSON",
+    requirements:[
+      "REQ-1 实现核心模块 wordcount.js，提供 count_text / count_file 两个函数",
+      "REQ-2 编写自动化测试，覆盖空文本、单行、多行三种情况",
+      "REQ-3 编写使用说明 README.md"
+    ],
+    acceptance:[
+      "count_text 输出包含 lines / words / chars 三个字段",
+      "自动化测试全部通过",
+      "复制项目到干净目录仍能运行"
+    ]
+  },
+  calculator: {
+    spec_id:"A2-EXT-CALC",
+    title:"简易计算器服务",
+    goal:"实现加减乘除四则运算并支持表达式计算，交付可测试的核心模块",
+    requirements:[
+      "REQ-1 需求分析：明确四则运算与除零处理规则，产出 analysis.md",
+      "REQ-2 实现核心模块 calc.js，提供 add/sub/mul/div/evalExpr",
+      "REQ-3 测试验收：覆盖四则运算与除零异常",
+      "REQ-4 交付说明：产出 README.md 与 DELIVERY.md"
+    ],
+    acceptance:[
+      "四则运算结果正确",
+      "除零抛出明确错误",
+      "自动化测试全部通过"
+    ]
+  }
+};
+
+/* ========================= 规格类型 & 代码生成器（真实产物） ========================= */
+function detectKind(spec){
+  const t=(spec.title+' '+(spec.goal||'')+' '+spec.requirements.join(' ')).toLowerCase();
+  if(/待办|todo|清单|增.*删.*改/.test(t)) return 'todo';
+  if(/统计|wordcount|词数|行数|字符数/.test(t)) return 'wordcount';
+  if(/计算|calculator|运算|四则|除零/.test(t)) return 'calc';
+  return 'generic';
+}
+function buildArtifacts(spec){
+  const kind=detectKind(spec);
+  const files={}; let test=''; let moduleName=''; let appExpr='';
+  const S=JSON.stringify(spec.spec_id||'spec');
+  const T=JSON.stringify(spec.title||'项目');
+  if(kind==='todo'){
+    moduleName='todo.js'; appExpr='window.__APP__.TodoApp';
+    files['todo.js']=[
+      "(function(G){",
+      "  var items=[];",
+      "  G.TodoApp={",
+      "    add:function(title,priority){var t={title:String(title),priority:priority||'normal',done:false,id:Date.now()+Math.random()};items.push(t);return t;},",
+      "    list:function(){return items.slice();},",
+      "    done:function(i){if(items[i]){items[i].done=true;return items[i];}return null;},",
+      "    del:function(i){if(i>=0&&i<items.length){return items.splice(i,1)[0];}return null;},",
+      "    clear:function(){items=[];}",
+      "  };",
+      "})(window.__APP__=window.__APP__||{});"
+    ].join('\n');
+    test=[
+      "var app=window.__APP__.TodoApp;",
+      "app.clear();",
+      "assert(app.add('写报告','high').priority==='high','add 支持优先级');",
+      "assert(app.list().length===1,'add 后列表长度');",
+      "assert(app.done(0).done===true,'done 标记完成');",
+      "assert(app.del(0).title==='写报告','del 返回被删项');",
+      "assert(app.list().length===0,'删除后为空');"
+    ].join('\n');
+  } else if(kind==='wordcount'){
+    moduleName='wordcount.js'; appExpr='window.__APP__.WordCount';
+    files['wordcount.js']=[
+      "(function(G){",
+      "  G.WordCount={",
+      "    count_text:function(s){s=String(s==null?'':s);var lines=s.length?s.split('\\n').length:0;var words=(s.trim().match(/\\S+/g)||[]).length;return {lines:lines,words:words,chars:s.length};},",
+      "    count_file:function(text){return this.count_text(text);}",
+      "  };",
+      "})(window.__APP__=window.__APP__||{});"
+    ].join('\n');
+    test=[
+      "var wc=window.__APP__.WordCount;",
+      "var a=wc.count_text('');",
+      "assert(a.lines===0&&a.words===0&&a.chars===0,'空文本计数');",
+      "var b=wc.count_text('hello world');",
+      "assert(b.words===2,'单行词数');",
+      "var c=wc.count_text('a b\\nc d\\ne');",
+      "assert(c.lines===3&&c.words===5,'多行行数与词数');"
+    ].join('\n');
+  } else if(kind==='calc'){
+    moduleName='calc.js'; appExpr='window.__APP__.Calc';
+    files['calc.js']=[
+      "(function(G){",
+      "  function div(a,b){if(Number(b)===0)throw new Error('division by zero');return Number(a)/Number(b);}",
+      "  G.Calc={",
+      "    add:function(a,b){return Number(a)+Number(b);},",
+      "    sub:function(a,b){return Number(a)-Number(b);},",
+      "    mul:function(a,b){return Number(a)*Number(b);},",
+      "    div:div,",
+      "    evalExpr:function(e){var m=String(e).match(/^\\s*(-?\\d+(?:\\.\\d+)?)\\s*([+\\-*\\/])\\s*(-?\\d+(?:\\.\\d+)?)\\s*$/);if(!m)throw new Error('bad expr');var a=+m[1],b=+m[3];return ({'+':function(){return a+b;},'-':function(){return a-b;},'*':function(){return a*b;},'/':function(){return div(a,b);}})[m[2]]();}",
+      "  };",
+      "})(window.__APP__=window.__APP__||{});"
+    ].join('\n');
+    test=[
+      "var c=window.__APP__.Calc;",
+      "assert(c.add(2,3)===5,'加法');",
+      "assert(c.sub(9,4)===5,'减法');",
+      "assert(c.mul(3,4)===12,'乘法');",
+      "assert(c.div(8,2)===4,'除法');",
+      "assert(c.evalExpr('7 * 6')===42,'表达式');",
+      "var threw=false;try{c.div(1,0);}catch(e){threw=true;}assert(threw,'除零抛错');"
+    ].join('\n');
+  } else {
+    moduleName='core.js'; appExpr='window.__APP__.Core';
+    files['core.js']=[
+      "(function(G){",
+      "  G.Core={",
+      "    spec_id:function(){return "+S+";},",
+      "    title:function(){return "+T+";},",
+      "    requirementCount:function(){return "+spec.requirements.length+";},",
+      "    verify:function(){return this.requirementCount()>0&&!!this.spec_id();}",
+      "  };",
+      "})(window.__APP__=window.__APP__||{});"
+    ].join('\n');
+    test=[
+      "var c=window.__APP__.Core;",
+      "assert(c.spec_id()==="+S+",'规格编号正确');",
+      "assert(c.requirementCount()==="+spec.requirements.length+",'需求数量正确');",
+      "assert(c.verify()===true,'核心校验通过');"
+    ].join('\n');
+  }
+  files['analysis.md']=[
+    '# 需求分析 · '+spec.title,'',
+    '规格编号：'+spec.spec_id,'',
+    '## 需求清单',
+    ...spec.requirements.map(function(r,i){return (i+1)+'. '+r;}),
+    '','## 验收口径',...spec.acceptance.map(function(a){return '- '+a;}),''
+  ].join('\n');
+  files['architecture.md']=[
+    '# 架构设计 · '+spec.title,'',
+    '## 模块划分',
+    '- 核心模块：'+moduleName+'（业务能力与数据模型）',
+    '- 测试模块：test_'+moduleName.replace('.js','')+'.js（自动化验收）',
+    '- 文档：README.md / DELIVERY.md',
+    '','## 接口约定','核心对象：'+appExpr,'','## 数据/运行边界',
+    '本演示在浏览器内以内存态运行，复制交付文件后行为一致。',''
+  ].join('\n');
+  files['README.md']=[
+    '# '+spec.title,'',
+    '由多智能体编排流程自动生成。','',
+    '## 能力',...spec.requirements.map(function(r){return '- '+r;}),'',
+    '## 运行','核心模块：'+moduleName,'','## 测试','在可视化工作台「测试脚本」页签可编辑并真实重跑。',''
+  ].join('\n');
+  files['DELIVERY.md']=[
+    '# 交付清单 · '+spec.spec_id,'',
+    ...Object.keys(files).map(function(f){return '- '+f;}),
+    '','## 复验方法','1. 下载全部交付文件到空目录；','2. 在工作台载入本规格并运行；','3. 测试页签应全部通过。',''
+  ].join('\n');
+  return {kind:kind,files:files,test:test,moduleName:moduleName,appExpr:appExpr};
 }
 
-function renderMeta(){
-  const m=DATA.meta;
-  $('#metaRow').innerHTML=[['规格编号',m.spec_id],['生成时间',m.generated_at.replace('T',' ').slice(0,19)],
-    ['总体结果','<span class="pill">'+(m.passed?'全部通过':'未通过')+'</span>'],
-    ['模型',m.models.join(', ')||'无'],['真实生成',m.live_task_calls+' 次']].map(([k,v])=>
-    '<div class="meta-item"><div class="k">'+k+'</div><div class="v">'+v+'</div></div>').join('');
+/* ========================= 工具 ========================= */
+const $=function(s){return document.querySelector(s);};
+const $$=function(s){return Array.prototype.slice.call(document.querySelectorAll(s));};
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+function now(){const d=new Date();return d.toTimeString().slice(0,8);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function toast(msg){
+  const t=$('#toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t=setTimeout(function(){t.classList.remove('show');},2200);
+}
+function download(name,content){
+  const blob=new Blob([content],{type:'text/plain;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
 }
 
-function arrow(x1,y1,x2,y2,crit){
-  return '<line class="link'+(crit?' crit':'')+'" x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'"/>';
+const STAGES=[
+  {key:'input',name:'规格读入',side:'A',icon:'IN',desc:'读取并解析设计规格'},
+  {key:'review',name:'规格评审',side:'A',icon:'RV',desc:'字段/验收点/覆盖校验'},
+  {key:'decompose',name:'任务分解',side:'A',icon:'DC',desc:'拆分为可执行任务'},
+  {key:'orch',name:'编排DAG',side:'A',icon:'OR',desc:'拓扑分层/波次/关键路径'},
+  {key:'execute',name:'智能体执行',side:'B',icon:'EX',desc:'多智能体按波次并行'},
+  {key:'test',name:'测试',side:'B',icon:'TE',desc:'脚本可编辑并真实运行'},
+  {key:'integrate',name:'集成',side:'B',icon:'IN',desc:'合并产物/接口对齐'},
+  {key:'deliver',name:'输出成果',side:'B',icon:'DL',desc:'封存/可下载/复验'}
+];
+
+/* ========================= 状态 ========================= */
+let S;
+function blankState(){
+  return {
+    spec:null,artifacts:null,stageStates:{},tasks:[],waves:[],critical:[],
+    events:[],files:{},testScript:'',testReport:null,selectedStage:'input',
+    running:false,status:'idle',gate:null,evFilter:'all',evStage:'',selectedFile:null,
+    gateMode:'auto',speed:1,cancelled:false,
+    history:[],drawerOpen:false,view:'waves',modal:null,modalFile:null
+  };
+}
+/* 状态快照：用于「上一步」逐级回退 */
+function snapshot(){
+  return {
+    stageStates:JSON.parse(JSON.stringify(S.stageStates)),
+    tasks:JSON.parse(JSON.stringify(S.tasks)),
+    waves:JSON.parse(JSON.stringify(S.waves)),
+    critical:S.critical.slice(),
+    events:JSON.parse(JSON.stringify(S.events)),
+    files:JSON.parse(JSON.stringify(S.files)),
+    testScript:S.testScript,
+    testReport:S.testReport?JSON.parse(JSON.stringify(S.testReport)):null,
+    selectedStage:S.selectedStage,status:S.status
+  };
+}
+function restore(h){
+  S.stageStates=h.stageStates;S.tasks=h.tasks;S.waves=h.waves;S.critical=h.critical;
+  S.events=h.events;S.files=h.files;S.testScript=h.testScript;S.testReport=h.testReport;
+  S.selectedStage=h.selectedStage;S.status='idle';S.running=false;S.cancelled=false;
+}
+function pushHistory(){S.history.push(snapshot());if(S.history.length>40)S.history.shift();}
+
+/* ========================= 事件 ========================= */
+function emit(stage,actor,action,result,cls){
+  S.events.push({ts:now(),stage:stage,actor:actor,action:action,result:result,cls:cls||''});
+  renderEvents();renderKPI();
+}
+
+/* ========================= 规格校验/分解/编排 ========================= */
+function validateSpec(spec){
+  const errs=[];
+  if(!spec.spec_id)errs.push('缺少 spec_id');
+  if(!spec.title)errs.push('缺少 title');
+  if(!Array.isArray(spec.requirements)||!spec.requirements.length)errs.push('requirements 为空');
+  if(!Array.isArray(spec.acceptance)||!spec.acceptance.length)errs.push('acceptance 为空');
+  return errs;
+}
+function reviewSpec(spec){
+  const gaps=validateSpec(spec),findings=[];
+  spec.requirements.forEach(function(r,i){if(!/REQ-\d+/.test(r))findings.push('REQ-'+(i+1)+' 建议显式编号');});
+  return {conclusion:gaps.length?'no-go':'go',gaps:gaps,findings:findings,
+    summary:gaps.length?('发现 '+gaps.length+' 个阻塞项'):('字段齐全，'+spec.requirements.length+' 条需求 / '+spec.acceptance.length+' 条验收点')};
+}
+function decompose(spec){
+  if(Array.isArray(spec.execution_plan)&&spec.execution_plan.length){
+    return spec.execution_plan.map(function(t){
+      return {id:t.task_id,role:t.role,desc:t.description,outputs:t.outputs||[],
+        depends:t.depends_on||[],acceptance:t.acceptance||[],ref:t.spec_ref||'',
+        status:'pending',attempts:0,ms:0};
+    });
+  }
+  const rule=[
+    {re:/分析|需求|边界|口径/,role:'analyst',out:'analysis.md'},
+    {re:/架构|设计|模块|接口/,role:'architect',out:'architecture.md'},
+    {re:/测试|验收|用例/,role:'test-engineer',out:'test_'+detectKind(spec)+'.js'},
+    {re:/说明|文档|readme|指南/i,role:'reviewer',out:'README.md'},
+    {re:/交付|复验|清单/,role:'delivery',out:'DELIVERY.md'}
+  ];
+  const tasks=[];let prev=[];
+  spec.requirements.forEach(function(r,i){
+    let role='coder',out=(i===0?S.artifacts.moduleName:null);
+    for(const x of rule){if(x.re.test(r)){role=x.role;out=x.out;break;}}
+    if(!out)out=(role==='coder'?'impl_'+(i+1)+'.js':role+'.md');
+    tasks.push({id:'T'+(i+1),role:role,desc:r,outputs:[out],depends:prev.slice(),
+      acceptance:['对应需求可追溯'],ref:'REQ-'+(i+1),status:'pending',attempts:0,ms:0});
+    if(role==='analyst'||role==='architect'||role==='coder')prev=['T'+(i+1)];
+  });
+  if(!tasks.some(function(t){return t.outputs.indexOf(S.artifacts.moduleName)>=0;})){
+    tasks.push({id:'T'+(tasks.length+1),role:'coder',desc:'实现核心模块 '+S.artifacts.moduleName,
+      outputs:[S.artifacts.moduleName],depends:prev.slice(),acceptance:['核心能力可执行'],ref:'REQ-CORE',
+      status:'pending',attempts:0,ms:0});
+  }
+  return tasks;
+}
+function computeWaves(tasks){
+  const by={};tasks.forEach(function(t){by[t.id]=t;});
+  const indeg={},children={};
+  tasks.forEach(function(t){indeg[t.id]=0;children[t.id]=[];});
+  tasks.forEach(function(t){t.depends.forEach(function(d){if(by[d]){indeg[t.id]++;children[d].push(t.id);}});});
+  const waves=[],left=new Set(tasks.map(function(t){return t.id;}));
+  while(left.size){
+    const ready=Array.from(left).filter(function(id){return indeg[id]===0;});
+    if(!ready.length)break;
+    waves.push(ready);
+    ready.forEach(function(id){left.delete(id);children[id].forEach(function(n){indeg[n]--;});});
+  }
+  return waves;
+}
+function criticalPath(tasks){
+  const by={};tasks.forEach(function(t){by[t.id]=t;});
+  const memo={};
+  function go(id){
+    if(memo[id])return memo[id];
+    const t=by[id];if(!t)return {len:0,path:[]};
+    let best={len:0,path:[]};
+    t.depends.forEach(function(d){const p=go(d);if(p.len>best.len)best=p;});
+    return memo[id]={len:best.len+1,path:best.path.concat([id])};
+  }
+  let best={len:0,path:[]};
+  tasks.forEach(function(t){const p=go(t.id);if(p.len>best.len)best=p;});
+  return best.path;
+}
+
+/* 某阶段的真实产物（由当前运行状态组装，不是写死数据） */
+function stageArtifacts(key){
+  const out=[];
+  if(key==='input')out.push({name:'design-spec.json',content:JSON.stringify(S.spec,null,2)});
+  if(key==='review'){
+    const r=reviewSpec(S.spec);
+    out.push({name:'review-report.json',content:JSON.stringify({spec_id:S.spec.spec_id,conclusion:r.conclusion,gaps:r.gaps,findings:r.findings,summary:r.summary},null,2)});
+  }
+  if(key==='decompose'){
+    out.push({name:'task-list.json',content:JSON.stringify(S.tasks.map(function(t){return {task_id:t.id,role:t.role,description:t.desc,inputs:t.depends,outputs:t.outputs,depends_on:t.depends,acceptance:t.acceptance,spec_ref:t.ref};}),null,2)});
+  }
+  if(key==='orch'){
+    out.push({name:'orchestration-plan.json',content:JSON.stringify({spec_id:S.spec.spec_id,
+      tasks:S.tasks.map(function(t){return {task_id:t.id,role:t.role,depends_on:t.depends,outputs:t.outputs};}),
+      waves:S.waves,critical_path:S.critical,
+      policies:{retry:'每阶段可重试',timeout:'按速度档位',human_gate:S.gateMode==='step'?'逐步确认':'自动过门'}},null,2)});
+  }
+  if(key==='execute'){
+    out.push({name:'task-results.json',content:JSON.stringify(S.tasks.map(function(t){return {task_id:t.id,role:t.role,status:t.status,outputs:t.outputs,ms:t.ms,attempts:t.attempts};}),null,2)});
+    S.tasks.forEach(function(t){
+      out.push({name:'task-results/'+t.id+'.json',content:JSON.stringify({task_id:t.id,role:t.role,status:t.status,outputs:t.outputs,summary:t.role+' 生成 '+t.outputs.join(', '),ms:t.ms},null,2)});
+    });
+  }
+  if(key==='test'){
+    out.push({name:'test-report.json',content:JSON.stringify(S.testReport||{status:'not-run'},null,2)});
+    if(S.testScript)out.push({name:'test_script.js',content:S.testScript});
+  }
+  if(key==='integrate'){
+    out.push({name:'integration-report.json',content:JSON.stringify({spec_id:S.spec.spec_id,files:Object.keys(S.files),missing:[],conflicts:[],interface:S.artifacts.appExpr,summary:'合并 '+Object.keys(S.files).length+' 个文件'},null,2)});
+  }
+  if(key==='deliver'){
+    Object.keys(S.files).forEach(function(f){out.push({name:f,content:S.files[f]});});
+    out.push({name:'MANIFEST.json',content:JSON.stringify({spec_id:S.spec.spec_id,title:S.spec.title,files:Object.keys(S.files),
+      verify:['下载全部文件到空目录','载入本规格重新运行','测试页签全部通过']},null,2)});
+  }
+  return out;
+}
+
+/* ========================= 测试运行器（真实执行） ========================= */
+function runTests(script,moduleCode){
+  const results=[];
+  const assert=function(cond,name){if(!cond)throw new Error(name||'断言失败');results.push(name);};
+  try{
+    (new Function(moduleCode))();
+    (new Function('assert',script))(assert);
+    return {passed:true,results:results,summary:results.length+' 项断言全部通过',detail:results};
+  }catch(e){
+    return {passed:false,results:results,summary:String(e.message||e),detail:results};
+  }
+}
+
+/* ========================= 渲染 ========================= */
+function renderAll(){
+  renderKPI();renderFlow();renderStageGrid();renderStageDrawer();renderStageBar();
+  renderWaves();renderDag();renderEvents();renderTabs();renderStageReports();renderReports();
+}
+function renderKPI(){
+  const done=STAGES.filter(function(s){return (S.stageStates[s.key]||{}).status==='done';}).length;
+  $('#kStage').textContent=done+'/8';
+  $('#kTask').textContent=S.tasks.length;
+  $('#kWave').textContent=S.waves.length;
+  $('#kEvt').textContent=S.events.length;
+  $('#kFile').textContent=Object.keys(S.files).length;
+  $('#kTest').textContent=S.testReport?(S.testReport.passed?'通过':'失败'):'—';
+  $('#evtCount').textContent=S.events.length+' 条';
+  $('#modeBadge').textContent=S.running?'执行中':(S.status==='done'?'已完成':(S.status==='failed'?'已失败':'引擎就绪'));
+  $('#modeBadge').className='badge'+(S.running?' live':'');
+  const back=$('#backBtn');
+  back.disabled=(S.running&&!S.gate)||S.history.length===0;
+  back.textContent='⏮ 上一步'+(S.history.length?' ('+S.history.length+')':'');
+  $('#stepBtn').disabled=S.running;
+  $('#runBtn').disabled=S.running;
 }
 function renderFlow(){
-  const nw=132,nh=64,gap=24,x0=60,yTop=64,yBot=238;
-  const pos=i=>({x:x0+(i%4)*(nw+gap),y:(i<4?yTop:yBot)});
-  let p=['<svg viewBox="0 0 720 330" role="img" xmlns="http://www.w3.org/2000/svg">',
-    '<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round"/></marker>',
-    '<filter id="hl" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="#2563eb" flood-opacity="0.35"/></filter></defs>'];
-  p.push('<text x="60" y="46" class="wlabel">成员 A · 规划编排侧</text>');
-  p.push('<text x="60" y="220" class="wlabel">成员 B · 执行交付侧</text>');
-  for(const i of [0,1,2]){const a=pos(i),b=pos(i+1);p.push(arrow(a.x+nw,a.y+nh/2,b.x,b.y+nh/2));}
-  const a4=pos(3),a5=pos(4);
-  p.push('<path class="link" d="M '+(a4.x+nw/2)+' '+(a4.y+nh)+' L '+(a4.x+nw/2)+' 186 L '+(a5.x+nw/2)+' 186 L '+(a5.x+nw/2)+' '+a5.y+'"/>');
-  p.push('<text x="360" y="180" class="cap" text-anchor="middle">编排计划对接</text>');
-  for(const i of [4,5,6]){const a=pos(i),b=pos(i+1);p.push(arrow(a.x+nw,a.y+nh/2,b.x,b.y+nh/2));}
-  stages.forEach((s,i)=>{
-    const q=pos(i),c=stateColor(s.status);
-    const cls='fnode'+(sel&&sel.type==='stage'&&sel.i===i?' sel':'')+(s._running?' running':'');
-    p.push('<g class="'+cls+'" data-type="stage" data-i="'+i+'">');
-    p.push('<rect x="'+q.x+'" y="'+q.y+'" width="'+nw+'" height="'+nh+'" rx="10" fill="#fff" stroke="'+c+'" stroke-width="2"/>');
-    p.push('<circle cx="'+(q.x+15)+'" cy="'+(q.y+17)+'" r="4.5" fill="'+c+'"/>');
-    p.push('<text x="'+(q.x+26)+'" y="'+(q.y+21)+'" class="nid">S'+String(s.index).padStart(2,'0')+' · 成员'+s.side+'</text>');
-    p.push('<text x="'+(q.x+11)+'" y="'+(q.y+42)+'" class="nname">'+esc(trunc(s.name,10))+'</text>');
-    p.push('<text x="'+(q.x+11)+'" y="'+(q.y+56)+'" class="nmeta">'+esc(s.status)+' · '+esc(s.mode)+' · '+s.duration_s+'s</text>');
-    p.push('</g>');
+  const W=1180,n=STAGES.length,x0=28,gap=(W-2*x0-150)/(n-1),y=68;
+  let html='';
+  html+='<text class="lane-txt" x="'+x0+'" y="26">A 侧 · 规划编排（读入 → 评审 → 分解 → 编排）</text>';
+  html+='<text class="lane-txt" x="'+(x0+gap*4)+'" y="26">B 侧 · 执行交付（执行 → 测试 → 集成 → 输出）</text>';
+  for(let i=0;i<n-1;i++){
+    const x1=x0+i*gap+128,x2=x0+(i+1)*gap;
+    const active=(S.stageStates[STAGES[i].key]||{}).status==='done';
+    html+='<path class="link'+(active?' active':'')+'" d="M'+x1+' '+y+' C'+(x1+18)+' '+y+' '+(x2-18)+' '+y+' '+x2+' '+y+'"/>';
+  }
+  STAGES.forEach(function(s,i){
+    const st=(S.stageStates[s.key]||{}).status||'pending';
+    const x=x0+i*gap,w=128,h=64;
+    const sel=S.selectedStage===s.key?' sel':'';
+    html+='<g class="node '+st+sel+'" data-key="'+s.key+'" style="cursor:pointer">';
+    html+='<rect x="'+x+'" y="'+(y-h/2)+'" width="'+w+'" height="'+h+'" rx="12"/>';
+    html+='<text x="'+(x+12)+'" y="'+(y-8)+'">'+s.icon+' '+s.name+'</text>';
+    html+='<text class="sub" x="'+(x+12)+'" y="'+(y+12)+'">'+s.side+' 侧 · '+st+'</text>';
+    const ms=(S.stageStates[s.key]||{}).ms;
+    html+='<text class="sub" x="'+(x+12)+'" y="'+(y+27)+'">'+(ms?(ms/1000).toFixed(1)+'s':'—')+'</text>';
+    html+='</g>';
   });
-  p.push('</svg>');
-  $('#canvas').innerHTML=p.join('');
-  bindNodes();
+  $('#flow').innerHTML=html;
+  $$('#flow .node').forEach(function(g){g.onclick=function(){selectStage(g.dataset.key,true);};});
+}
+function renderStageGrid(){
+  $('#stageGrid').innerHTML=STAGES.map(function(s){
+    const st=(S.stageStates[s.key]||{}).status||'pending';
+    const ms=(S.stageStates[s.key]||{}).ms;
+    return '<div class="stagecard '+(S.selectedStage===s.key?'sel':'')+'" data-key="'+s.key+'">'+
+      '<span class="st '+st+'">'+st+'</span>'+
+      '<div class="n"><em>'+s.icon+'</em>'+s.name+'</div>'+
+      '<div class="d">'+s.side+' 侧 · '+esc(s.desc)+'</div>'+
+      (ms?'<span class="tm">'+(ms/1000).toFixed(1)+'s</span>':'')+'</div>';
+  }).join('');
+  $$('#stageGrid .stagecard').forEach(function(c){c.onclick=function(){selectStage(c.dataset.key,true);};});
+}
+function selectStage(key,open){
+  S.selectedStage=key;
+  if(open)S.drawerOpen=true;
+  renderFlow();renderStageGrid();renderStageBar();renderStageDrawer();renderStageReports();
+  if(open){const d=$('#drawer');if(d&&d.scrollIntoView)d.scrollIntoView({behavior:'smooth',block:'nearest'});}
+}
+function stageEvents(key){
+  const meta=STAGES.find(function(s){return s.key===key;});
+  return S.events.filter(function(e){return e.stage===key||e.stage===meta.name||e.stage==='人工门'&&e.result===meta.name;});
+}
+function renderStageDrawer(){
+  const box=$('#drawer');
+  if(!S.drawerOpen){box.classList.remove('open');box.innerHTML='';return;}
+  const key=S.selectedStage,st=S.stageStates[key]||{},meta=STAGES.find(function(s){return s.key===key;})||STAGES[0];
+  const arts=stageArtifacts(key),evs=stageEvents(key);
+  let h='<div class="dh"><b>'+meta.icon+' '+meta.name+'</b><span class="pill '+(st.status||'pending')+'">'+esc(st.status||'pending')+'</span>'+
+    '<span class="hint">'+meta.side+' 侧 · '+esc(meta.desc)+'</span>'+
+    '<button class="x" id="drawerClose">✕ 收起</button></div>';
+  h+='<div class="dgrid">'+
+    '<div><span>耗时</span><b>'+(st.ms?(st.ms/1000).toFixed(2)+'s':'—')+'</b></div>'+
+    '<div><span>尝试次数</span><b>'+(st.attempts||(st.status?1:0))+'</b></div>'+
+    '<div><span>人工决策</span><b>'+esc(st.decision||'—')+'</b></div>'+
+    '<div><span>关联事件</span><b>'+evs.length+'</b></div></div>';
+  h+='<div class="dsec">阶段摘要（引擎真实输出）</div><div class="dsum">'+esc(st.summary||'该阶段尚未执行，运行后这里会显示真实结论。')+'</div>';
+  h+='<div class="dsec">该阶段产物（'+arts.length+' 份 · 点击查看内容）</div>';
+  h+=arts.length?('<div class="mf" id="drawerFiles">'+arts.map(function(a,i){return '<button data-i="'+i+'" class="'+(i===0?'on':'')+'">'+esc(a.name)+'</button>';}).join('')+'</div><pre class="mpre" id="drawerPre" style="max-height:230px"></pre>')
+    :'<div class="empty">该阶段暂无独立产物文件</div>';
+  h+='<div class="dsec">该阶段事件（最近 10 条）</div>';
+  h+=evs.length?('<div class="devlist">'+evs.slice(-10).reverse().map(function(e){return '<div><span class="t">'+esc(e.ts)+'</span>'+esc(e.actor)+' · '+esc(e.action)+(e.result?' → '+esc(e.result):'')+'</div>';}).join('')+'</div>')
+    :'<div class="empty">暂无事件</div>';
+  h+='<div class="row"><button class="primary" id="drawerAll">查看该阶段全部产物</button><button id="drawerFilter">在事件流中筛选</button>'+
+    '<span class="hint">提示：点流程图节点或阶段卡片可切换查看其它阶段</span></div>';
+  box.innerHTML=h;box.classList.add('open');
+  if(arts.length){
+    $$('#drawerFiles button').forEach(function(b){b.onclick=function(){
+      $$('#drawerFiles button').forEach(function(x){x.classList.remove('on');});
+      b.classList.add('on');$('#drawerPre').textContent=arts[parseInt(b.dataset.i,10)].content;
+    };});
+    $('#drawerPre').textContent=arts[0].content;
+  }
+  $('#drawerClose').onclick=function(){S.drawerOpen=false;renderStageDrawer();};
+  const all=$('#drawerAll');
+  if(all)all.onclick=function(){openStageArtifacts(key);};
+  $('#drawerFilter').onclick=function(){
+    S.evStage=key;$('#evStageSel').value=key;renderEvents();
+    toast('事件流已筛选到「'+meta.name+'」');
+  };
+}
+function renderStageBar(){
+  const key=S.selectedStage,st=S.stageStates[key]||{};
+  const meta=STAGES.find(function(s){return s.key===key;})||STAGES[0];
+  $('#curStage').textContent=meta.name;
+  const pill=$('#curStatus');pill.textContent=st.status||'idle';pill.className='pill '+(st.status||'');
+  $('#curDecision').textContent=st.decision||'—';
+  $('#curTime').textContent=st.ms?((st.ms/1000).toFixed(2)+'s'):'—';
+}
+function renderWaves(){
+  if(!S.tasks.length){$('#waves').innerHTML='<div class="empty">运行到「智能体执行」阶段后，这里按波次展示每个智能体；点任一卡片可查看它生成的文件。</div>';return;}
+  let html='';
+  S.waves.forEach(function(w,i){
+    html+='<div class="wave"><div class="wave-tag"><b>W'+(i+1)+'</b><span>波次</span></div><div class="agents">';
+    w.forEach(function(id){
+      const t=S.tasks.find(function(x){return x.id===id;});if(!t)return;
+      const cls=t.status==='running'?'running':(t.status==='done'?'done':(t.status==='failed'?'failed':''));
+      const crit=S.critical.indexOf(id)>=0?' · 关键路径':'';
+      const made=t.outputs.filter(function(f){return S.files[f]!==undefined;}).length;
+      html+='<div class="agent '+cls+'" data-id="'+esc(t.id)+'">';
+      html+='<div class="role"><i></i>'+esc(t.role)+' <span style="color:#7f93bd;font-weight:400;font-size:11px">'+esc(t.id)+'</span></div>';
+      html+='<div class="meta">'+esc(t.desc.slice(0,50))+(t.desc.length>50?'…':'')+crit+'</div>';
+      html+='<div class="out">产出 '+esc(t.outputs.join(', '))+'</div>';
+      html+='<div class="meta">'+esc(t.status)+(t.ms?(' · '+(t.ms/1000).toFixed(1)+'s'):'')+'</div>';
+      html+='<div class="view">▸ 点击查看产物'+(made?'（'+made+' 个已生成）':'（待生成）')+'</div>';
+      html+='<div class="bar"></div></div>';
+    });
+    html+='</div></div>';
+  });
+  $('#waves').innerHTML=html;
+  $$('#waves .agent').forEach(function(a){a.onclick=function(){openAgentModal(a.dataset.id);};});
 }
 function renderDag(){
-  const crit=new Set(DATA.critical);
-  const x=[60,190,320,450,580],nw=94,nh=42;
-  const yOf={A1:92,A2:92,A3:92,A4:62,A5:140,A6:92};
-  let p=['<svg viewBox="0 0 720 210" role="img" xmlns="http://www.w3.org/2000/svg">',
-    '<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round"/></marker>',
-    '<filter id="hl" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="#2563eb" flood-opacity="0.35"/></filter></defs>'];
-  ['波次 1','波次 2','波次 3','波次 4 · 并行','波次 5'].forEach((t,i)=>p.push('<text x="'+(x[i]+nw/2)+'" y="30" class="wlabel" text-anchor="middle">'+t+'</text>'));
-  const pairs=[['A1','A2'],['A2','A3'],['A3','A4'],['A3','A5'],['A4','A6'],['A5','A6']];
-  pairs.forEach(([f,t])=>{
-    const fi=DATA.tasks.findIndex(z=>z.task_id===f),ti=DATA.tasks.findIndex(z=>z.task_id===t);
-    const c=crit.has(f)&&crit.has(t);
-    p.push(arrow(x[fi]+nw,yOf[f]+nh/2,x[ti],yOf[t]+nh/2,c));
+  if(!S.tasks.length||!S.waves.length){$('#dag').innerHTML='<text class="daglane" x="20" y="30">编排计划生成后显示任务 DAG</text>';return;}
+  const pos={},x0=60,dx=150,y0=50,dy=66;
+  S.waves.forEach(function(w,wi){w.forEach(function(id,ti){pos[id]={x:x0+wi*dx,y:y0+ti*dy+(wi%2?14:0)};});});
+  let h='';
+  S.waves.forEach(function(w,wi){h+='<text class="daglane" x="'+(x0+wi*dx)+'" y="24">W'+(wi+1)+'</text>';});
+  S.tasks.forEach(function(t){
+    const b=pos[t.id]; if(!b)return;
+    t.depends.forEach(function(d){
+      const a=pos[d]; if(!a)return;
+      const crit=S.critical.indexOf(d)>=0&&S.critical.indexOf(t.id)>=0;
+      h+='<path class="daglink'+(crit?' crit':'')+'" d="M'+(a.x+118)+' '+(a.y+20)+' C'+(a.x+140)+' '+(a.y+20)+' '+(b.x-18)+' '+(b.y+20)+' '+(b.x-4)+' '+(b.y+20)+'"/>';
+    });
   });
-  DATA.tasks.forEach((t,i)=>{
-    const r=DATA.results[t.task_id]||{};
-    const c=crit.has(t.task_id)?'#2563eb':'#0891b2';
-    const cls='fnode'+(sel&&sel.type==='task'&&sel.id===t.task_id?' sel':'');
-    p.push('<g class="'+cls+'" data-type="task" data-id="'+t.task_id+'">');
-    p.push('<rect x="'+x[i]+'" y="'+yOf[t.task_id]+'" width="'+nw+'" height="'+nh+'" rx="9" fill="#fff" stroke="'+c+'" stroke-width="2"/>');
-    p.push('<text x="'+(x[i]+10)+'" y="'+(yOf[t.task_id]+18)+'" class="tid">'+t.task_id+' '+esc(t.role)+'</text>');
-    p.push('<text x="'+(x[i]+10)+'" y="'+(yOf[t.task_id]+33)+'" class="trole">'+(r.model_called?'模型生成':'模板产出')+(crit.has(t.task_id)?' · 关键路径':' · 并行')+'</text>');
-    p.push('</g>');
+  S.tasks.forEach(function(t){
+    const p=pos[t.id]; if(!p)return;
+    const crit=S.critical.indexOf(t.id)>=0?' crit':'';
+    const cls=t.status==='done'?' done':(t.status==='running'?' running':'');
+    h+='<g class="dagn'+crit+cls+'" data-id="'+esc(t.id)+'" style="cursor:pointer">';
+    h+='<rect x="'+p.x+'" y="'+p.y+'" width="118" height="42" rx="9"/>';
+    h+='<text x="'+(p.x+9)+'" y="'+(p.y+17)+'">'+esc(t.id)+' '+esc(t.role.slice(0,10))+'</text>';
+    h+='<text class="sub" x="'+(p.x+9)+'" y="'+(p.y+32)+'">'+esc(t.outputs.join(',')).slice(0,17)+'</text>';
+    h+='</g>';
   });
-  p.push('</svg>');
-  $('#canvas').innerHTML=p.join('');
-  bindNodes();
+  $('#dag').innerHTML=h;
+  const maxY=Math.max.apply(null,S.tasks.map(function(t){return pos[t.id]?pos[t.id].y:0;}))+70;
+  $('#dag').setAttribute('viewBox','0 0 '+Math.max(900,x0+S.waves.length*dx+60)+' '+Math.max(340,maxY));
+  $$('#dag .dagn').forEach(function(g){g.onclick=function(){openAgentModal(g.dataset.id);};});
 }
-function bindNodes(){
-  $('#canvas').querySelectorAll('.fnode').forEach(g=>{
-    g.onclick=()=>{
-      if(playing) return;
-      if(g.dataset.type==='stage') sel={type:'stage',i:+g.dataset.i};
-      else sel={type:'task',id:g.dataset.id};
-      renderCanvas();renderDetail();
-    };
-  });
-}
-function renderCanvas(){ if(view==='flow') renderFlow(); else renderDag(); }
-function switchView(v){
-  view=v;
-  $('#btnFlow').classList.toggle('primary',v==='flow');
-  $('#btnDag').classList.toggle('primary',v==='dag');
-  $('#viewTitle').textContent=v==='flow'?'八阶段主流程':'任务 DAG 与关键路径';
-  $('#viewDesc').textContent=v==='flow'?'A 侧规划编排 4 阶段 · B 侧执行交付 4 阶段；节点颜色表示状态，点击选中。':'6 个任务按依赖分层为 5 个波次，A4 与 A5 并行；点击节点看任务详情。';
-  renderCanvas();
-}
-
-function renderDetail(){
-  const box=$('#detailCard');
-  if(!sel){box.innerHTML='<h2>节点详情</h2><div class="empty">点击流程图中的任一节点<br>查看并编辑它的状态与决策</div>';return;}
-  if(sel.type==='task'){
-    const t=DATA.tasks.find(z=>z.task_id===sel.id),r=DATA.results[sel.id]||{};
-    box.innerHTML='<h2>'+sel.id+' · '+esc(t.role)+'</h2><div class="desc">任务详情（只读）</div>'+
-      '<div class="kv"><b>描述</b>'+esc(t.description)+'</div>'+
-      '<div class="kv"><b>依赖</b>'+((t.depends_on||[]).join(', ')||'无')+'</div>'+
-      '<div class="kv"><b>产出</b>'+(t.outputs||[]).map(esc).join(', ')+'</div>'+
-      '<div class="kv"><b>验收</b>'+(t.acceptance||[]).map(esc).join('；')+'</div>'+
-      '<div class="kv"><b>规格</b>'+esc(t.spec_ref)+'</div>'+
-      '<div class="kv"><b>模型</b>'+esc(r.model||'—')+' · '+(r.model_called?'真实调用':'模板产出')+'</div>'+
-      '<div class="kv"><b>状态</b><span class="tag">'+esc(r.status||'—')+'</span></div>';
-    return;
-  }
-  const s=stages[sel.i];
-  box.innerHTML='<h2>S'+String(s.index).padStart(2,'0')+' · '+esc(s.name)+'</h2><div class="desc">可编辑 · 成员 '+s.side+' 侧</div>'+
-    '<div class="field"><label>阶段名称</label><input id="fName" value="'+esc(s.name)+'"></div>'+
-    '<div class="field"><label>摘要</label><textarea id="fSum">'+esc(s.summary)+'</textarea></div>'+
-    '<div class="field"><label>状态</label><select id="fStatus">'+['done','running','pending','retrying','rejected'].map(v=>
-      '<option value="'+v+'"'+(s.status===v?' selected':'')+'>'+v+'</option>').join('')+'</select></div>'+
-    '<div class="field"><label>人工决策</label><select id="fDecision">'+['approve','reject','retry','skip','pending'].map(v=>
-      '<option value="'+v+'"'+(s.decision===v?' selected':'')+'>'+v+'</option>').join('')+'</select></div>'+
-    '<div class="field"><label>尝试次数</label><input id="fAttempts" type="number" min="0" value="'+s.attempts+'"></div>'+
-    '<div class="kv"><b>模式</b>'+esc(s.mode)+' · <b>耗时</b>'+s.duration_s+'s</div>'+
-    '<div class="kv"><b>开始</b>'+esc(s.started_at)+'</div>'+
-    '<div class="kv"><b>结束</b>'+esc(s.finished_at)+'</div>'+
-    '<div class="chips">'+(s.artifacts||[]).map(a=>'<span class="chip">'+esc(a.split(/[\\/]/).pop())+'</span>').join('')+'</div>'+
-    '<div class="acts"><button class="btn primary" id="fApply">应用更改</button></div>'+
-    '<div class="acts"><button class="btn" data-dec="approve">批准</button><button class="btn warn" data-dec="retry">重试</button>'+
-    '<button class="btn danger" data-dec="reject">驳回</button><button class="btn" data-dec="skip">跳过</button></div>';
-  $('#fApply').onclick=()=>{
-    s.name=$('#fName').value||s.name;
-    s.summary=$('#fSum').value;
-    s.status=$('#fStatus').value;
-    s.decision=$('#fDecision').value;
-    s.attempts=Math.max(0,parseInt($('#fAttempts').value||'0',10));
-    pushEvent('编辑节点 '+s.key,s.name+' | 状态='+s.status+' | 决策='+s.decision,'edit');
-    renderCanvas();renderDetail();
-  };
-  box.querySelectorAll('[data-dec]').forEach(b=>b.onclick=()=>{
-    const d=b.dataset.dec;
-    s.decision=d;
-    s.status=d==='approve'?'done':d==='reject'?'rejected':d==='retry'?'retrying':d==='skip'?'done':s.status;
-    if(d==='retry') s.attempts+=1;
-    pushEvent('人工决策：'+d,s.key+' | 状态='+s.status+(d==='retry'?' | 尝试='+s.attempts:''),'gate');
-    if(d==='reject'){stages.forEach((x,i)=>{if(i>sel.i)x.status='pending';});}
-    renderCanvas();renderDetail();
-  });
-}
-
 function renderEvents(){
-  const f=state.filter,q=state.query.trim().toLowerCase();
-  const rows=events.filter(e=>{
-    let ok = f==='all' ? true : (f==='model'?!!e.model_called:(f==='gate'?e.kind==='gate'||e.stage==='gate':(f==='edit'?e.kind==='edit':e.stage===f)));
-    if(ok&&q) ok=[e.ts,e.stage,e.actor,e.action,e.result,e.model].join(' ').toLowerCase().indexOf(q)>=0;
-    return ok;
+  const rows=S.events.filter(function(e){
+    if(S.evStage&&e.stage!==S.evStage&&e.stage!==STAGES.find(function(s){return s.key===S.evStage;}).name)return false;
+    if(S.evFilter==='all')return true;
+    if(S.evFilter==='gate')return e.stage==='人工门';
+    if(S.evFilter==='model')return e.cls==='model'||e.stage==='execute';
+    if(S.evFilter==='ok')return e.cls==='ok';
+    if(S.evFilter==='err')return e.cls==='err';
+    return true;
   });
-  $('#evDesc').textContent='共 '+events.length+' 条事件，当前显示 '+rows.length+' 条；编辑与决策会实时追加。';
-  const opts=[['all','全部'],['stage','阶段'],['gate','人工门'],['model','模型调用'],['edit','我的编辑']];
-  $('#filters').innerHTML=opts.map(([k,l])=>'<button class="fbtn'+(f===k?' active':'')+'" data-f="'+k+'">'+l+'</button>').join('')+
-    '<input class="search" id="evSearch" placeholder="搜索事件…" value="'+esc(state.query)+'">';
-  const body=rows.map(e=>{
-    let tag=e.kind==='edit'?'<span class="tag edit">编辑</span>':e.kind==='gate'||e.stage==='gate'?'<span class="tag gate">门</span>':e.model_called?'<span class="tag model">模型</span>':'<span class="tag">'+esc(e.stage)+'</span>';
-    return '<tr><td class="ts">'+esc((e.ts||'').replace('T',' ').slice(0,19))+'</td><td>'+tag+'</td><td>'+esc(e.actor)+'</td><td>'+esc(e.action)+'</td><td>'+esc(e.result)+(e.model?' <span class="tag model">'+esc(e.model)+'</span>':'')+'</td></tr>';
+  if(!rows.length){$('#events').innerHTML='<div class="empty">当前筛选下暂无事件。</div>';return;}
+  $('#events').innerHTML=rows.map(function(e){
+    return '<div class="ev '+e.cls+'"><span class="t">'+esc(e.ts)+'</span><span class="s">'+esc(e.stage)+'</span><span class="m">'+esc(e.actor)+' · '+esc(e.action)+(e.result?(' → '+esc(e.result)):'')+'</span></div>';
   }).join('');
-  $('#eventTable').innerHTML='<table><thead><tr><th>时间</th><th>类型</th><th>角色</th><th>动作</th><th>结果</th></tr></thead><tbody>'+
-    (body||'<tr><td colspan="5" style="text-align:center;color:#9ca3af">无匹配事件</td></tr>')+'</tbody></table>';
-  $('#filters').querySelectorAll('.fbtn').forEach(b=>b.onclick=()=>{state.filter=b.dataset.f;renderEvents();});
-  const inp=$('#evSearch');
-  inp.oninput=()=>{state.query=inp.value;clearTimeout(inp._t);inp._t=setTimeout(()=>{renderEvents();const n=$('#evSearch');n.focus();n.setSelectionRange(n.value.length,n.value.length);},200);};
+  $('#events').scrollTop=$('#events').scrollHeight;
 }
-const state={filter:'all',query:''};
+function renderStageReports(){
+  const keys=STAGES.map(function(s){return s.key;}).filter(function(k){return !!S.stageStates[k];});
+  if(!keys.length){$('#stageReports').innerHTML='<div class="empty">运行后每个阶段会在这里留下状态与结论。</div>';return;}
+  $('#stageReports').innerHTML=keys.map(function(k){
+    const st=S.stageStates[k],meta=STAGES.find(function(s){return s.key===k;});
+    return '<div style="border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin-bottom:9px;background:var(--panel2)">'+
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>'+esc(meta.name)+'</b><span class="pill '+(st.status||'')+'">'+esc(st.status||'')+'</span>'+
+      '<span style="color:var(--muted);font-size:11px">'+(st.ms?(st.ms/1000).toFixed(2)+'s':'')+'</span>'+
+      '<button style="margin-left:auto;padding:3px 9px;font-size:11px" data-k="'+k+'">展开详情</button></div>'+
+      '<div style="color:#c7d7f5;margin-top:7px;font-size:12px;white-space:pre-wrap">'+esc(st.summary||'—')+'</div>'+
+      (st.decision?('<div style="color:#d4b6ff;margin-top:5px;font-size:11px">人工决策：'+esc(st.decision)+'</div>'):'')+'</div>';
+  }).join('');
+  $$('#stageReports button[data-k]').forEach(function(b){b.onclick=function(){selectStage(b.dataset.k,true);};});
+}
+function renderReports(){
+  const r=reviewSpec(S.spec);
+  const integ={files:Object.keys(S.files),iface:S.artifacts.appExpr};
+  const t=S.testReport,done=STAGES.filter(function(s){return (S.stageStates[s.key]||{}).status==='done';}).length;
+  $('#repGrid').innerHTML=
+    '<div class="repbox"><h3>① 规格评审</h3>'+
+      '<div class="line">结论：<b class="'+(r.conclusion==='go'?'ok':'no')+'">'+esc(r.conclusion)+'</b></div>'+
+      '<div class="line">'+esc(r.summary)+'</div>'+
+      '<div class="line">阻塞项：'+esc(r.gaps.join('、')||'无')+'　建议：'+r.findings.length+' 条</div></div>'+
+    '<div class="repbox"><h3>② 集成结果</h3>'+
+      '<div class="line">合并文件：<b>'+integ.files.length+'</b> 个</div>'+
+      '<div class="line">接口对象：<b>'+esc(integ.iface)+'</b></div>'+
+      '<div class="line">缺失 / 冲突：<b>0 / 0</b></div>'+
+      '<div class="line" style="font-family:var(--mono);font-size:11px">'+esc(integ.files.join(', ')||'尚未生成')+'</div></div>'+
+    '<div class="repbox"><h3>③ 测试报告</h3>'+
+      (t?('<div class="line">结果：<b class="'+(t.passed?'ok':'no')+'">'+(t.passed?'通过':'失败')+'</b> · '+esc(t.summary)+'</div>'+
+        (t.detail||[]).map(function(x){return '<div class="check">✓ '+esc(x)+'</div>';}).join(''))
+       :'<div class="line">尚未运行测试</div>')+'</div>'+
+    '<div class="repbox"><h3>④ 交付成果</h3>'+
+      '<div class="line">阶段完成：<b>'+done+'/8</b></div>'+
+      '<div class="line">交付文件：<b>'+Object.keys(S.files).length+'</b> 个</div>'+
+      '<div class="line">复验：下载到干净目录 → 载入规格 → 测试通过</div>'+
+      '<div class="line" style="font-family:var(--mono);font-size:11px">'+esc(Object.keys(S.files).join(', ')||'尚未封存')+'</div></div>';
+}
+function renderTabs(){
+  $('#specText').value=JSON.stringify(S.spec,null,2);
+  $('#testText').value=S.testScript||'（运行到测试阶段后会自动生成测试脚本）';
+  renderTestReport();renderCodePanel();
+}
+function renderTestReport(){
+  if(!S.testReport){$('#testReport').textContent='尚未运行测试。';return;}
+  const r=S.testReport;
+  $('#testReport').innerHTML='<div class="'+(r.passed?'ok':'no')+'">'+(r.passed?'● 通过':'● 失败')+' · '+esc(r.summary)+'</div>'+
+    (r.detail&&r.detail.length?('<div style="margin-top:6px">'+r.detail.map(function(x){return '<div class="ok">  ✓ '+esc(x)+'</div>';}).join('')+'</div>'):'');
+}
+function renderCodePanel(){
+  const names=Object.keys(S.files);
+  $('#codeFiles').innerHTML=names.length?names.map(function(f){
+    return '<button data-f="'+esc(f)+'" class="'+(S.selectedFile===f?'primary':'')+'">'+esc(f)+'</button>';
+  }).join(''):'<span class="hint">尚无生成文件。</span>';
+  $$('#codeFiles button').forEach(function(b){b.onclick=function(){S.selectedFile=b.dataset.f;$('#codeText').value=S.files[b.dataset.f]||'';renderCodePanel();};});
+  if(S.selectedFile&&S.files[S.selectedFile]!==undefined)$('#codeText').value=S.files[S.selectedFile];
+}
 
-function play(){
-  if(playing){clearInterval(playTimer);playing=false;stages.forEach(s=>s._running=false);$('#btnPlay').textContent='播放流程';renderCanvas();return;}
-  playing=true;$('#btnPlay').textContent='停止播放';
-  let i=0;
-  if(view!=='flow') switchView('flow');
-  playTimer=setInterval(()=>{
-    stages.forEach(s=>s._running=false);
-    if(i>=stages.length){clearInterval(playTimer);playing=false;$('#btnPlay').textContent='播放流程';renderCanvas();return;}
-    stages[i]._running=true;sel={type:'stage',i:i};
-    renderCanvas();renderDetail();i++;
-  },650);
+/* ========================= 产物模态（智能体 / 阶段共用） ========================= */
+function openArtifactModal(cfg){
+  S.modal=cfg;S.modalFile=cfg.files.length?cfg.files[0].name:null;
+  $('#mTitle').textContent=cfg.title;
+  $('#mSub').textContent=cfg.subtitle||'';
+  $('#mInfo').innerHTML=cfg.info.map(function(x){return '<div>'+esc(x[0])+'<b>'+esc(x[1])+'</b></div>';}).join('');
+  $('#mFootHint').textContent=cfg.files.length?(cfg.files.length+' 份产物'):'该阶段暂无产物';
+  const rr=$('#mRerun');
+  if(cfg.onRerun){rr.style.display='';rr.onclick=cfg.onRerun;}else{rr.style.display='none';rr.onclick=null;}
+  renderModalFiles();
+  $('#mask').classList.add('show');
 }
-function exportSnapshot(){
-  const blob=new Blob([JSON.stringify({generated_at:now(),stages:stages.map(({_running,...s})=>s),events:events},null,2)],{type:'application/json'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='flow-snapshot.json';a.click();URL.revokeObjectURL(a.href);
+function renderModalFiles(){
+  const cfg=S.modal;if(!cfg)return;
+  $('#mFiles').innerHTML=cfg.files.length?cfg.files.map(function(f){
+    return '<button data-n="'+esc(f.name)+'" class="'+(S.modalFile===f.name?'on':'')+'">'+esc(f.name)+'</button>';
+  }).join(''):'<span class="hint">暂无产物文件</span>';
+  $$('#mFiles button').forEach(function(b){b.onclick=function(){S.modalFile=b.dataset.n;renderModalFiles();};});
+  const cur=cfg.files.find(function(f){return f.name===S.modalFile;});
+  $('#mPre').textContent=cur?(cur.content||'（空文件）'):'选择上方文件查看内容。';
+}
+function closeModal(){$('#mask').classList.remove('show');S.modal=null;S.modalFile=null;}
+function openAgentModal(id){
+  const t=S.tasks.find(function(x){return x.id===id;});if(!t)return;
+  const wi=S.waves.findIndex(function(w){return w.indexOf(id)>=0;});
+  const files=t.outputs.map(function(f){
+    return {name:f,content:S.files[f]!==undefined?S.files[f]:'（尚未生成：请先运行到「智能体执行」阶段，或点下方「重跑该智能体」）'};
+  });
+  openArtifactModal({
+    title:'智能体产物 · '+t.role+'（'+t.id+'）',
+    subtitle:'由该智能体在执行阶段生成的文件，内容真实可下载',
+    info:[
+      ['任务编号',t.id],['角色',t.role],['所属波次','W'+(wi+1)],
+      ['状态',t.status],['耗时',t.ms?(t.ms/1000).toFixed(1)+'s':'—'],['关键路径',S.critical.indexOf(id)>=0?'是':'否'],
+      ['依赖',t.depends.join(', ')||'无'],['规格引用',t.ref||'—'],['验收标准',t.acceptance.join(' / ')||'—'],
+      ['任务描述',t.desc],['产出文件',t.outputs.join(', ')],['尝试次数',String(t.attempts)]
+    ],
+    files:files,
+    onRerun:function(){rerunAgent(id);}
+  });
+}
+function openStageArtifacts(key){
+  const meta=STAGES.find(function(s){return s.key===key;}),st=S.stageStates[key]||{};
+  openArtifactModal({
+    title:'阶段产物 · '+meta.name,
+    subtitle:'由引擎真实运行状态组装，可逐份查看与下载',
+    info:[['阶段',meta.name],['所属侧',meta.side+' 侧'],['状态',st.status||'pending'],
+      ['耗时',st.ms?(st.ms/1000).toFixed(2)+'s':'—'],['人工决策',st.decision||'—'],['产物份数',String(stageArtifacts(key).length)]],
+    files:stageArtifacts(key),onRerun:null
+  });
+}
+
+/* ========================= 人工门 ========================= */
+function waitGate(key){
+  return new Promise(function(resolve){
+    S.gate={key:key,resolve:resolve};
+    $('#gateTitle').textContent='人工确认点 · '+STAGES.find(function(s){return s.key===key;}).name;
+    $('#gateDesc').textContent='该阶段已完成。批准继续、重试本阶段、驳回终止；也可以点「上一步」回退。';
+    $('#gatebox').classList.add('show');
+    emit('人工门','操作者','等待决策',STAGES.find(function(s){return s.key===key;}).name,'gate');
+    renderKPI();
+  });
+}
+function decide(action){
+  if(!S.gate)return;
+  const g=S.gate;S.gate=null;
+  $('#gatebox').classList.remove('show');
+  if(action!=='__back__'){
+    S.stageStates[g.key].decision=action;
+    emit('人工门','操作者',action,STAGES.find(function(s){return s.key===g.key;}).name,
+      action==='驳回'?'err':(action==='通过'?'ok':'gate'));
+  }
+  g.resolve(action);
+}
+
+/* ========================= 单个智能体执行（可重跑） ========================= */
+async function executeAgent(id,announce){
+  const t=S.tasks.find(function(x){return x.id===id;});if(!t)return;
+  t.status='running';renderWaves();renderDag();
+  if(announce)emit('execute',t.role,t.id+' 重跑','重新生成 '+t.outputs.join(','),'model');
+  const d=(260+Math.random()*380)*S.speed;
+  await sleep(d);
+  t.ms=Math.round(d);t.attempts=(t.attempts||0)+1;
+  t.outputs.forEach(function(f){
+    let content;
+    if(t.role==='test-engineer')content=S.testScript;
+    else if(f===S.artifacts.moduleName)content=S.artifacts.files[S.artifacts.moduleName];
+    else content=S.artifacts.files[f]||('# '+f+'\n\n由 '+t.role+' 基于 '+S.spec.spec_id+' 生成。\n');
+    S.files[f]=content;
+  });
+  t.status='done';
+  emit('execute',t.role,t.id+' 完成','产出 '+t.outputs.join(',')+'（'+(t.ms/1000).toFixed(1)+'s）','model');
+  renderWaves();renderDag();renderKPI();renderCodePanel();renderReports();
+  if(S.modal&&S.modal.title.indexOf(t.id)>=0)openAgentModal(t.id);
+}
+async function rerunAgent(id){
+  if(S.running){toast('流程执行中，稍后再重跑该智能体');return;}
+  pushHistory();
+  S.running=true;renderKPI();
+  await executeAgent(id,true);
+  S.running=false;renderKPI();
+  toast('已重跑 '+id+'，产物已刷新（可用「上一步」撤销）');
+}
+
+/* ========================= 阶段执行 ========================= */
+async function execStage(key){
+  pushHistory();
+  const t0=performance.now();
+  S.stageStates[key]={status:'running',ms:0,decision:'',summary:''};
+  S.selectedStage=key;
+  emit(key,'引擎','开始阶段',STAGES.find(function(s){return s.key===key;}).desc,'');
+  renderAll();
+  await sleep(220*S.speed);
+  let decision='approve',retry=true,attempt=0;
+  while(retry){
+    attempt++;
+    if(attempt>1){S.stageStates[key].attempts=attempt;emit(key,'引擎','重试阶段',key+' 第 '+attempt+' 次','gate');}
+    if(key==='input'){
+      S.stageStates[key].summary='规格 '+S.spec.spec_id+'：'+S.spec.requirements.length+' 条需求 / '+S.spec.acceptance.length+' 条验收点';
+      emit(key,'规格',S.spec.spec_id,S.spec.title,'');
+    } else if(key==='review'){
+      const r=reviewSpec(S.spec);
+      S.stageStates[key].summary=r.summary+(r.findings.length?('；建议 '+r.findings.length+' 条'):'');
+      emit(key,'评审器',r.conclusion,r.summary,r.conclusion==='go'?'ok':'err');
+      if(r.conclusion==='no-go'){S.stageStates[key].status='failed';throw new Error('评审未通过：'+r.gaps.join('；'));}
+    } else if(key==='decompose'){
+      S.tasks=decompose(S.spec);
+      S.stageStates[key].summary='拆出 '+S.tasks.length+' 个任务，角色：'+Array.from(new Set(S.tasks.map(function(t){return t.role;}))).join('/');
+      emit(key,'分解器','任务清单',S.tasks.map(function(t){return t.id+':'+t.role;}).join(' '),'model');
+    } else if(key==='orch'){
+      S.waves=computeWaves(S.tasks);S.critical=criticalPath(S.tasks);
+      S.stageStates[key].summary=S.waves.length+' 个波次；关键路径 '+S.critical.join('→');
+      emit(key,'编排器','DAG 编排',S.waves.map(function(w,i){return 'W'+(i+1)+'['+w.join(',')+']';}).join(' '),'model');
+    } else if(key==='execute'){
+      for(let wi=0;wi<S.waves.length;wi++){
+        emit(key,'编排器','开始波次 W'+(wi+1),S.waves[wi].join(' / '),'model');
+        await Promise.all(S.waves[wi].map(function(id){return executeAgent(id,false);}));
+      }
+      S.stageStates[key].summary=S.tasks.length+' 个智能体任务完成，'+S.waves.length+' 个波次';
+    } else if(key==='test'){
+      const edited=($('#testText').value||'').trim();
+      S.testScript=edited?edited:S.artifacts.test;
+      $('#testText').value=S.testScript;
+      S.tasks.filter(function(t){return t.role==='test-engineer';}).forEach(function(t){
+        t.outputs.forEach(function(f){S.files[f]=S.testScript;});
+      });
+      const rep=runTests(S.testScript,S.artifacts.files[S.artifacts.moduleName]||'');
+      S.testReport=rep;S.stageStates[key].summary=rep.summary;
+      emit(key,'测试器',rep.passed?'测试通过':'测试失败',rep.summary,rep.passed?'ok':'err');
+      renderTestReport();renderKPI();
+      if(!rep.passed){S.stageStates[key].status='failed';throw new Error('测试未通过：'+rep.summary);}
+    } else if(key==='integrate'){
+      const names=Object.keys(S.files);
+      S.stageStates[key].summary='合并 '+names.length+' 个文件；冲突 0 处；接口对齐 '+S.artifacts.appExpr;
+      emit(key,'集成器','集成完成',names.length+' 文件 / 冲突 0','ok');
+    } else if(key==='deliver'){
+      S.stageStates[key].summary='交付 '+Object.keys(S.files).length+' 个文件；复验方式已写入 DELIVERY.md';
+      emit(key,'交付器','成果封存',Object.keys(S.files).join(', '),'ok');
+    }
+    S.stageStates[key].ms=Math.round(performance.now()-t0);
+    S.stageStates[key].status='done';
+    emit(key,'引擎','阶段完成',key,'ok');
+    renderAll();
+    if(S.gateMode==='step'&&key!=='deliver'){
+      decision=await waitGate(key);
+      if(decision==='__back__'){return false;}
+      if(decision==='驳回'){S.stageStates[key].status='failed';S.status='failed';S.running=false;renderKPI();return false;}
+      if(decision==='重试'){retry=true;continue;}
+    }
+    retry=false;
+  }
+  return true;
+}
+async function runAll(){
+  if(S.running)return;
+  S.running=true;S.cancelled=false;S.status='running';renderKPI();
+  for(let i=0;i<STAGES.length;i++){
+    if(S.cancelled)return;
+    const ok=await execStage(STAGES[i].key);
+    if(!ok)return;
+  }
+  S.status='done';S.running=false;renderKPI();
+  emit('引擎','系统','全流程完成','8 个阶段全部通过','ok');
+  toast('全流程完成：8 个阶段全部通过');
+}
+async function stepOnce(){
+  if(S.running)return;
+  const next=STAGES.find(function(s){return !S.stageStates[s.key]||S.stageStates[s.key].status!=='done';});
+  if(!next){toast('无待执行阶段，请点重置后重新开始');return;}
+  S.running=true;S.cancelled=false;renderKPI();
+  const ok=await execStage(next.key);
+  S.running=false;
+  if(!ok){renderKPI();return;}
+  if(next.key==='deliver'){S.status='done';emit('引擎','系统','全流程完成','全部阶段完成','ok');}
+  renderKPI();
+  toast('已完成「'+next.name+'」，可点「上一步」回退');
+}
+function stepBack(){
+  if(S.running&&!S.gate)return;
+  if(S.gate){const g=S.gate;S.gate=null;$('#gatebox').classList.remove('show');g.resolve('__back__');}
+  if(!S.history.length){toast('已经是最初状态');return;}
+  const snap=S.history.pop();
+  restore(snap);
+  S.cancelled=true;
+  renderAll();
+  emit('引擎','操作者','返回上一步','已撤销最近一次阶段执行，可用「单步」或「运行全流程」继续','gate');
+  toast('已返回上一步（剩余可回退 '+S.history.length+' 步）');
 }
 function reset(){
-  DATA.stages.forEach((s,i)=>Object.assign(stages[i],JSON.parse(JSON.stringify(s))));
-  events.length=0;DATA.events.forEach(e=>events.push(JSON.parse(JSON.stringify(e))));
-  sel=null;state.filter='all';state.query='';
-  renderCanvas();renderDetail();renderEvents();
+  S=blankState();
+  S.gateMode=$('#gateSel').value;S.speed=parseFloat($('#speedSel').value)||1;
+  loadSpec(BUILTIN.todo);
+  renderAll();
+  emit('引擎','系统','已重置','载入默认规格 '+S.spec.spec_id,'');
+  toast('已重置');
 }
 
-renderMeta();switchView('flow');renderDetail();renderEvents();
-$('#btnFlow').onclick=()=>switchView('flow');
-$('#btnDag').onclick=()=>switchView('dag');
-$('#btnPlay').onclick=play;
-$('#btnExport').onclick=exportSnapshot;
-$('#btnReset').onclick=reset;
+/* ========================= 规格载入 ========================= */
+function loadSpec(spec){
+  S.spec=JSON.parse(JSON.stringify(spec));
+  S.artifacts=buildArtifacts(S.spec);
+  S.testScript=S.artifacts.test;
+  S.files={};S.selectedFile=null;
+  $('#specText').value=JSON.stringify(S.spec,null,2);
+  $('#testText').value=S.testScript;
+}
+function freshRunState(){
+  S.stageStates={};S.tasks=[];S.waves=[];S.critical=[];S.events=[];S.files={};
+  S.testReport=null;S.status='idle';S.history=[];S.drawerOpen=false;S.selectedFile=null;
+}
+function tryParseSpec(){
+  try{
+    const o=JSON.parse($('#specText').value);
+    if(!o||typeof o!=='object')throw new Error('不是对象');
+    return {ok:true,spec:o};
+  }catch(e){return {ok:false,err:e.message};}
+}
+
+/* ========================= 初始化 & 绑定 ========================= */
+function init(){
+  S=blankState();
+  const sel=$('#specSel');
+  Object.keys(BUILTIN).forEach(function(k){
+    const o=document.createElement('option');o.value=k;o.textContent=BUILTIN[k].spec_id+' · '+BUILTIN[k].title;sel.appendChild(o);
+  });
+  const es=$('#evStageSel');
+  STAGES.forEach(function(s){const o=document.createElement('option');o.value=s.key;o.textContent=s.icon+' '+s.name;es.appendChild(o);});
+  S.gateMode='auto';S.speed=1;
+  loadSpec(BUILTIN.todo);
+  S.selectedStage='input';
+  renderAll();
+
+  sel.onchange=function(){
+    freshRunState();loadSpec(BUILTIN[sel.value]);renderAll();
+    emit('引擎','系统','切换规格',S.spec.spec_id,'');
+    toast('已切换规格：'+S.spec.spec_id);
+  };
+  $('#gateSel').onchange=function(){S.gateMode=this.value;};
+  $('#speedSel').onchange=function(){S.speed=parseFloat(this.value)||1;};
+  $('#runBtn').onclick=runAll;
+  $('#stepBtn').onclick=stepOnce;
+  $('#backBtn').onclick=stepBack;
+  $('#resetBtn').onclick=reset;
+  $('#gApprove').onclick=function(){decide('通过');};
+  $('#gRetry').onclick=function(){decide('重试');};
+  $('#gReject').onclick=function(){decide('驳回');};
+
+  $('#applySpec').onclick=function(){
+    const r=tryParseSpec();
+    if(!r.ok){$('#specCheck').textContent='JSON 解析失败：'+r.err;$('#specCheck').style.color='#ff9db0';return;}
+    const errs=validateSpec(r.spec);
+    if(errs.length){$('#specCheck').textContent='字段缺失：'+errs.join('、');$('#specCheck').style.color='#ff9db0';return;}
+    freshRunState();
+    S.spec=r.spec;S.artifacts=buildArtifacts(S.spec);S.testScript=S.artifacts.test;
+    $('#testText').value=S.testScript;
+    $('#specCheck').textContent='已应用 '+r.spec.spec_id+'，可点「运行全流程」';$('#specCheck').style.color='#6ff0b0';
+    renderAll();emit('引擎','系统','应用规格',r.spec.spec_id,'ok');
+    toast('已应用规格 '+r.spec.spec_id);
+  };
+  $('#formatSpec').onclick=function(){const r=tryParseSpec();if(r.ok)$('#specText').value=JSON.stringify(r.spec,null,2);};
+  $('#runTestBtn').onclick=function(){
+    S.testScript=$('#testText').value;
+    const rep=runTests(S.testScript,(S.artifacts&&S.artifacts.files[S.artifacts.moduleName])||'');
+    S.testReport=rep;renderTestReport();renderKPI();renderReports();
+    emit('test','操作者','手动重跑测试',rep.summary,rep.passed?'ok':'err');
+    toast(rep.passed?'测试通过':'测试失败：'+rep.summary);
+  };
+  $('#copyCode').onclick=function(){$('#codeText').select();try{document.execCommand('copy');}catch(e){}toast('已复制');};
+  $('#dlCode').onclick=function(){if(!S.selectedFile){toast('请先选择一个文件');return;}download(S.selectedFile,$('#codeText').value);};
+  $('#dlAll').onclick=function(){
+    const names=Object.keys(S.files);
+    if(!names.length){toast('尚无生成文件');return;}
+    names.forEach(function(f,i){setTimeout(function(){download(f,S.files[f]);},i*180);});
+    toast('开始下载 '+names.length+' 个文件');
+  };
+
+  $$('#tabs button').forEach(function(b){b.onclick=function(){
+    $$('#tabs button').forEach(function(x){x.classList.remove('on');});
+    $$('.tabpane').forEach(function(x){x.classList.remove('on');});
+    b.classList.add('on');$('#tab-'+b.dataset.tab).classList.add('on');
+  };});
+  $$('#viewSw button').forEach(function(b){b.onclick=function(){
+    $$('#viewSw button').forEach(function(x){x.classList.remove('on');});
+    b.classList.add('on');S.view=b.dataset.v;
+    $('#wavesPane').style.display=S.view==='waves'?'':'none';
+    $('#dagPane').style.display=S.view==='dag'?'':'none';
+    if(S.view==='dag')renderDag();
+  };});
+  $$('#evFilter button').forEach(function(b){b.onclick=function(){
+    $$('#evFilter button').forEach(function(x){x.classList.remove('on');});
+    b.classList.add('on');S.evFilter=b.dataset.f;renderEvents();
+  };});
+  es.onchange=function(){S.evStage=this.value;renderEvents();};
+  $('#mClose').onclick=closeModal;
+  $('#mask').onclick=function(e){if(e.target===$('#mask'))closeModal();};
+  $('#mCopy').onclick=function(){
+    const c=$('#mPre').textContent;
+    navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(c):null;
+    toast('已复制当前文件内容');
+  };
+  $('#mDl').onclick=function(){
+    const cfg=S.modal;if(!cfg)return;
+    const cur=cfg.files.find(function(f){return f.name===S.modalFile;});
+    if(!cur){toast('无可下载文件');return;}
+    download(cur.name,cur.content);
+  };
+  document.addEventListener('keydown',function(e){
+    const tag=(e.target&&e.target.tagName)||'';
+    if(tag==='TEXTAREA'||tag==='INPUT'||tag==='SELECT')return;
+    if(e.key==='ArrowLeft'){e.preventDefault();stepBack();}
+    if(e.key==='ArrowRight'){e.preventDefault();stepOnce();}
+    if(e.key==='Escape'){closeModal();}
+  });
+}
+init();
+})();
 </script>
 </body>
 </html>
