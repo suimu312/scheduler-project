@@ -1,9 +1,9 @@
 """编排层命令处理（作业3 O2）。
 
-三视图/交互控件归 E；这里是服务端：暂停、批注、单卡重试三类命令先落
+三视图/交互控件归 E；这里是服务端：暂停、批注、单卡重试、产物修改四类命令先落
 `command.issued`，处理完再落 `command.applied`，两条事件成对出现。
-单卡重试不是在原运行上改产物，而是 fork 出一条 `<run_id>.fork.<n>` 的
-新运行，父子两条并排对比；父运行的状态不被回写。
+单卡重试与产物修改都不在原运行上改产物，而是 fork 出一条 `<run_id>.fork.<n>` 的
+新运行，父子两条并排对比；父运行的状态和产物都不被回写。
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from .context import RunConfig, RunState, now_iso
 from .events import EventEmitter
 from .store import RunStore
 
-COMMAND_ACTIONS = ("pause", "comment", "retry_task")
+COMMAND_ACTIONS = ("pause", "comment", "retry_task", "edit_artifact")
 
 
 def issue_command(
@@ -26,6 +26,7 @@ def issue_command(
     target: str = "",
     note: str = "",
     by: str = "user",
+    patch: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """命令只登记不生效：状态机看到的是 applied 之后的结果。"""
     if action not in COMMAND_ACTIONS:
@@ -42,6 +43,8 @@ def issue_command(
         "applied_at": None,
         "fork_run_id": None,
     }
+    if patch is not None:
+        cmd["patch"] = patch
     state.commands.append(cmd)
     return cmd
 
@@ -98,6 +101,52 @@ def apply_command(
             "target": target,
             "fork_run_id": fork_id,
             "status": "running",
+        }
+
+    elif action == "edit_artifact":
+        # 产物修改同样走 fork：只允许改副本，父运行保持原样。
+        # target 是产物名（如 requirement_spec），patch 是替换内容。
+        patch = cmd.get("patch")
+        if not target:
+            raise ValueError("edit_artifact 必须指定 --target 产物名")
+        if not isinstance(patch, dict):
+            raise ValueError("edit_artifact 必须提供 --file 指向的 JSON 内容")
+        fork_id = fork_run(store, config, state, cmd)
+        cmd["fork_run_id"] = fork_id
+
+        fork_state = store.load_state(fork_id)
+        if fork_state is None:
+            raise FileNotFoundError(f"fork 运行状态不存在：{fork_id}")
+        # 覆盖 fork 副本里的产物，并同步索引；信封由调用方给出，这里不猜结构。
+        paths = store.write_artifacts(fork_id, {target: patch})
+        fork_state.artifacts_index.update(paths)
+        fork_state.pending = {
+            "forked_from": state.run_id,
+            "edited_artifact": target,
+            "reason": note or "artifact_edited_by_command",
+            "command_id": cmd["command_id"],
+        }
+        store.save_state(fork_state)
+
+        emitter = EventEmitter(store, fork_id, fork_state.ledger.global_used)
+        emitter.emit(
+            "artifact.edited",
+            stage=fork_state.phase,
+            actor=str(cmd.get("issued_by") or "user"),
+            payload_ref=target,
+            detail={
+                "parent_run_id": state.run_id,
+                "fork_run_id": fork_id,
+                "artifact": target,
+                "command_id": cmd["command_id"],
+                "reason": note or "",
+            },
+        )
+        effect = {
+            "action": "edit_artifact",
+            "target": target,
+            "fork_run_id": fork_id,
+            "status": "waiting_human",
         }
 
     else:  # 防御：issue_command 已校验，这里不会到

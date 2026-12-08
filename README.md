@@ -43,7 +43,7 @@
 | W6 | 真实链路一次跑通 | A | 已交付 | `examples/results/DEMO-WX/events.jsonl`、`spans.jsonl` | 已越过 P2，`model.call` 证据接真实模型后由 E 在演示机补 |
 | W7 | 演示页 V3 | E | 已交付 | `origin/feature/E-w7-drawer:docs/index.html`、`drawer.py`、`hydrate.py` | V3 演示页与产物抽屉在 E 分支，需合入 main |
 | O1 | 观测埋点与数据模型 | A + C | 已交付 | `examples/results/DEMO-WX/spans.jsonl`、`src/scheduler/obs.py` | 三类视图校验所需 spans 已落盘 |
-| O2 | 三视图 + 三动作 | E + A | 已交付 | `src/scheduler/commands.py`、`examples/results/DEMO-WX/events.jsonl` | pause/comment/retry 与 fork 命令链路已实现 |
+| O2 | 三视图 + 三动作 | E + A | 已交付 | `src/scheduler/commands.py`、`examples/results/DEMO-WX/events.jsonl` | pause/comment/retry 与 fork 命令链路已实现；新增 `edit_artifact`，产物修改走 fork，父运行不回写 |
 | O3 | 判据与检出表 | D | 已交付 | `src/observability/signals.yaml`、`tests/fault_injection/` | 故障注入检出表已合入 main |
 
 设计总览见 [`docs/README-设计总览.md`](docs/README-设计总览.md)。
@@ -116,12 +116,15 @@ python -m req_builder.viz --run-root runs --all-runs
 # 4. 自检（21 条验收用例）
 python -m src.scheduler.selfcheck
 
-# 5. 服务端命令：pause 暂停 / comment 批注 / retry_task 单卡重试（fork 出新运行并排对比）
+# 5. 服务端命令：pause 暂停 / comment 批注 / retry_task 单卡重试 / edit_artifact 修改产物
+#    后两者都 fork 出新运行并排对比，父运行不回写
 python -m src.scheduler.cli command --run-id DEMO --action pause --note "先停在这里核对"
 python -m src.scheduler.cli command --run-id DEMO --action retry_task --task DEV-001 --note "这张卡重做"
+python -m src.scheduler.cli command --run-id DEMO --action edit_artifact --target requirement_spec --file new.json --note "改一条验收口径"
 
 # 6. 验收探针：核对越过 P2、model.call 事件与产物、spans 追踪链、命令成对与 fork 血缘
 python tools/probe.py DEMO
+python -m unittest tests.test_command_edit_artifact -v   # 产物修改：只改 fork，父运行不变
 ```
 
 离线 happy flow 的固化快照在 `examples/results/DEMO-WX/`：克隆后不用跑命令即可数出 15 个阶段产物 JSON；重新生成快照用 `python tools/export_results.py`。

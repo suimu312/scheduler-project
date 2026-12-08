@@ -216,7 +216,7 @@ def cmd_human(args: argparse.Namespace) -> int:
 
 
 def cmd_command(args: argparse.Namespace) -> int:
-    """服务端命令：pause / comment / retry_task，issued 与 applied 成对落事件。"""
+    """服务端命令：pause / comment / retry_task / edit_artifact，issued 与 applied 成对落事件。"""
     run_root = Path(args.run_root)
     cfg = _load_config(args.run_id, run_root)
     store = RunStore(run_root)
@@ -224,12 +224,24 @@ def cmd_command(args: argparse.Namespace) -> int:
     if state is None:
         raise SystemExit(f"运行实例 {args.run_id} 不存在")
 
+    patch = None
+    if args.action == "edit_artifact":
+        if not args.file:
+            raise SystemExit("edit_artifact 必须用 --file 指定替换产物的 JSON 文件")
+        p = Path(args.file)
+        if not p.exists():
+            raise SystemExit(f"替换产物文件不存在：{p}")
+        patch = json.loads(p.read_text(encoding="utf-8"))
+        if not isinstance(patch, dict):
+            raise SystemExit("替换产物文件必须是 JSON 对象")
+
     cmd = issue_command(
         state,
         args.action,
-        target=args.task or "",
+        target=args.target or args.task or "",
         note=args.note or "",
         by=args.by,
+        patch=patch,
     )
     emitter = EventEmitter(store, args.run_id, state.ledger.global_used)
     emitter.emit(
@@ -248,7 +260,12 @@ def cmd_command(args: argparse.Namespace) -> int:
         payload_ref=args.action,
         detail={"command_id": cmd["command_id"], "effect": effect},
     )
-    hint = "retry_task 已 fork 新运行，用 resume --run-id <fork_run_id> 继续" if cmd["fork_run_id"] else "执行 resume 继续"
+    if args.action == "edit_artifact":
+        hint = "产物修改已 fork 新运行，父运行未变；用 resume --run-id <fork_run_id> 继续"
+    elif cmd["fork_run_id"]:
+        hint = "retry_task 已 fork 新运行，用 resume --run-id <fork_run_id> 继续"
+    else:
+        hint = "执行 resume 继续"
     print(_dump({"command": cmd, "effect": effect, "hint": hint}))
     return 0
 
@@ -350,10 +367,12 @@ def build_parser() -> argparse.ArgumentParser:
     h.add_argument("--by", default="user")
     h.set_defaults(func=cmd_human)
 
-    c = sub.add_parser("command", help="服务端命令：pause / comment / retry_task")
+    c = sub.add_parser("command", help="服务端命令：pause / comment / retry_task / edit_artifact")
     c.add_argument("--run-id", required=True)
     c.add_argument("--action", required=True, choices=list(COMMAND_ACTIONS))
     c.add_argument("--task", default="", help="retry_task 时指定被重试的任务号")
+    c.add_argument("--target", default="", help="edit_artifact 时指定被修改的产物名")
+    c.add_argument("--file", default="", help="edit_artifact 时指定替换产物的 JSON 文件路径")
     c.add_argument("--note", default="")
     c.add_argument("--by", default="user")
     c.set_defaults(func=cmd_command)
