@@ -38,7 +38,7 @@ ROLE_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
 ROLE_ESTIMATE = {"dev": 3, "qa": 2, "reviewer": 1}
 ROLES = ("dev", "qa", "reviewer")
 
-FILE_PATTERN = re.compile(r"[\w.\-/]+\.(?:py|md|json|txt|js|ts|tsx|html|css|sql|ya?ml)\b")
+FILE_PATTERN = re.compile(r"[\w.\-/]+\.(?:py|md|js|ts|tsx|html|css|sql|ya?ml)\b")
 REQ_PATTERN = re.compile(r"\b(?:REQ|FR|US|SR|R)[-_]?\d+\b")
 
 MIN_TASKS, MAX_TASKS = 1, 15
@@ -166,12 +166,15 @@ DECOMPOSE_PROMPT = """把下面的设计规格拆成可以派给单个智能体�
 ]}}
 
 硬性约束：
-1. 任务号从 T1 开始连续编号，3~12 个任务；role 只能是 dev / qa / reviewer。
-2. requirements 里每一条（REQ 编号）都至少要有一个任务覆盖，spec_ref 填那条需求的编号。
-3. outputs 写相对文件名（小写英文 + 下划线或连字符），dev 出源码、qa 出 test_*.py、reviewer 出 README.md。
-4. depends_on 只能引用已经定义过的任务号，不能成环；没有依赖的写空数组。
-5. estimate 是工作量点数（1~8 的整数）。
-6. 不要输出解释、不要输出 markdown 代码块。
+1. 任务号从 T1 开始连续编号，任务数 3~6 个（不超过需求条数的 2 倍，一条需求最多拆 2 个任务）。
+2. role 只能是 dev / qa / reviewer 三者之一。
+3. requirements 里每一条（REQ 编号）都至少要有一个任务覆盖，spec_ref 填那条需求的编号。
+4. 同一个文件只能由一个任务产出，不要出现多个任务都写 todo.py / README.md 的情况。
+5. outputs 写相对文件名（小写英文 + 下划线或连字符），dev 出源码、qa 出 test_*.py、reviewer 出 README.md。
+6. depends_on 只写**真实依赖**：没有数据依赖就不要连边；一般 qa 依赖对应 dev、reviewer 依赖 dev 即可，
+   不要把任务串成一条链，能并行的要并行。
+7. estimate 是工作量点数（1~8 的整数）。
+8. 不要输出解释、不要输出 markdown 代码块。
 
 设计规格：
 {spec}
@@ -225,7 +228,18 @@ def _normalize(candidates: list[dict[str, Any]], spec: dict[str, Any]) -> list[T
         outputs = data.get("outputs")
         if isinstance(outputs, str):
             outputs = [outputs]
-        data["outputs"] = [str(item) for item in (outputs or [])] or _default_outputs(data["role"], data["task_id"])
+        cleaned: list[str] = []
+        for item in outputs or []:
+            name = str(item).strip().replace("\\", "/")
+            while name.startswith("./"):
+                name = name[2:]
+            if not name:
+                continue
+            # 统一约定俗成的文件名大小写，避免 readme.md / README.md 在报告里看起来像两个文件
+            if name.lower() == "readme.md":
+                name = "README.md"
+            cleaned.append(name)
+        data["outputs"] = cleaned or _default_outputs(data["role"], data["task_id"])
         deps = data.get("depends_on")
         if isinstance(deps, str):
             deps = [deps]
@@ -276,9 +290,10 @@ def _llm_tasks(spec: dict[str, Any], client: Any) -> tuple[Optional[list[TaskEnv
 # ---------------------------------------------------------------- 校验
 
 def validate_tasks(tasks: list[TaskEnvelope], spec: dict[str, Any]) -> list[str]:
-    """确定性校验：任务号唯一、依赖存在、不成环、可追溯、需求全覆盖、产出非空。"""
+    """确定性校验：任务号唯一、粒度合理、依赖存在、不成环、产出不冲突、可追溯、需求全覆盖。"""
     errors: list[str] = []
     ids = [task.task_id for task in tasks]
+    refs = known_refs(spec)
 
     if len(ids) != len(set(ids)):
         duplicated = sorted({task_id for task_id in ids if ids.count(task_id) > 1})
@@ -286,6 +301,24 @@ def validate_tasks(tasks: list[TaskEnvelope], spec: dict[str, Any]) -> list[str]
 
     if not MIN_TASKS <= len(tasks) <= MAX_TASKS:
         errors.append(f"任务数量 {len(tasks)} 超出范围 [{MIN_TASKS}, {MAX_TASKS}]")
+
+    # 粒度：一条需求最多拆两个任务（实现 + 测试/文档），拆太碎会让集成和验收失控
+    granularity_cap = max(4, 2 * len(refs)) if refs else MAX_TASKS
+    if len(tasks) > granularity_cap:
+        errors.append(
+            f"任务粒度过细：{len(tasks)} 个任务，超过上限 {granularity_cap}"
+            f"（{len(refs)} 条需求，每条最多拆 2 个）"
+        )
+
+    # 产出文件冲突：两个任务写同一个文件，集成阶段必然互相覆盖
+    owners: dict[str, str] = {}
+    for task in tasks:
+        for name in task.outputs:
+            key = name.lower()
+            if key in owners and owners[key] != task.task_id:
+                errors.append(f"多个任务声明了同一产出文件：{name}（{owners[key]} 和 {task.task_id}）")
+            else:
+                owners[key] = task.task_id
 
     id_set = set(ids)
     for task in tasks:
@@ -304,7 +337,6 @@ def validate_tasks(tasks: list[TaskEnvelope], spec: dict[str, Any]) -> list[str]
     if cycle:
         errors.append("任务依赖成环：" + "→".join(cycle))
 
-    refs = known_refs(spec)
     for task in tasks:
         if not task.spec_ref:
             errors.append(f"{task.task_id} 缺少 spec_ref，无法追溯到规格")

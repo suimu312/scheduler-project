@@ -250,6 +250,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--gates", default=None, help="人工门，逗号分隔：T1,role:qa,all")
     parser.add_argument("--final-gate", action="store_true", help="全部任务完成后加一道最终验收门")
     parser.add_argument("--interactive", action="store_true", help="人工门改为终端逐个确认（演示用）")
+    parser.add_argument(
+        "--strict-review",
+        action="store_true",
+        help="严格评审：模型判 no-go 时也拦下流程（默认模型意见只记风险）",
+    )
     parser.add_argument("--dry-run", action="store_true", help="只跑到编排计划，不执行任务")
     parser.add_argument("--fresh", action="store_true", help="运行前清空输出目录")
     parser.add_argument(
@@ -289,7 +294,9 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as exc:
             print(f"  A 侧模型不可用，规格评审退回规则评审：{exc}")
             planning_mode = "offline"
-    report = review_spec(spec, mode=planning_mode, client=planning_client)
+    report = review_spec(
+        spec, mode=planning_mode, client=planning_client, strict=args.strict_review
+    )
     write_review_report(report, output_dir)
     event_log.emit(
         "review",
@@ -301,6 +308,8 @@ def main(argv: list[str] | None = None) -> int:
         mode=report.get("mode", planning_mode),
         scores=report.get("scores"),
         conclusion=report["conclusion"],
+        model_conclusion=report.get("model_conclusion"),
+        risks=len(report.get("risks", [])),
     )
     print(f"[2/6] 规格评审：{report['conclusion']} —— {report['summary']}")
     print(f"      评分 {report['scores']}　评审依据 {report['reviewer']}")
@@ -308,6 +317,9 @@ def main(argv: list[str] | None = None) -> int:
         for gap in report["gaps"]:
             print(f"  - {gap}")
         return 2
+    if report["conclusion"] == "go-with-risks":
+        for risk in report["risks"][:2]:
+            print(f"  ~ 风险：{risk[:100]}")
 
     # A3：任务分解
     try:

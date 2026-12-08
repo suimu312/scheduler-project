@@ -1,0 +1,58 @@
+{
+  "spec_id": "A2-DEMO-TODO",
+  "conclusion": "go-with-risks",
+  "model_conclusion": "go",
+  "strict": false,
+  "gaps": [],
+  "risks": [
+    "REQ-1 中未明确 todos.json 的初始创建行为（如首次运行 add 时文件不存在是否自动创建）；REQ-1 中‘完成或删除不存在的 ID 时打印‘未找到’并以 0 退出’与‘文件读写失败时打印错误并以 1 退出’存在潜在冲突场景（例如 todos.json 存在但权限不足，此时应属文件读写失败还是‘ID 未找到’？）",
+    "验收项‘python todo.py list 能列出全部待办，输出是合法 JSON’未定义输出格式：是纯待办列表数组？还是带字段（如 id、text、priority、done）的对象？是否需包含换行/缩进？无法验证‘合法 JSON’是否符合预期结构"
+  ],
+  "ambiguities": [
+    "REQ-1 中未明确 todos.json 的初始创建行为（如首次运行 add 时文件不存在是否自动创建）；REQ-1 中‘完成或删除不存在的 ID 时打印‘未找到’并以 0 退出’与‘文件读写失败时打印错误并以 1 退出’存在潜在冲突场景（例如 todos.json 存在但权限不足，此时应属文件读写失败还是‘ID 未找到’？）"
+  ],
+  "non_acceptable": [
+    "验收项‘python todo.py list 能列出全部待办，输出是合法 JSON’未定义输出格式：是纯待办列表数组？还是带字段（如 id、text、priority、done）的对象？是否需包含换行/缩进？无法验证‘合法 JSON’是否符合预期结构"
+  ],
+  "suggestions": [
+    "REQ-1 可补充 todos.json 的 schema 示例（如字段名、类型、id 生成方式）；REQ-2 可明确要求测试覆盖‘添加后立即 list’的一致性；验收项可增加对 todos.json 文件内容结构的断言示例；README.md 中可建议用法中展示 priority 的合法值（如 low/medium/high）"
+  ],
+  "findings": [
+    {
+      "code": "llm_ambiguity",
+      "severity": "warning",
+      "message": "REQ-1 中未明确 todos.json 的初始创建行为（如首次运行 add 时文件不存在是否自动创建）；REQ-1 中‘完成或删除不存在的 ID 时打印‘未找到’并以 0 退出’与‘文件读写失败时打印错误并以 1 退出’存在潜在冲突场景（例如 todos.json 存在但权限不足，此时应属文件读写失败还是‘ID 未找到’？）",
+      "ref": ""
+    },
+    {
+      "code": "llm_non_acceptable",
+      "severity": "warning",
+      "message": "验收项‘python todo.py list 能列出全部待办，输出是合法 JSON’未定义输出格式：是纯待办列表数组？还是带字段（如 id、text、priority、done）的对象？是否需包含换行/缩进？无法验证‘合法 JSON’是否符合预期结构",
+      "ref": ""
+    },
+    {
+      "code": "llm_suggestion",
+      "severity": "info",
+      "message": "REQ-1 可补充 todos.json 的 schema 示例（如字段名、类型、id 生成方式）；REQ-2 可明确要求测试覆盖‘添加后立即 list’的一致性；验收项可增加对 todos.json 文件内容结构的断言示例；README.md 中可建议用法中展示 priority 的合法值（如 low/medium/high）",
+      "ref": ""
+    }
+  ],
+  "scores": {
+    "completeness": 1.0,
+    "traceability": 1.0,
+    "testability": 1.0,
+    "overall": 1.0
+  },
+  "requirement_ids": [
+    "REQ-1",
+    "REQ-2",
+    "REQ-3"
+  ],
+  "reviewer": "rules+llm",
+  "model_called": true,
+  "model": "qwen-plus",
+  "mode": "live",
+  "requested_mode": "live",
+  "checked_at": "2026-12-08T16:58:30+08:00",
+  "summary": "规则校验通过，模型提出 2 条风险（已记录，不拦流程）"
+}

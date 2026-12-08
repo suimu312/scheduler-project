@@ -1,0 +1,122 @@
+{
+  "spec_id": "A2-DEMO-TODO",
+  "run_id": "20261208-165823-todo-cli",
+  "tasks": [
+    {
+      "task_id": "T1",
+      "role": "dev",
+      "description": "实现 todo.py 核心模块：add/list_all/mark_done/delete/main 函数，支持 add/list/done/delete 子命令；数据持久化到同目录 todos.json；处理 ID 不存在和文件 I/O 异常的退出行为",
+      "inputs": {
+        "spec_id": "A2-DEMO-TODO",
+        "spec_ref": "REQ-1"
+      },
+      "outputs": [
+        "todo.py"
+      ],
+      "depends_on": [],
+      "acceptance": [
+        "python todo.py add \"写报告\" high 添加成功且 todos.json 包含该条目",
+        "python todo.py delete 999 打印“未找到”且退出码为 0",
+        "读写失败时打印错误并以 1 退出"
+      ],
+      "spec_ref": "REQ-1",
+      "estimate": 5
+    },
+    {
+      "task_id": "T2",
+      "role": "qa",
+      "description": "编写自动化测试 test_T2.py：覆盖 add/list/mark_done/delete 四个正常流程，以及 delete 不存在 ID 的异常分支；使用 mock 隔离文件系统和时间依赖",
+      "inputs": {
+        "spec_id": "A2-DEMO-TODO",
+        "spec_ref": "REQ-2"
+      },
+      "outputs": [
+        "test_T2.py"
+      ],
+      "depends_on": [
+        "T1"
+      ],
+      "acceptance": [
+        "python -m unittest discover -p \"test_*.py\" 全部通过",
+        "测试不依赖真实网络和系统时间"
+      ],
+      "spec_ref": "REQ-2",
+      "estimate": 4
+    },
+    {
+      "task_id": "T3",
+      "role": "reviewer",
+      "description": "编写使用说明 README.md：包含 add/list/done/delete 四条命令的完整用法示例、todos.json 文件位置说明、运行测试的命令",
+      "inputs": {
+        "spec_id": "A2-DEMO-TODO",
+        "spec_ref": "REQ-3"
+      },
+      "outputs": [
+        "README.md"
+      ],
+      "depends_on": [
+        "T1"
+      ],
+      "acceptance": [
+        "README.md 清晰说明四条命令用法、数据文件路径、测试执行方式"
+      ],
+      "spec_ref": "REQ-3",
+      "estimate": 2
+    }
+  ],
+  "dag": {
+    "T1": [],
+    "T2": [
+      "T1"
+    ],
+    "T3": [
+      "T1"
+    ]
+  },
+  "waves": [
+    [
+      "T1"
+    ],
+    [
+      "T2",
+      "T3"
+    ]
+  ],
+  "critical_path": [
+    "T1",
+    "T2"
+  ],
+  "policies": {
+    "max_retry": 1,
+    "retry_backoff_s": 0.0,
+    "timeout_s": 900,
+    "max_parallel": 4,
+    "on_failure": "continue",
+    "human_gates": [],
+    "final_gate": false
+  },
+  "edges": [
+    {
+      "from": "T1",
+      "to": "T2"
+    },
+    {
+      "from": "T1",
+      "to": "T3"
+    }
+  ],
+  "metrics": {
+    "task_count": 3,
+    "wave_count": 2,
+    "max_parallel": 2,
+    "critical_path_tasks": 2,
+    "critical_path_estimate": 9,
+    "total_estimate": 11,
+    "parallel_gain": 1.22,
+    "role_distribution": {
+      "dev": 1,
+      "qa": 1,
+      "reviewer": 1
+    }
+  }
+}

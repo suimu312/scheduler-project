@@ -33,8 +33,9 @@ REQ_PATTERN = re.compile(r"\b(?:REQ|FR|US|SR|R)[-_]?\d+\b")
 
 # 一条验收标准至少要能落到「跑一下看得出结果」，这些词是弱判据，只提示不阻塞
 VERIFIABLE_WORDS = (
-    "能", "可", "通过", "运行", "执行", "输出", "返回", "显示", "生成",
-    "必须", "应当", "支持", "test", "assert", "pytest", "unittest", "exit",
+    "能", "可", "通过", "运行", "执行", "输出", "打印", "返回", "显示", "生成",
+    "退出码", "报错", "命令行", "必须", "应当", "支持",
+    "test", "assert", "pytest", "unittest", "exit",
 )
 
 MIN_ACCEPTANCE_LEN = 6
@@ -208,15 +209,18 @@ def _llm_review(spec: dict[str, Any], client: Any) -> Optional[dict[str, Any]]:
     prompt = (
         "你是软件需求评审员。请评审下面这份设计规格，只输出一个 JSON 对象，字段：\n"
         '{"conclusion": "go 或 no-go", "gaps": ["阻塞性缺口"], '
-        '"ambiguities": ["有歧义、无法确定实现方式的点"], '
+        '"ambiguities": ["有歧义、但还能确定实现方式的点"], '
         '"non_acceptable": ["写了但没法验收的验收标准"], '
-        '"suggestions": ["给规格作者的修改建议"]}\n'
-        "判定规则：缺少目标/功能范围/验收标准，或需求之间互相矛盾 → no-go；"
-        "只是写得含糊但仍可实现 → go，把问题写进 ambiguities。\n\n"
+        '"suggestions": ["可以写得更细、但不影响开工的建议"]}\n\n'
+        "判定口径（很重要，请严格区分）：\n"
+        "- gaps 只放**阻塞项**：缺核心功能、需求自相矛盾、技术上不可实现、完全没有验收标准。\n"
+        "- 只是「没写细、可以补充、建议加字段/加异常处理」→ 放 suggestions，**不要放 gaps**。\n"
+        "- 有歧义但开发者能自己定一个合理做法 → 放 ambiguities。\n"
+        "- conclusion 只有存在真正阻塞项时才写 no-go；只是不够详细一律写 go。\n\n"
         "设计规格：\n" + json.dumps(spec, ensure_ascii=False)[:8000]
     )
     try:
-        response = client.call(prompt, system="你是严谨的需求评审员，只输出 JSON。", json_mode=True)
+        response = client.call(prompt, system="你是严谨但务实的评审员，只输出 JSON。", json_mode=True)
     except Exception:
         return None
     if not getattr(response, "called", False):
@@ -241,29 +245,46 @@ def review_spec(
     spec: dict[str, Any],
     mode: str = "offline",
     client: Any = None,
+    strict: bool = False,
 ) -> dict[str, Any]:
-    """评审设计规格，返回结构化评审记录。"""
+    """评审设计规格，返回结构化评审记录。
+
+    结论分三档：
+    - no-go：规则发现硬缺口（缺字段、编号重复、依赖非法…），或者 strict=True 且模型判 no-go；
+    - go-with-risks：规则通过，但模型提了风险（歧义/建议/它认为的缺口），记录但不拦流程；
+    - go：两边都没意见。
+
+    为什么默认不让模型的 no-go 直接拦流程：门禁必须确定性、可复现；
+    模型负责「发现问题」，规则负责「决定能不能开工」，模型意见全部进 risks 供人判断。
+    想按模型意见严格拦截，加 --strict-review。
+    """
     rule = _rule_review(spec)
     findings: list[dict[str, str]] = list(rule["findings"])
     model_review = _llm_review(spec, client) if mode == "live" else None
     reviewer = "rules"
     model_called = False
     model: Optional[str] = None
+    risks: list[str] = []
+    model_conclusion: Optional[str] = None
 
     if model_review is not None:
         reviewer = "rules+llm"
         model_called = True
         model = model_review.get("model")
+        model_conclusion = model_review["conclusion"]
         for gap in model_review["gaps"]:
-            findings.append(_finding("llm_gap", "blocker", str(gap)))
+            risks.append(str(gap))
+            findings.append(_finding("llm_gap", "risk", str(gap)))
         for item in model_review["ambiguities"]:
+            risks.append(str(item))
             findings.append(_finding("llm_ambiguity", "warning", str(item)))
         for item in model_review["non_acceptable"]:
+            risks.append(str(item))
             findings.append(_finding("llm_non_acceptable", "warning", str(item)))
         for item in model_review["suggestions"]:
             findings.append(_finding("llm_suggestion", "info", str(item)))
-        if model_review["conclusion"] == "no-go" and not any(f["severity"] == "blocker" for f in findings):
-            findings.append(_finding("llm_no_go", "blocker", "模型评审判定不可进入拆解"))
+        if strict and model_conclusion == "no-go":
+            findings.append(_finding("llm_no_go", "blocker", "模型评审判定不可进入拆解（严格模式）"))
     elif mode == "live":
         findings.append(
             _finding("llm_unavailable", "info", "模型评审没有返回可用结果，已退回规则评审")
@@ -278,18 +299,23 @@ def review_spec(
     ]
     suggestions = [f["message"] for f in findings if f["severity"] == "info"]
 
-    conclusion = "no-go" if gaps else "go"
-    warnings = len([f for f in findings if f["severity"] == "warning"])
-    summary = (
-        f"规格完整，可进入任务拆解（{warnings} 条提示）"
-        if conclusion == "go"
-        else f"发现 {len(gaps)} 处缺口，需先补齐规格"
-    )
+    if gaps:
+        conclusion = "no-go"
+        summary = f"发现 {len(gaps)} 处缺口，需先补齐规格"
+    elif risks:
+        conclusion = "go-with-risks"
+        summary = f"规则校验通过，模型提出 {len(risks)} 条风险（已记录，不拦流程）"
+    else:
+        conclusion = "go"
+        summary = "规格完整，可进入任务拆解"
 
     return {
         "spec_id": spec.get("spec_id", ""),
         "conclusion": conclusion,
+        "model_conclusion": model_conclusion,
+        "strict": strict,
         "gaps": gaps,
+        "risks": risks,
         "ambiguities": ambiguities,
         "non_acceptable": non_acceptable,
         "suggestions": suggestions,

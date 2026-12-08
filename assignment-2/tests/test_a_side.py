@@ -95,7 +95,8 @@ class ReviewTest(unittest.TestCase):
         self.assertEqual(report["conclusion"], "go")
         self.assertTrue(report["ambiguities"])
 
-    def test_llm_review_can_block(self) -> None:
+    def test_llm_risks_do_not_block_by_default(self) -> None:
+        """模型提的缺口默认只记风险；门禁仍然由规则决定。"""
         payload = json.dumps(
             {
                 "conclusion": "no-go",
@@ -107,9 +108,22 @@ class ReviewTest(unittest.TestCase):
             ensure_ascii=False,
         )
         report = review_spec(_sample(), mode="live", client=FakeClient(payload))
-        self.assertEqual(report["conclusion"], "no-go")
+        self.assertEqual(report["conclusion"], "go-with-risks")
+        self.assertEqual(report["model_conclusion"], "no-go")
         self.assertTrue(report["model_called"])
         self.assertIn("rules+llm", report["reviewer"])
+        self.assertTrue(report["risks"])
+        self.assertEqual(report["gaps"], [])
+
+    def test_strict_review_blocks_on_llm_no_go(self) -> None:
+        payload = json.dumps(
+            {"conclusion": "no-go", "gaps": ["需求自相矛盾"], "ambiguities": [],
+             "non_acceptable": [], "suggestions": []},
+            ensure_ascii=False,
+        )
+        report = review_spec(_sample(), mode="live", client=FakeClient(payload), strict=True)
+        self.assertEqual(report["conclusion"], "no-go")
+        self.assertTrue(report["gaps"])
 
     def test_live_without_model_response_falls_back_to_rules(self) -> None:
         """live 模式但模型没返回结果时，报告要老实写 offline + 规则评审。"""

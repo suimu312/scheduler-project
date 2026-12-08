@@ -1,6 +1,6 @@
 {
   "spec_id": "A2-EXT-WORDCOUNT",
-  "run_id": "20261208-160729-wordcount-cli",
+  "run_id": "20261208-170034-wordcount-cli",
   "tasks": [
     {
       "task_id": "T1",

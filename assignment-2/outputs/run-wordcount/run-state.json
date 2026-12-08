@@ -1,9 +1,9 @@
 {
-  "run_id": "20261208-160729-wordcount-cli",
+  "run_id": "20261208-170034-wordcount-cli",
   "spec_id": "A2-EXT-WORDCOUNT",
   "status": "done",
-  "started_at": "2026-12-08T16:07:29+08:00",
-  "finished_at": "2026-12-08T16:07:29+08:00",
+  "started_at": "2026-12-08T17:00:34+08:00",
+  "finished_at": "2026-12-08T17:00:34+08:00",
   "mode": "offline",
   "waves": [
     [
@@ -44,8 +44,8 @@
       "mode": "offline",
       "feedback": "",
       "gate_action": "",
-      "started_at": "2026-12-08T16:07:29+08:00",
-      "ended_at": "2026-12-08T16:07:29+08:00",
+      "started_at": "2026-12-08T17:00:34+08:00",
+      "ended_at": "2026-12-08T17:00:34+08:00",
       "duration_s": 0.001
     },
     "T2": {
@@ -66,8 +66,8 @@
       "mode": "offline",
       "feedback": "",
       "gate_action": "",
-      "started_at": "2026-12-08T16:07:29+08:00",
-      "ended_at": "2026-12-08T16:07:29+08:00",
+      "started_at": "2026-12-08T17:00:34+08:00",
+      "ended_at": "2026-12-08T17:00:34+08:00",
       "duration_s": 0.001
     },
     "T3": {
@@ -88,8 +88,8 @@
       "mode": "offline",
       "feedback": "",
       "gate_action": "",
-      "started_at": "2026-12-08T16:07:29+08:00",
-      "ended_at": "2026-12-08T16:07:29+08:00",
+      "started_at": "2026-12-08T17:00:34+08:00",
+      "ended_at": "2026-12-08T17:00:34+08:00",
       "duration_s": 0.001
     }
   },

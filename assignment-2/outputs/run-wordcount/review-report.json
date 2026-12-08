@@ -1,7 +1,10 @@
 {
   "spec_id": "A2-EXT-WORDCOUNT",
   "conclusion": "go",
+  "model_conclusion": null,
+  "strict": false,
   "gaps": [],
+  "risks": [],
   "ambiguities": [],
   "non_acceptable": [],
   "suggestions": [],
@@ -21,6 +24,7 @@
   "model_called": false,
   "model": null,
   "mode": "offline",
-  "checked_at": "2026-12-08T16:07:29+08:00",
-  "summary": "规格完整，可进入任务拆解（0 条提示）"
+  "requested_mode": "offline",
+  "checked_at": "2026-12-08T17:00:34+08:00",
+  "summary": "规格完整，可进入任务拆解"
 }

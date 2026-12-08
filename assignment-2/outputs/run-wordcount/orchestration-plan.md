@@ -1,6 +1,6 @@
 # 编排计划 · A2-EXT-WORDCOUNT
 
-- run_id：`20261208-160729-wordcount-cli`
+- run_id：`20261208-170034-wordcount-cli`
 - 任务数：3　波次数：2　最大并行度：2　并行收益：1.2
 - 关键路径：T1 → T2
 

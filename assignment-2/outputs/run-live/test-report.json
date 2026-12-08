@@ -1,0 +1,27 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "name": "unit-test",
+      "cmd": "D:\\anaconda1\\python.exe -m unittest discover -p test_*.py",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "...\n----------------------------------------------------------------------\nRan 3 tests in 0.009s\n\nOK\n"
+    },
+    {
+      "name": "run-project",
+      "cmd": "D:\\anaconda1\\python.exe C:\\Users\\17763\\Desktop\\软件工程\\assignment-2\\outputs\\run-live\\final-project\\todo.py list",
+      "exit_code": 0,
+      "stdout": "[]\n",
+      "stderr": ""
+    },
+    {
+      "cmd": "D:\\anaconda1\\python.exe -m unittest discover -p test_*.py",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "...\n----------------------------------------------------------------------\nRan 3 tests in 0.009s\n\nOK\n",
+      "name": "clean-env-verify"
+    }
+  ],
+  "summary": "3 项检查全部通过"
+}

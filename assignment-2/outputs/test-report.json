@@ -6,7 +6,7 @@
       "cmd": "D:\\anaconda1\\python.exe -m unittest discover -p test_*.py",
       "exit_code": 0,
       "stdout": "",
-      "stderr": "..\n----------------------------------------------------------------------\nRan 2 tests in 0.009s\n\nOK\n"
+      "stderr": "...\n----------------------------------------------------------------------\nRan 3 tests in 0.008s\n\nOK\n"
     },
     {
       "name": "run-project",
@@ -19,7 +19,7 @@
       "cmd": "D:\\anaconda1\\python.exe -m unittest discover -p test_*.py",
       "exit_code": 0,
       "stdout": "",
-      "stderr": "..\n----------------------------------------------------------------------\nRan 2 tests in 0.008s\n\nOK\n",
+      "stderr": "...\n----------------------------------------------------------------------\nRan 3 tests in 0.010s\n\nOK\n",
       "name": "clean-env-verify"
     }
   ],

@@ -57,34 +57,47 @@ python assignment-2/src/main.py --interactive --gates T1
 
 ### 1. 规格评审 `src/review.py`
 
-两道评审叠在一起，结论取更严的那个：
+两道评审叠在一起，**规则负责门禁、模型负责发现问题**：
 
 - **规则评审（永远执行）**：必填字段、REQ 编号唯一且可追溯、验收标准是否可验证、
   规格自带任务的依赖是否合法（成环会报出具体环路径）。评分 = 完整性 0.4 + 可追溯 0.3 + 可验收 0.3。
 - **模型评审（live 模式）**：让模型以评审员身份输出 `{conclusion, gaps, ambiguities, non_acceptable, suggestions}`，
   和规则发现合并；模型输出不合法就只保留规则评审，不阻塞流程。
 
-`review-report.json` 里既有 `gaps/ambiguities/non_acceptable` 这种给人看的列表，
-也有 `findings[{code,severity,message,ref}]` 这种给作业 3 画图用的结构化清单。
+结论分三档：
 
-**评审 no-go 时 main 直接返回 2 停下**，不硬跑——这是「规格不合格就不往下走」的硬边界。
+| 结论 | 触发条件 | main 的行为 |
+|---|---|---|
+| `no-go` | 规则发现硬缺口（缺字段、编号重复、依赖非法…） | 打印缺口，返回 2 停下 |
+| `go-with-risks` | 规则通过，但模型提了风险 | 继续跑，风险写进报告和事件流 |
+| `go` | 两边都没意见 | 继续跑 |
+
+> 为什么默认不让模型的 no-go 直接拦流程：**门禁必须确定性、可复现**，模型只负责「发现问题」，
+> 全部意见记在 `risks` / `findings` 里供人判断。想按模型意见严格拦截就加 `--strict-review`。
+> 实测千问会把「没写细、建议加字段」也归到 gaps，所以提示词里还专门区分了「阻塞项」和「建议」。
+
+`review-report.json` 字段：`conclusion`、`model_conclusion`、`risks`、`gaps`、`scores`、
+`findings[{code,severity,message,ref}]`，作业 3 可以直接画评分和问题清单。
 
 ### 2. 任务分解 `src/decomposer.py`
 
 **模型只提候选，程序做裁决。** live 模式让模型出 `{"tasks":[...]}`，
 解析失败或校验不过就把错误回喂给模型改一版（最多两版），还不行就退回规则分解。
 
-确定性校验（`validate_tasks`）六条，任何一条不过都不允许进编排器：
+确定性校验（`validate_tasks`）八条，任何一条不过都不允许进编排器：
 
 1. 任务号唯一；
-2. 依赖的任务必须存在；
-3. 依赖不能成环，报错要给具体环路径（如 `T3→T5→T3`）；
-4. 每个任务有 `spec_ref` 且能追溯到规格里的需求条目；
-5. **每条需求至少被一个任务覆盖**（覆盖矩阵见 `task-list.json`）；
-6. 任务有描述、有角色、有产出文件，数量在 `[1, 15]` 内。
+2. **任务粒度合理**：不超过 `max(4, 2×需求条数)`，一条需求最多拆两个任务；
+3. **产出文件不冲突**：两个任务不能写同一个文件（否则集成阶段互相覆盖）；
+4. 依赖的任务必须存在；
+5. 依赖不能成环，报错要给具体环路径（如 `T3→T5→T3`）；
+6. 每个任务有 `spec_ref` 且能追溯到规格里的需求条目；
+7. **每条需求至少被一个任务覆盖**（覆盖矩阵见 `task-list.json`）；
+8. 任务有描述、有角色、有产出文件，数量在 `[1, 15]` 内。
 
 规则分解的依赖不是简单串行：dev 任务并行排在第一波，qa / reviewer 依赖全部 dev 任务收口，
 所以 3 条需求的样例会排出 `W1: T1` / `W2: T2 ∥ T3` 两波，而不是三波串行——并行度是排出来的，不是写死的。
+live 模式提示词里也明确要求「只写真实依赖，qa/reviewer 依赖 dev 即可，不要串成一条链」。
 
 ### 3. 编排器 `src/orchestrator.py`（本组重点）
 
@@ -225,6 +238,7 @@ python assignment-2/tools/check_llm.py --json   # 顺带测 JSON 模式（评审
 | `--dry-run` | 只跑评审 + 分解 + 编排，产出计划就停 |
 | `--mode live\|offline\|auto` | 模型模式，两侧独立判定 |
 | `--interactive` | 人工门改终端交互（演示用） |
+| `--strict-review` | 模型判 no-go 时也拦流程（默认模型意见只记风险） |
 | `--gates T1,role:qa,all` | 配置人工确认点 |
 | `--final-gate` | 全部任务完成后、集成之前再加一道验收门 |
 | `--max-retry N` / `--max-parallel N` / `--timeout S` | 覆盖调度策略 |
@@ -240,7 +254,10 @@ python assignment-2/tools/check_llm.py --json   # 顺带测 JSON 模式（评审
 2. **跑全链路**：`python assignment-2/src/main.py`，展示评审 go → 分解 → 执行 → 集成 → 测试 → `final-project`；
 3. **人工门**：`--interactive --gates T1`，故意驳回一次再通过，展示 `run-state.json` 里 `attempts=2`、`gate_action=approve`；
 4. **失败与重试**：`--debug-task "T1=fail:always"`，展示 T2/T3 被标 `skipped`、进程返回 4 而不是静默成功；
-5. **换规格**：`--spec samples/design-specs/wordcount-cli.json --output-dir outputs/run-wordcount`，证明入口不认死规格。
+5. **换规格**：`--spec samples/design-specs/wordcount-cli.json --output-dir outputs/run-wordcount`，证明入口不认死规格；
+6. **真实模型（可选）**：`--mode live --fresh`，对比 `outputs/run-live/` 与离线 `outputs/`：
+   `review-report.json` 的 `reviewer=rules+llm`、`model_called=true`、`risks` 非空，
+   `task-list.json` 的 `source=llm`——模型提的任务和规则拆的不一样，但都过同一套校验。
 
 ---
 
@@ -250,11 +267,13 @@ python assignment-2/tools/check_llm.py --json   # 顺带测 JSON 模式（评审
 python -m unittest discover -s assignment-2/tests -p "test_*.py" -v
 ```
 
-44 个用例，覆盖：
+45 个用例，覆盖：
 
 - 契约结构往返；
-- 评审：go / no-go / REQ 编号缺失 / 编号重复 / 模型评审能否决 / 模型没响应时回退规则并如实标 offline；
-- 分解：规则依赖与波次、产出文件从需求文本提取、覆盖矩阵、未覆盖需求报错、模型输出不合法回退规则；
+- 评审：go / go-with-risks / no-go、REQ 编号缺失 / 重复、模型意见默认只记风险、`--strict-review` 时才拦、
+  模型没响应时回退规则并如实标 offline；
+- 分解：规则依赖与波次、产出文件从需求文本提取、覆盖矩阵、未覆盖需求报错、粒度上限与产出冲突、
+  模型输出不合法回退规则；
 - 编排计划：拓扑波次、加权关键路径、边与指标、波次违反依赖、成环路径、任务号重复；
 - 运行期：失败重试后成功、失败跳过下游、超时标记失败、人工门驳回返工后再通过、needs_human 自动放行、run-state 落盘；
 - 入口：`--dry-run` 不执行、no-go 退出码 2、第二份规格端到端跑通；
