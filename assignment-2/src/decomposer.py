@@ -35,8 +35,13 @@ ROLE_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("dev", ()),
 )
 
-ROLE_ESTIMATE = {"dev": 3, "qa": 2, "reviewer": 1}
-ROLES = ("dev", "qa", "reviewer")
+ROLE_ESTIMATE = {
+    "dev": 3, "qa": 2, "reviewer": 1,
+    # 扩展专职角色：规格显式声明 execution_plan 时可按职责派给不同智能体
+    "analyst": 2, "architect": 3, "coder": 3,
+    "test-engineer": 2, "integrator": 2, "delivery": 1,
+}
+ROLES = tuple(ROLE_ESTIMATE)  # 原三种角色 + 扩展专职角色
 
 FILE_PATTERN = re.compile(r"[\w.\-/]+\.(?:py|md|js|ts|tsx|html|css|sql|ya?ml)\b")
 REQ_PATTERN = re.compile(r"\b(?:REQ|FR|US|SR|R)[-_]?\d+\b")
@@ -98,9 +103,15 @@ def _acceptance_for(role: str, ref: str, spec: dict[str, Any]) -> list[str]:
     items = [str(item) for item in (spec.get("acceptance") or [])]
     keywords = {
         "qa": ("测试", "通过", "unittest", "pytest", "用例"),
+        "test-engineer": ("测试", "通过", "unittest", "pytest", "用例"),
         "reviewer": ("说明", "文档", "readme", "用法"),
+        "delivery": ("说明", "文档", "readme", "用法"),
         "dev": ("运行", "执行", "命令", "输出", "能"),
-    }[role]
+        "coder": ("运行", "执行", "命令", "输出", "能"),
+        "analyst": ("需求", "规格", "分析", "覆盖"),
+        "architect": ("设计", "结构", "接口", "依赖"),
+        "integrator": ("集成", "合并", "冲突", "接口"),
+    }.get(role, ("运行", "执行", "命令", "输出", "能"))
     matched = [item for item in items if any(word in item.lower() for word in keywords)]
     chosen = matched[:2] if matched else []
     if not chosen:
