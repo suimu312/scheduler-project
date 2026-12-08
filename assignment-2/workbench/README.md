@@ -29,7 +29,7 @@ Windows 也可以双击 `assignment-2/workbench/start.bat`。
 - 顶部八阶段按 `pipeline-report.json` 的真实状态显示；
 - 「编排图」按波次画 DAG，节点显示 **6 类专职角色**（analyst / architect / coder / test-engineer / reviewer / delivery）
   和每个任务的 **模型名**（如 qwen-plus）；
-- 只读模式不能执行、不能开人工门，但可以看计划、任务、测试报告和 `final-project/` 源码。
+- 只读模式不能执行、不能开人工门，但可以看计划、任务、测试报告和 `final-project/` 源码；\n- 编排图工具栏可切换「按波次 / 按角色」：按角色时一个角色一列，能看到 6 类专职角色的模型调用分布。
 
 ## 页面
 

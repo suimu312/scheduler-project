@@ -402,6 +402,7 @@ const editor = {
   selected: null,
   errors: [],
   dirty: false,
+  layout: "wave",
 };
 
 const cloneTasks = (tasks) => JSON.parse(JSON.stringify(tasks || []));
@@ -437,9 +438,19 @@ function computeWaves(tasks) {
   return waves;
 }
 
-function autoPositions(tasks) {
-  const waves = computeWaves(tasks);
+function autoPositions(tasks, mode = "wave") {
   const positions = {};
+  if (mode === "role") {
+    const roles = [];
+    tasks.forEach((task) => { if (!roles.includes(task.role)) roles.push(task.role); });
+    roles.forEach((role, roleIndex) => {
+      tasks.filter((task) => task.role === role).forEach((task, rowIndex) => {
+        positions[task.task_id] = { x: 150 + roleIndex * 280, y: 60 + rowIndex * 118 };
+      });
+    });
+    return positions;
+  }
+  const waves = computeWaves(tasks);
   waves.forEach((wave, waveIndex) => {
     wave.forEach((id, rowIndex) => {
       positions[id] = { x: 150 + waveIndex * 280, y: 60 + rowIndex * 118 };
@@ -476,7 +487,7 @@ function initEditor(snap) {
     task.acceptance = task.acceptance || [];
     task.estimate = task.estimate || 1;
   });
-  const auto = autoPositions(editor.tasks);
+  const auto = autoPositions(editor.tasks, editor.layout);
   const saved = loadLayout(snap.id) || {};
   editor.positions = {};
   editor.tasks.forEach((task) => {
@@ -606,6 +617,7 @@ function drawGraph(snap, duringDrag) {
     <div class="toolbar">
       <button id="addTask">+ 添加任务</button>
       <button id="autoLayoutBtn">自动布局</button>
+      <button id="roleLayoutBtn" class="ghost" style="width:auto;margin:0">按角色排 / 按波次排</button>
       <button id="validateBtn">校验计划</button>
       <button id="resetPlanBtn" class="ghost" style="width:auto;margin:0">恢复初始计划</button>
       <button id="runEditedBtn" class="primary" style="width:auto;margin:0">按此计划运行</button>
