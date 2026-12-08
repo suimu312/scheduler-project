@@ -13,12 +13,18 @@ SPEC = REPO / "examples" / "design_spec_wechat.json"
 
 
 def cli(*args: str) -> dict:
+    # Windows 控制台默认可能是 GBK：强制子进程用 UTF-8 输出 JSON，
+    # 同时容错解码，避免中文注释/报错把 stdout 读崩。
+    env = dict(__import__("os").environ)
+    env["PYTHONIOENCODING"] = "utf-8"
     out = subprocess.run(
         [sys.executable, "-m", "src.scheduler.cli", "--run-root", str(ARGS.root), *args],
         cwd=REPO,
         capture_output=True,
         text=True,
         encoding="utf-8",
+        errors="replace",
+        env=env,
         check=True,
     )
     return json.loads(out.stdout)
