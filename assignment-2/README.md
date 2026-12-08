@@ -35,7 +35,7 @@ python assignment-2/src/main.py --interactive --gates T1
 ## 可视化工作台（演示主入口）
 
 ```bash
-python assignment-2/workbench/server.py --open      # 默认 http://127.0.0.1:8765
+python assignment-2/workbench/server.py --open      # 默认 http://127.0.0.1:8766
 python assignment-2/workbench/server.py --port 9000
 ```
 

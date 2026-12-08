@@ -17,7 +17,7 @@ python assignment-2/workbench/server.py --port 9000 --open
 
 Windows 也可以双击 `assignment-2/workbench/start.bat`。
 
-- 默认地址：<http://127.0.0.1:8765/>
+- 默认地址：<http://127.0.0.1:8766/>
 - 零依赖：只用 Python 标准库，不需要 npm / pip 安装任何东西
 - 每次运行的产物：`assignment-2/outputs/workbench/<运行号>/`（已 gitignore）
 

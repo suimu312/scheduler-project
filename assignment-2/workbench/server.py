@@ -7,7 +7,7 @@
 
 用法：
 
-    python assignment-2/workbench/server.py            # 默认 http://127.0.0.1:8765
+    python assignment-2/workbench/server.py            # 默认 http://127.0.0.1:8766
     python assignment-2/workbench/server.py --open     # 起服务并自动打开浏览器
     python assignment-2/workbench/server.py --port 9000
 
@@ -501,7 +501,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="作业 2 编排工作台")
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--port", type=int, default=8766)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--open", action="store_true", help="启动后自动打开浏览器")
     args = parser.parse_args(argv)
