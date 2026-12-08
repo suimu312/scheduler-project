@@ -30,7 +30,11 @@ const statusChip = (value) => `<span class="status ${esc(value)}">${esc(statusLa
 async function api(path, options) {
   const response = await fetch(path, options);
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+  if (!response.ok) {
+    const error = new Error(data.error || `HTTP ${response.status}`);
+    error.errors = data.errors || null;
+    throw error;
+  }
   return data;
 }
 
@@ -141,7 +145,10 @@ async function startRun() {
     const data = await api("/api/run", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ spec, mode: state.mode, gates: $("#gates").value }),
+      body: JSON.stringify({
+        spec, mode: state.mode, gates: $("#gates").value,
+        dry_run: $("#dryRun").checked,
+      }),
     });
     state.current = data.id;
     history.replaceState(null, "", "#run=" + state.current);
@@ -348,95 +355,229 @@ function renderDecompose(snap) {
     <p class="hint" style="margin-top:10px">校验规则：任务号唯一、粒度不超过 2×需求数、同一文件只能由一个任务产出、依赖存在且无环、spec_ref 可追溯、每条需求至少被覆盖一次。</p>`;
 }
 
-function renderGraph(snap) {
-  const plan = snap.plan || {};
-  const waves = plan.waves || [];
-  const tasks = plan.tasks || [];
-  if (!tasks.length) {
-    $("#tab-graph").innerHTML = '<div class="empty">还没有编排计划。</div>';
-    return;
-  }
-  const byId = {};
-  tasks.forEach((task) => { byId[task.task_id] = task; });
-  const runtime = (snap.state && snap.state.tasks) || {};
-  const critical = new Set(plan.critical_path || []);
+/* ---------------------------------------------------------------- 编排图（可编辑） */
 
-  const nodeW = 190, nodeH = 74, gapX = 260, gapY = 108, padX = 30, padY = 24;
+const editor = {
+  runId: null,
+  spec: null,
+  tasks: [],
+  positions: {},
+  selected: null,
+  errors: [],
+  dirty: false,
+};
+
+const cloneTasks = (tasks) => JSON.parse(JSON.stringify(tasks || []));
+
+function computeWaves(tasks) {
+  const ids = tasks.map((task) => task.task_id);
+  const deps = {};
+  tasks.forEach((task) => {
+    deps[task.task_id] = (task.depends_on || []).filter((dep) => ids.includes(dep));
+  });
+  const indegree = {};
+  ids.forEach((id) => { indegree[id] = deps[id].length; });
+  const waves = [];
+  let ready = ids.filter((id) => indegree[id] === 0);
+  const seen = new Set();
+  while (ready.length) {
+    waves.push(ready);
+    const next = [];
+    ready.forEach((id) => {
+      seen.add(id);
+      tasks.forEach((task) => {
+        if (deps[task.task_id].includes(id) && !seen.has(task.task_id)) {
+          indegree[task.task_id] -= 1;
+          if (indegree[task.task_id] === 0 && !next.includes(task.task_id)) next.push(task.task_id);
+        }
+      });
+    });
+    ready = next;
+  }
+  const placed = waves.flat();
+  const rest = ids.filter((id) => !placed.includes(id));
+  if (rest.length) waves.push(rest);
+  return waves;
+}
+
+function autoPositions(tasks) {
+  const waves = computeWaves(tasks);
   const positions = {};
   waves.forEach((wave, waveIndex) => {
-    wave.forEach((taskId, rowIndex) => {
-      positions[taskId] = { x: padX + waveIndex * gapX, y: padY + rowIndex * gapY };
+    wave.forEach((id, rowIndex) => {
+      positions[id] = { x: 150 + waveIndex * 280, y: 60 + rowIndex * 118 };
     });
   });
-  const width = padX * 2 + Math.max(1, waves.length) * gapX;
-  const maxRows = Math.max(1, ...waves.map((wave) => wave.length));
-  const height = padY * 2 + maxRows * gapY + 10;
+  return positions;
+}
+
+const layoutKey = (id) => `a2-layout-${id}`;
+
+function loadLayout(runId) {
+  try {
+    return JSON.parse(localStorage.getItem(layoutKey(runId)) || "null");
+  } catch (error) {
+    return null;
+  }
+}
+
+function saveLayout() {
+  try {
+    localStorage.setItem(layoutKey(editor.runId), JSON.stringify(editor.positions));
+  } catch (error) {
+    /* 隐私模式下忽略 */
+  }
+}
+
+function initEditor(snap) {
+  editor.runId = snap.id;
+  editor.spec = snap.spec;
+  editor.tasks = cloneTasks(((snap.plan || {}).tasks) || ((snap.task_list || {}).tasks) || []);
+  editor.tasks.forEach((task) => {
+    task.depends_on = task.depends_on || [];
+    task.outputs = task.outputs || [];
+    task.acceptance = task.acceptance || [];
+    task.estimate = task.estimate || 1;
+  });
+  const auto = autoPositions(editor.tasks);
+  const saved = loadLayout(snap.id) || {};
+  editor.positions = {};
+  editor.tasks.forEach((task) => {
+    editor.positions[task.task_id] = saved[task.task_id] || auto[task.task_id] || { x: 60, y: 60 };
+  });
+  editor.selected = editor.tasks.length ? editor.tasks[0].task_id : null;
+  editor.errors = [];
+  editor.dirty = false;
+}
+
+function renderGraph(snap) {
+  const hasPlan = snap.plan && (snap.plan.tasks || []).length;
+  if (!hasPlan) {
+    $("#tab-graph").innerHTML = '<div class="empty">还没有编排计划。先跑一次（可勾选「只生成计划」）生成计划，再回来拖节点、改依赖。</div>';
+    return;
+  }
+  if (editor.runId !== snap.id) initEditor(snap);
+  if (!editor.tasks.length) initEditor(snap);
+  drawGraph(snap);
+}
+
+function drawGraph(snap, duringDrag) {
+  const tasks = editor.tasks;
+  const ids = tasks.map((task) => task.task_id);
+  const runtime = (snap.state && snap.state.tasks) || {};
+  const plan = snap.plan || {};
+  const critical = new Set(plan.critical_path || []);
+
+  const nodeW = 200, nodeH = 82;
+  let maxX = 0, maxY = 0;
+  ids.forEach((id) => {
+    const pos = editor.positions[id] || { x: 60, y: 60 };
+    maxX = Math.max(maxX, pos.x + nodeW);
+    maxY = Math.max(maxY, pos.y + nodeH);
+  });
+  const startX = 30, startY = 60;
+  const width = Math.max(820, maxX + 200);
+  const height = Math.max(360, maxY + 90);
 
   const colors = {
-    done: ["#e8f5ec", "#2da44e"],
-    failed: ["#ffebe9", "#cf222e"],
-    blocked: ["#ffebe9", "#cf222e"],
-    skipped: ["#f1f2f4", "#8b949e"],
-    running: ["#e7f0ff", "#1f6feb"],
-    retrying: ["#e7f0ff", "#1f6feb"],
-    needs_human: ["#fff6d6", "#9a6700"],
-    rejected: ["#fff6d6", "#9a6700"],
-    pending: ["#ffffff", "#c9d1d9"],
+    done: ["#e8f5ec", "#2da44e"], failed: ["#ffebe9", "#cf222e"], blocked: ["#ffebe9", "#cf222e"],
+    skipped: ["#f1f2f4", "#8b949e"], running: ["#e7f0ff", "#1f6feb"], retrying: ["#e7f0ff", "#1f6feb"],
+    needs_human: ["#fff6d6", "#9a6700"], rejected: ["#fff6d6", "#9a6700"], pending: ["#ffffff", "#c9d1d9"],
   };
 
+  const waves = computeWaves(tasks);
+  const firstWave = new Set(waves[0] || []);
+  const lastWave = new Set(waves[waves.length - 1] || []);
   const edges = [];
+  const addEdge = (from, to, options = {}) => {
+    const a = from === "__start__" ? { x: startX + 110, y: startY + 30 } : editor.positions[from];
+    const b = to === "__end__" ? { x: width - 150, y: startY + 30 } : editor.positions[to];
+    if (!a || !b) return;
+    const x1 = from === "__start__" ? a.x : a.x + nodeW;
+    const y1 = a.y + nodeH / 2;
+    const x2 = to === "__end__" ? b.x : b.x;
+    const y2 = b.y + nodeH / 2;
+    const mid = (x1 + x2) / 2;
+    const criticalEdge = critical.has(from) && critical.has(to);
+    const dashed = options.failed ? ' stroke-dasharray="5 4"' : "";
+    edges.push(
+      `<path d="M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}" fill="none"
+        stroke="${options.failed ? "#cf222e" : criticalEdge ? "#cf222e" : "#b8c0cc"}"
+        stroke-width="${criticalEdge ? 2.2 : 1.4}"${dashed}
+        marker-end="url(#arrow${options.failed || criticalEdge ? "Red" : ""})" />`
+    );
+  };
+
   tasks.forEach((task) => {
-    (task.depends_on || []).forEach((dep) => {
-      const from = positions[dep], to = positions[task.task_id];
-      if (!from || !to) return;
-      const x1 = from.x + nodeW, y1 = from.y + nodeH / 2;
-      const x2 = to.x, y2 = to.y + nodeH / 2;
-      const mid = (x1 + x2) / 2;
-      const isCritical = critical.has(dep) && critical.has(task.task_id);
-      edges.push(`<path d="M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}"
-        fill="none" stroke="${isCritical ? "#cf222e" : "#b8c0cc"}" stroke-width="${isCritical ? 2.2 : 1.4}"
-        marker-end="url(#arrow${isCritical ? "Red" : ""})" />`);
-    });
+    if ((task.depends_on || []).length) {
+      task.depends_on.forEach((dep) => addEdge(dep, task.task_id));
+    } else {
+      addEdge("__start__", task.task_id);
+    }
+    if (lastWave.has(task.task_id)) addEdge(task.task_id, "__end__");
+    const info = runtime[task.task_id] || {};
+    if (info.status === "failed" || info.status === "blocked") {
+      const pos = editor.positions[task.task_id];
+      if (pos) {
+        edges.push(
+          `<path d="M ${pos.x + nodeW / 2} ${pos.y + nodeH} C ${pos.x + nodeW / 2} ${pos.y + nodeH + 60},
+            ${pos.x + nodeW / 2 + 60} ${pos.y + nodeH + 60}, ${pos.x + nodeW / 2 + 60} ${pos.y + nodeH + 40}"
+            fill="none" stroke="#cf222e" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowRed)" />`
+        );
+        edges.push(
+          `<text x="${pos.x + nodeW / 2 + 18}" y="${pos.y + nodeH + 60}" font-size="11" fill="#cf222e">
+            失败 → 重试 {maxRetry(snap)} 次 / 跳过</text>`
+        );
+      }
+    }
   });
 
   const nodes = tasks.map((task) => {
-    const pos = positions[task.task_id];
-    if (!pos) return "";
-    const status = (runtime[task.task_id] || {}).status || "pending";
+    const pos = editor.positions[task.task_id] || { x: 60, y: 60 };
+    const info = runtime[task.task_id] || {};
+    const status = info.status || "pending";
     const [fill, stroke] = colors[status] || colors.pending;
-    const selected = task.task_id === state.selectedTask;
-    return `<g class="node" data-task="${esc(task.task_id)}" style="cursor:pointer">
+    const selected = task.task_id === editor.selected;
+    const gate = gateMatches(task.task_id, task.role, plan.policies || {});
+    return `<g class="node" data-task="${esc(task.task_id)}" style="cursor:grab">
       <rect x="${pos.x}" y="${pos.y}" width="${nodeW}" height="${nodeH}" rx="10"
-        fill="${fill}" stroke="${selected ? "#1f6feb" : stroke}" stroke-width="${selected ? 2.4 : 1.4}" />
-      <text x="${pos.x + 12}" y="${pos.y + 24}" font-size="13" font-weight="700" fill="#1f2328">${esc(task.task_id)}</text>
-      <text x="${pos.x + 12}" y="${pos.y + 42}" font-size="11" fill="#57606a">${esc(task.role)} · ${esc((task.outputs || []).join(", ").slice(0, 24))}</text>
-      <text x="${pos.x + 12}" y="${pos.y + 60}" font-size="10" fill="#8b949e">${esc(statusLabel(status))}${critical.has(task.task_id) ? " · 关键路径" : ""}</text>
+        fill="${fill}" stroke="${selected ? "#1f6feb" : stroke}" stroke-width="${selected ? 2.6 : 1.4}" />
+      <text x="${pos.x + 12}" y="${pos.y + 23}" font-size="13" font-weight="700" fill="#1f2328">${esc(task.task_id)}</text>
+      <text x="${pos.x + 54}" y="${pos.y + 23}" font-size="11" fill="#57606a">${esc(ROLE_TEXT[task.role] || task.role)}</text>
+      <text x="${pos.x + 12}" y="${pos.y + 43}" font-size="11" fill="#1f2328">${esc((task.outputs || []).join(", ").slice(0, 26))}</text>
+      <text x="${pos.x + 12}" y="${pos.y + 61}" font-size="10.5" fill="#57606a">
+        ${esc(statusLabel(status))}${critical.has(task.task_id) ? " · 关键路径" : ""}${info.attempts ? ` · ${info.attempts} 次` : ""}
+      </text>
+      ${gate ? `<text x="${pos.x + 12}" y="${pos.y + 76}" font-size="10" fill="#9a6700">◆ 人工门</text>` : ""}
     </g>`;
   }).join("");
 
-  const detail = state.selectedTask && byId[state.selectedTask] ? `
-    <div class="card" style="margin-top:12px">
-      <h4>任务 ${esc(state.selectedTask)} 的完整信封（A 下发给 B 的内容）</h4>
-      <table><tbody>
-        <tr><th style="width:90px">描述</th><td>${esc(byId[state.selectedTask].description || "")}</td></tr>
-        <tr><th>角色 / 规格引用</th><td>${esc(byId[state.selectedTask].role)}　<span class="tag req">${esc(byId[state.selectedTask].spec_ref)}</span></td></tr>
-        <tr><th>依赖</th><td class="code">${esc((byId[state.selectedTask].depends_on || []).join(", ") || "无")}</td></tr>
-        <tr><th>产出</th><td class="code">${esc((byId[state.selectedTask].outputs || []).join(", "))}</td></tr>
-        <tr><th>验收标准</th><td>${esc((byId[state.selectedTask].acceptance || []).join("；") || "—")}</td></tr>
-        <tr><th>上游输入</th><td class="code">${esc(JSON.stringify(byId[state.selectedTask].inputs || {}))}</td></tr>
-      </tbody></table>
-    </div>` : '<p class="hint" style="margin-top:8px">点任意节点看它的任务信封。</p>';
+  const startNode = `<g><rect x="${startX}" y="${startY}" width="110" height="60" rx="30" fill="#e7f0ff" stroke="#1f6feb" />
+    <text x="${startX + 55}" y="${startY + 27}" text-anchor="middle" font-size="12" fill="#1f6feb">开始</text>
+    <text x="${startX + 55}" y="${startY + 44}" text-anchor="middle" font-size="10" fill="#57606a">设计规格</text></g>`;
+  const endNode = `<g><rect x="${width - 150}" y="${startY}" width="120" height="60" rx="30" fill="#e8f5ec" stroke="#2da44e" />
+    <text x="${width - 90}" y="${startY + 27}" text-anchor="middle" font-size="12" fill="#1a7f37">成果</text>
+    <text x="${width - 90}" y="${startY + 44}" text-anchor="middle" font-size="10" fill="#57606a">final-project</text></g>`;
+
+  const selectedTask = tasks.find((task) => task.task_id === editor.selected);
+  const panel = selectedTask ? taskPanel(selectedTask) : '<p class="hint">点一个节点开始编辑。</p>';
+  const errors = editor.errors.length
+    ? `<div class="alert error"><b>计划校验不通过：</b><ul class="risk-list">${editor.errors.map((item) => `<li>${esc(item)}</li>`).join("")}</ul></div>`
+    : "";
 
   $("#tab-graph").innerHTML = `
-    <div class="grid cols-4">
-      <div class="card"><h4>关键路径</h4><div class="kpi" style="font-size:14px">${esc((plan.critical_path || []).join(" → ") || "—")}</div></div>
-      <div class="card"><h4>波次 / 最大并行</h4><div class="kpi">${waves.length}<small> / ${esc((plan.metrics || {}).max_parallel || 0)}</small></div></div>
-      <div class="card"><h4>并行收益</h4><div class="kpi">${esc((plan.metrics || {}).parallel_gain || 0)}</div></div>
-      <div class="card"><h4>总工作量 / 关键路径</h4><div class="kpi" style="font-size:16px">${esc((plan.metrics || {}).total_estimate || 0)} / ${esc((plan.metrics || {}).critical_path_estimate || 0)}</div></div>
+    <div class="toolbar">
+      <button id="addTask">+ 添加任务</button>
+      <button id="autoLayoutBtn">自动布局</button>
+      <button id="validateBtn">校验计划</button>
+      <button id="resetPlanBtn" class="ghost" style="width:auto;margin:0">恢复初始计划</button>
+      <button id="runEditedBtn" class="primary" style="width:auto;margin:0">按此计划运行</button>
+      <span class="hint" style="margin-left:auto">拖动节点改布局 · 点节点改任务 · 改依赖后边会实时重排</span>
     </div>
-    <div class="graph-wrap" style="margin-top:14px">
+    ${errors}
+    <div class="graph-wrap">
       <div class="graph">
-        <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+        <svg id="graphSvg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
           <defs>
             <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
               <path d="M0,0 L7,3 L0,6 Z" fill="#b8c0cc" />
@@ -445,28 +586,218 @@ function renderGraph(snap) {
               <path d="M0,0 L7,3 L0,6 Z" fill="#cf222e" />
             </marker>
           </defs>
-          ${waves.map((wave, index) => `<text x="${padX + index * gapX}" y="14" font-size="11" fill="#8b949e">W${index + 1} · 可并行 ${wave.length} 个</text>`).join("")}
+          ${waves.map((wave, index) => `<text x="${150 + index * 280}" y="24" font-size="11" fill="#8b949e">W${index + 1} · 可并行 ${wave.length} 个</text>`).join("")}
           ${edges.join("")}
-          ${nodes}
+          ${startNode}${nodes}${endNode}
         </svg>
       </div>
-      <div class="graph-legend">
-        <span><i style="background:#e8f5ec;border:1px solid #2da44e"></i>完成</span>
-        <span><i style="background:#e7f0ff;border:1px solid #1f6feb"></i>执行中</span>
-        <span><i style="background:#fff6d6;border:1px solid #9a6700"></i>待人工确认</span>
-        <span><i style="background:#ffebe9;border:1px solid #cf222e"></i>失败</span>
-        <span><i style="background:#f1f2f4;border:1px solid #8b949e"></i>跳过</span>
-        <span><i style="background:#cf222e;height:3px"></i>关键路径</span>
-      </div>
     </div>
-    ${detail}`;
+    <div class="card" style="margin-top:12px">${panel}</div>
+    <p class="hint" style="margin-top:8px">人工门：${esc((plan.policies || {}).human_gates || []).toString() || "未配置"}　
+      重试上限：${esc((plan.policies || {}).max_retry ?? "—")}　
+      失败策略：${esc((plan.policies || {}).on_failure || "—")}　
+      拖完/改完点「按此计划运行」，会用 <code>--plan</code> 直接执行这份人工调整过的计划（跳过重新分解）。</p>`;
 
-  $$("#tab-graph .node").forEach((node) => {
-    node.addEventListener("click", () => {
-      state.selectedTask = node.dataset.task;
-      renderGraph(state.snap);
+  bindGraphEvents(snap);
+}
+
+function maxRetry(snap) {
+  return ((snap.plan || {}).policies || {}).max_retry ?? "—";
+}
+
+function gateMatches(taskId, role, policies) {
+  const gates = policies.human_gates || [];
+  return gates.some((rule) => rule === "all" || rule === "*" || rule === taskId || rule === `role:${role}`);
+}
+
+const ROLE_TEXT = { dev: "开发", qa: "测试", reviewer: "评审/文档" };
+
+function taskPanel(task) {
+  const roleOptions = ["dev", "qa", "reviewer"]
+    .map((role) => `<option value="${role}" ${task.role === role ? "selected" : ""}>${ROLE_TEXT[role]}</option>`)
+    .join("");
+  const deps = editor.tasks
+    .filter((item) => item.task_id !== task.task_id)
+    .map((item) => `<label class="dep"><input type="checkbox" data-dep="${esc(item.task_id)}" ${(task.depends_on || []).includes(item.task_id) ? "checked" : ""}> ${esc(item.task_id)}</label>`)
+    .join("");
+  return `
+    <div class="editor-head">
+      <h4>编辑任务 ${esc(task.task_id)}</h4>
+      <button class="danger" id="deleteTask" style="width:auto;margin:0">删除任务</button>
+    </div>
+    <div class="form-grid">
+      <label>描述<textarea data-field="description" rows="2">${esc(task.description || "")}</textarea></label>
+      <label>角色<select data-field="role">${roleOptions}</select></label>
+      <label>产出文件（逗号分隔）<input data-field="outputs" value="${esc((task.outputs || []).join(", "))}"></label>
+      <label>工作量（1~8）<input data-field="estimate" type="number" min="1" max="8" value="${esc(task.estimate || 1)}"></label>
+      <label>验收标准（一行一条）<textarea data-field="acceptance" rows="2">${esc((task.acceptance || []).join("\n"))}</textarea></label>
+      <label>规格引用<input data-field="spec_ref" value="${esc(task.spec_ref || "")}"></label>
+    </div>
+    <div class="dep-block"><span class="hint">依赖任务（勾选即改上下游）</span><div class="dep-list">${deps || '<span class="hint">没有其它任务</span>'}</div></div>`;
+}
+
+function bindGraphEvents(snap) {
+  const svg = $("#graphSvg");
+  if (!svg) return;
+
+  svg.querySelectorAll("[data-task]").forEach((node) => {
+    node.addEventListener("pointerdown", (event) => startNodeDrag(event, node.dataset.task, snap));
+  });
+
+  $("#addTask").addEventListener("click", () => {
+    const next = nextTaskId(editor.tasks);
+    editor.tasks.push({
+      task_id: next, role: "dev", description: "新任务", outputs: [`module_${next.toLowerCase()}.py`],
+      depends_on: [], acceptance: [], spec_ref: (editor.tasks[0] || {}).spec_ref || "", estimate: 2,
+    });
+    editor.positions[next] = { x: 150 + 280, y: 60 + editor.tasks.length * 20 };
+    editor.selected = next;
+    editor.dirty = true;
+    drawGraph(snap);
+  });
+  $("#autoLayoutBtn").addEventListener("click", () => {
+    editor.positions = autoPositions(editor.tasks);
+    saveLayout();
+    drawGraph(snap);
+  });
+  $("#validateBtn").addEventListener("click", () => validateEditor(snap));
+  $("#runEditedBtn").addEventListener("click", () => runEditedPlan(snap));
+  $("#resetPlanBtn").addEventListener("click", () => {
+    initEditor(snap);
+    drawGraph(snap);
+  });
+  const deleteBtn = $("#deleteTask");
+  if (deleteBtn) {
+    deleteBtn.addEventListener("click", () => {
+      const id = editor.selected;
+      editor.tasks = editor.tasks.filter((task) => task.task_id !== id);
+      editor.tasks.forEach((task) => { task.depends_on = (task.depends_on || []).filter((dep) => dep !== id); });
+      delete editor.positions[id];
+      editor.selected = editor.tasks.length ? editor.tasks[0].task_id : null;
+      editor.dirty = true;
+      drawGraph(snap);
+    });
+  }
+
+  $("#tab-graph").querySelectorAll("[data-field]").forEach((input) => {
+    input.addEventListener("input", () => {
+      const task = editor.tasks.find((item) => item.task_id === editor.selected);
+      if (!task) return;
+      const field = input.dataset.field;
+      if (field === "outputs") {
+        task.outputs = input.value.split(",").map((item) => item.trim()).filter(Boolean);
+      } else if (field === "acceptance") {
+        task.acceptance = input.value.split("\n").map((item) => item.trim()).filter(Boolean);
+      } else if (field === "estimate") {
+        task.estimate = Math.max(1, Math.min(8, Number(input.value) || 1));
+      } else {
+        task[field] = input.value;
+      }
+      editor.dirty = true;
     });
   });
+  $("#tab-graph").querySelectorAll("[data-dep]").forEach((box) => {
+    box.addEventListener("change", () => {
+      const task = editor.tasks.find((item) => item.task_id === editor.selected);
+      if (!task) return;
+      const dep = box.dataset.dep;
+      task.depends_on = task.depends_on || [];
+      if (box.checked) {
+        if (!task.depends_on.includes(dep)) task.depends_on.push(dep);
+      } else {
+        task.depends_on = task.depends_on.filter((item) => item !== dep);
+      }
+      editor.dirty = true;
+      drawGraph(snap);
+    });
+  });
+}
+
+function nextTaskId(tasks) {
+  let index = tasks.length + 1;
+  const ids = new Set(tasks.map((task) => task.task_id));
+  while (ids.has(`T${index}`)) index += 1;
+  return `T${index}`;
+}
+
+function startNodeDrag(event, taskId, snap) {
+  if (event.button !== 0) return;
+  event.preventDefault();
+  const svg = $("#graphSvg");
+  const point = svg.createSVGPoint();
+  point.x = event.clientX;
+  point.y = event.clientY;
+  const local = point.matrixTransform(svg.getScreenCTM().inverse());
+  const origin = editor.positions[taskId] || { x: 60, y: 60 };
+  const offsetX = local.x - origin.x;
+  const offsetY = local.y - origin.y;
+  let moved = false;
+  const onMove = (moveEvent) => {
+    moved = true;
+    const live = $("#graphSvg");
+    if (!live) return;
+    const matrix = live.getScreenCTM();
+    if (!matrix) return;
+    const p = live.createSVGPoint();
+    p.x = moveEvent.clientX;
+    p.y = moveEvent.clientY;
+    const l = p.matrixTransform(matrix.inverse());
+    editor.positions[taskId] = { x: Math.max(10, l.x - offsetX), y: Math.max(30, l.y - offsetY) };
+    drawGraph(snap, true);
+  };
+  const onUp = () => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    if (moved) saveLayout();
+    else { editor.selected = taskId; drawGraph(snap); }
+  };
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+}
+
+async function validateEditor(snap) {
+  try {
+    const data = await api("/api/plan/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ spec: editor.spec, tasks: editor.tasks }),
+    });
+    editor.errors = [];
+    if (data.plan && data.plan.tasks) editor.tasks = cloneTasks(data.plan.tasks);
+    drawGraph(snap);
+    if (!editor.errors.length) {
+      editor.dirty = false;
+      $("#tab-graph").insertAdjacentHTML("afterbegin", '<div class="alert ok">计划校验通过，可以按这份计划运行。</div>');
+    }
+  } catch (error) {
+    editor.errors = error.errors || [error.message];
+    drawGraph(snap);
+  }
+}
+
+async function runEditedPlan(snap) {
+  try {
+    const data = await api("/api/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        spec: editor.spec,
+        mode: state.mode,
+        gates: $("#gates").value,
+        tasks: editor.tasks,
+      }),
+    });
+    state.current = data.id;
+    editor.runId = null;
+    history.replaceState(null, "", "#run=" + state.current);
+    state.tab = "execute";
+    $$(".tabs button").forEach((item) => item.classList.toggle("active", item.dataset.tab === "execute"));
+    $$(".tab").forEach((item) => item.classList.toggle("active", item.id === "tab-execute"));
+    poll();
+  } catch (error) {
+    editor.errors = error.errors || [error.message];
+    drawGraph(snap);
+  }
 }
 
 function renderExecute(snap) {

@@ -75,6 +75,9 @@
 同目录还有 `orchestration-plan.md`（波次表 + mermaid 图）和 `run-state.json`（运行期状态机快照），
 前者给人看，后者给作业 3 看，字段都不是新的契约，属于附加产物。
 
+> 人工调整过计划之后，可以用 `python assignment-2/src/main.py --plan <计划文件>` 直接执行，
+> 跳过重新评审和分解；计划字段仍然是上面这一份，没有新增契约。
+
 ### 2. 任务信封（运行时 A → B）
 
 编排器按 `role` 分发到 `assignment-2/src/agents/registry.py` 注册的 handler，字段即上面 `tasks` 数组的元素。

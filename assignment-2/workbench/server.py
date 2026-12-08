@@ -34,10 +34,19 @@ from urllib.parse import parse_qs, urlparse
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
+SRC = ROOT / "assignment-2" / "src"
 MAIN = ROOT / "assignment-2" / "src" / "main.py"
 SAMPLES = ROOT / "assignment-2" / "samples" / "design-specs"
 OUT_BASE = ROOT / "assignment-2" / "outputs" / "workbench"
 ASSIGNMENT1_SPEC = ROOT / "assignment-1" / "outputs" / "design-spec.json"
+
+for _path in (str(SRC), str(ROOT)):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
+
+from contracts import TaskEnvelope  # noqa: E402
+from decomposer import validate_tasks  # noqa: E402
+from orchestrator import build_plan, validate_plan  # noqa: E402
 
 RUNS: dict[str, "Run"] = {}
 RUNS_LOCK = threading.Lock()
@@ -46,11 +55,21 @@ RUNS_LOCK = threading.Lock()
 # ---------------------------------------------------------------- 运行对象
 
 class Run:
-    def __init__(self, run_id: str, spec: Path, mode: str, gates: str) -> None:
+    def __init__(
+        self,
+        run_id: str,
+        spec: Path,
+        mode: str,
+        gates: str,
+        plan_payload: dict | None = None,
+        dry_run: bool = False,
+    ) -> None:
         self.id = run_id
         self.spec = spec
         self.mode = mode
         self.gates = gates
+        self.plan_payload = plan_payload
+        self.dry_run = dry_run
         self.output_dir = OUT_BASE / run_id
         self.logs: list[str] = []
         self.status = "starting"
@@ -62,13 +81,19 @@ class Run:
     # -- 生命周期 --------------------------------------------------------
     def start(self) -> None:
         self.output_dir.mkdir(parents=True, exist_ok=True)
-        cmd = [
-            sys.executable, "-u", str(MAIN),
-            "--spec", str(self.spec),
-            "--mode", self.mode,
-            "--output-dir", str(self.output_dir),
-            "--interactive",
-        ]
+        cmd = [sys.executable, "-u", str(MAIN)]
+        if self.plan_payload:
+            plan_file = self.output_dir / "edited-plan.json"
+            plan_file.write_text(
+                json.dumps(self.plan_payload, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+            cmd += ["--plan", str(plan_file)]
+        else:
+            cmd += ["--spec", str(self.spec)]
+        cmd += ["--mode", self.mode, "--output-dir", str(self.output_dir), "--interactive"]
+        if self.dry_run:
+            cmd += ["--dry-run"]
         if self.gates.strip():
             cmd += ["--gates", self.gates.strip()]
         env = os.environ.copy()
@@ -156,6 +181,8 @@ class Run:
             "spec_id": (payload["plan"] or {}).get("spec_id") or (payload["review"] or {}).get("spec_id", ""),
             "mode": self.mode,
             "gates": self.gates,
+            "edited": bool(self.plan_payload),
+            "dry_run": self.dry_run,
             "status": self.status,
             "exit_code": self.exit_code,
             "started_at": self.started_at,
@@ -253,6 +280,26 @@ def _specs() -> list[dict]:
     return items
 
 
+def _validate_plan_payload(spec_path: Path, raw_tasks: list) -> tuple[list[str], dict]:
+    """人工调整后的任务清单 → 走和 CLI 完全一样的八条校验 + 计划校验。"""
+    spec = _read_json(spec_path)
+    envelopes: list[TaskEnvelope] = []
+    for raw in raw_tasks or []:
+        if not isinstance(raw, dict) or not str(raw.get("task_id") or "").strip():
+            return ["有任务缺少 task_id"], {}
+        envelopes.append(TaskEnvelope.from_dict(raw))
+    errors = validate_tasks(envelopes, spec)
+    plan: dict = {}
+    if not errors:
+        try:
+            built = build_plan(str(spec.get("spec_id", "")), envelopes)
+            errors = validate_plan(built)
+            plan = built.to_dict()
+        except ValueError as exc:
+            errors = [str(exc)]
+    return errors, plan
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "A2Workbench/1.0"
 
@@ -337,11 +384,23 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         url = urlparse(self.path)
+        if url.path == "/api/plan/validate":
+            data = self._body()
+            spec = str(data.get("spec") or "").strip()
+            spec_path = (ROOT / spec).resolve() if spec else None
+            if not spec_path or not spec_path.exists():
+                self._json({"ok": False, "errors": [f"规格文件不存在：{spec}"], "plan": {}}, 400)
+                return
+            errors, plan = _validate_plan_payload(spec_path, data.get("tasks") or [])
+            self._json({"ok": not errors, "errors": errors, "plan": plan}, 200 if not errors else 422)
+            return
         if url.path == "/api/run":
             data = self._body()
             spec = str(data.get("spec") or "").strip()
             mode = str(data.get("mode") or "auto")
             gates = str(data.get("gates") or "")
+            raw_tasks = data.get("tasks")
+            dry_run = bool(data.get("dry_run"))
             spec_path = (ROOT / spec).resolve() if spec else None
             if not spec_path or not spec_path.exists():
                 self._json({"error": f"规格文件不存在：{spec}"}, 400)
@@ -349,8 +408,14 @@ class Handler(BaseHTTPRequestHandler):
             if ROOT not in spec_path.parents and spec_path != ROOT:
                 self._json({"error": "规格必须放在仓库目录内"}, 400)
                 return
+            plan_payload = None
+            if raw_tasks:
+                errors, plan_payload = _validate_plan_payload(spec_path, raw_tasks)
+                if errors:
+                    self._json({"error": "调整后的计划没通过校验", "errors": errors}, 422)
+                    return
             run_id = time.strftime("%H%M%S") + "-" + uuid.uuid4().hex[:4]
-            run = Run(run_id, spec_path, mode, gates)
+            run = Run(run_id, spec_path, mode, gates, plan_payload=plan_payload, dry_run=dry_run)
             with RUNS_LOCK:
                 RUNS[run_id] = run
             run.start()

@@ -36,6 +36,7 @@ from review import load_spec, review_spec, write_review_report  # noqa: E402
 from decomposer import decompose_detail, write_task_list  # noqa: E402
 from orchestrator import (  # noqa: E402
     build_plan,
+    load_plan,
     run_plan,
     validate_plan,
     write_plan,
@@ -244,9 +245,106 @@ def _debug_dispatch(real, plan: dict[str, tuple[str, float]]):
     return dispatch
 
 
+def _execute_and_deliver(
+    plan: Any,
+    args: argparse.Namespace,
+    output_dir: Path,
+    event_log: Any,
+    exec_mode: str,
+) -> int:
+    """运行期 + 集成 + 测试 + 成果输出（CLI 与 --plan 模式共用）。"""
+    workspace = output_dir / "workspace"
+    gate = _console_gate_factory(workspace) if args.interactive else _auto_gate
+    print(f"[5/6] 开始执行（人工门：{'交互确认' if args.interactive else '自动通过'}）")
+    executor = dispatch
+    debug_plan = _parse_debug_tasks(args.debug_task)
+    if debug_plan:
+        print(f"      [调试] 注入任务行为：{args.debug_task}")
+        executor = _debug_dispatch(dispatch, debug_plan)
+    results = run_plan(
+        plan,
+        executor,
+        workspace,
+        output_dir,
+        event_log,
+        mode=exec_mode,
+        gate=gate,
+        final_gate=_console_final_gate if (args.interactive and plan.policies.get("final_gate")) else None,
+        max_parallel=plan.policies.get("max_parallel"),
+    )
+    _print_run_summary(results)
+
+    state_path = output_dir / "run-state.json"
+    state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {}
+    status = state.get("status", "unknown")
+    print(f"      运行状态：{status}　（{state_path}）")
+    if status in ("failed", "blocked"):
+        print("[5/6] 有任务失败/被驳回，停止在集成之前；先修任务或调大重试再跑。")
+        return 4
+
+    integration = integrate(results, workspace, output_dir)
+    event_log.emit("integrate", "integrator", "集成产出", integration["summary"], mode=exec_mode)
+    test_report = test_project(output_dir / "final-project", output_dir)
+    event_log.emit("test", "tester", "自动化测试与复验", test_report["summary"], mode=exec_mode)
+
+    print(f"[6/6] 集成：{integration['summary']}")
+    print(f"      测试：{test_report['summary']}")
+    print(f"[完成] 最终成果：{output_dir / 'final-project'}")
+    print(f"[完成] 事件流：{output_dir / 'events.jsonl'}")
+    return 0 if test_report.get("passed") else 1
+
+
+def _run_from_plan(
+    args: argparse.Namespace,
+    output_dir: Path,
+    event_log: Any,
+    exec_mode: str,
+    run_id: str,
+) -> int:
+    """--plan：跳过评审和分解，直接用人工调整过的编排计划执行。"""
+    plan_path = Path(args.plan).resolve()
+    if not plan_path.exists():
+        print(f"[plan] 计划文件不存在：{plan_path}")
+        return 3
+    try:
+        plan = load_plan(plan_path)
+    except (json.JSONDecodeError, ValueError, KeyError) as exc:
+        print(f"[plan] 计划文件不是合法的编排计划：{exc}")
+        return 3
+    plan.run_id = run_id
+    if args.gates:
+        plan.policies["human_gates"] = [item.strip() for item in args.gates.split(",") if item.strip()]
+    errors = validate_plan(plan)
+    if errors:
+        for error in errors:
+            print(f"  - 计划校验失败：{error}")
+        return 3
+    write_plan(plan, output_dir)
+    write_plan_markdown(plan, output_dir)
+    event_log.emit(
+        "orchestrate",
+        "operator",
+        "载入人工调整后的编排计划",
+        f"{len(plan.tasks)} 个任务 / {len(plan.waves)} 个波次",
+        mode=exec_mode,
+        metrics=plan.metrics,
+    )
+    print(f"[plan] 使用人工调整后的编排计划：{plan_path}")
+    _print_plan(plan)
+    if args.dry_run:
+        print("[dry-run] 只校验计划，不执行任务。")
+        return 0
+    return _execute_and_deliver(plan, args, output_dir, event_log, exec_mode)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="作业 2：设计规格 → 编排执行 → 项目成果")
     parser.add_argument("--spec", default=str(DEFAULT_SPEC), help="设计规格 JSON 路径")
+    parser.add_argument(
+        "--plan",
+        default=None,
+        help="直接用一份编排计划执行（跳过评审/分解），用于人工调整计划后重跑",
+    )
     parser.add_argument("--mode", choices=("auto", "live", "offline"), default="auto", help="模型模式")
     parser.add_argument("--output-dir", default=str(DEFAULT_OUTPUT), help="产物输出目录")
     parser.add_argument("--policy", default=None, help="调度策略 JSON 文件")
@@ -286,6 +384,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"        A侧规划={planning_mode}  B侧执行={exec_mode}")
     print(f"        规格={spec_path}")
     print(f"        产物={output_dir}")
+
+    if args.plan:
+        return _run_from_plan(args, output_dir, event_log, exec_mode, run_id)
 
     # A1：读入并校验规格
     spec = load_spec(spec_path)
@@ -377,47 +478,7 @@ def main(argv: list[str] | None = None) -> int:
         print("[dry-run] 只产出评审报告、任务清单与编排计划，不执行任务。")
         return 0
 
-    # B1：按计划执行（A 派发，B 回写 task-results）
-    workspace = output_dir / "workspace"
-    gate = _console_gate_factory(workspace) if args.interactive else _auto_gate
-    print(f"[5/6] 开始执行（人工门：{'交互确认' if args.interactive else '自动通过'}）")
-    executor = dispatch
-    debug_plan = _parse_debug_tasks(args.debug_task)
-    if debug_plan:
-        print(f"      [调试] 注入任务行为：{args.debug_task}")
-        executor = _debug_dispatch(dispatch, debug_plan)
-    results = run_plan(
-        plan,
-        executor,
-        workspace,
-        output_dir,
-        event_log,
-        mode=exec_mode,
-        gate=gate,
-        final_gate=_console_final_gate if (args.interactive and plan.policies.get("final_gate")) else None,
-        max_parallel=plan.policies.get("max_parallel"),
-    )
-    _print_run_summary(results)
-
-    state_path = output_dir / "run-state.json"
-    state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {}
-    status = state.get("status", "unknown")
-    print(f"      运行状态：{status}　（{state_path}）")
-    if status in ("failed", "blocked"):
-        print("[5/6] 有任务失败/被驳回，停止在集成之前；先修任务或调大重试再跑。")
-        return 4
-
-    # B2/B3：集成与测试
-    integration = integrate(results, workspace, output_dir)
-    event_log.emit("integrate", "integrator", "集成产出", integration["summary"], mode=exec_mode)
-    test_report = test_project(output_dir / "final-project", output_dir)
-    event_log.emit("test", "tester", "自动化测试与复验", test_report["summary"], mode=exec_mode)
-
-    print(f"[6/6] 集成：{integration['summary']}")
-    print(f"      测试：{test_report['summary']}")
-    print(f"[完成] 最终成果：{output_dir / 'final-project'}")
-    print(f"[完成] 事件流：{output_dir / 'events.jsonl'}")
-    return 0 if test_report.get("passed") else 1
+    return _execute_and_deliver(plan, args, output_dir, event_log, exec_mode)
 
 
 if __name__ == "__main__":

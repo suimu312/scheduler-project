@@ -61,6 +61,35 @@ class WorkbenchTest(unittest.TestCase):
         self.assertEqual(summary["conclusion"], "go-with-risks")
         self.assertTrue(summary["test_passed"])
 
+    def test_validate_payload_reuses_pipeline_rules(self) -> None:
+        spec_path = wb.SAMPLES / "todo-cli.json"
+        base = {
+            "role": "dev", "description": "实现", "acceptance": ["能跑"],
+            "estimate": 2, "inputs": {},
+        }
+        tasks = [
+            {"task_id": "T1", "depends_on": [], "outputs": ["same.py"], "spec_ref": "REQ-1", **base},
+            {"task_id": "T2", "depends_on": [], "outputs": ["same.py"], "spec_ref": "REQ-2", **base},
+        ]
+        errors, plan = wb._validate_plan_payload(spec_path, tasks)
+        self.assertTrue(any("同一产出文件" in error for error in errors), errors)
+        self.assertEqual(plan, {})
+
+    def test_valid_payload_builds_plan(self) -> None:
+        spec_path = wb.SAMPLES / "todo-cli.json"
+        base = {
+            "role": "dev", "description": "实现", "acceptance": ["能跑"],
+            "estimate": 2, "inputs": {},
+        }
+        tasks = [
+            {"task_id": "T1", "depends_on": [], "outputs": ["a.py"], "spec_ref": "REQ-1", **base},
+            {"task_id": "T2", "depends_on": ["T1"], "outputs": ["b.py"], "spec_ref": "REQ-2", **base},
+            {"task_id": "T3", "depends_on": ["T1"], "outputs": ["README.md"], "spec_ref": "REQ-3", "role": "reviewer", **base},
+        ]
+        errors, plan = wb._validate_plan_payload(spec_path, tasks)
+        self.assertEqual(errors, [])
+        self.assertEqual(plan["waves"], [["T1"], ["T2", "T3"]])
+
     def test_broken_json_returns_empty_dict(self) -> None:
         # 半截 JSON 不能把工作台带崩，读出来要是空 dict
         with tempfile.TemporaryDirectory(prefix="a2-wb-") as tmp:

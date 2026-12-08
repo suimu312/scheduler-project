@@ -353,6 +353,24 @@ class MainTest(unittest.TestCase):
         self.assertTrue(report["passed"], report["summary"])
         self.assertTrue((self.output / "final-project" / "wordcount.py").exists())
 
+    def test_plan_mode_skips_decompose(self) -> None:
+        """--plan：用人工调整后的计划直接执行，不重新评审/分解。"""
+        spec = json.loads((SAMPLES / "todo-cli.json").read_text(encoding="utf-8"))
+        tasks = decompose(spec)
+        plan = build_plan("A2-DEMO-TODO", tasks, run_id="plan-test")
+        plan_file = Path(self._tmp.name) / "edited-plan.json"
+        plan_file.write_text(json.dumps(plan.to_dict(), ensure_ascii=False), encoding="utf-8")
+
+        code = a2_main.main(
+            ["--plan", str(plan_file), "--output-dir", str(self.output), "--mode", "offline"]
+        )
+        self.assertEqual(code, 0)
+        self.assertFalse((self.output / "review-report.json").exists())
+        self.assertFalse((self.output / "task-list.json").exists())
+        self.assertTrue((self.output / "final-project" / "todo.py").exists())
+        state = json.loads((self.output / "run-state.json").read_text(encoding="utf-8"))
+        self.assertEqual(state["status"], "done")
+
 
 if __name__ == "__main__":
     unittest.main()
