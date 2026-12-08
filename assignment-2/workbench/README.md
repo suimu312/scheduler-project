@@ -21,11 +21,21 @@ Windows 也可以双击 `assignment-2/workbench/start.bat`。
 - 零依赖：只用 Python 标准库，不需要 npm / pip 安装任何东西
 - 每次运行的产物：`assignment-2/outputs/workbench/<运行号>/`（已 gitignore）
 
+## 回看已有运行（含 B 侧 pipeline / visual 产物）
+
+左侧「已有运行（只读）」下拉会扫描 `assignment-2/outputs/*/orchestration-plan.json`，
+包括 B 侧 `pipeline.py` / `visual` 跑出来的目录（如 `flow-live`）。选一个点「加载查看」：
+
+- 顶部八阶段按 `pipeline-report.json` 的真实状态显示；
+- 「编排图」按波次画 DAG，节点显示 **6 类专职角色**（analyst / architect / coder / test-engineer / reviewer / delivery）
+  和每个任务的 **模型名**（如 qwen-plus）；
+- 只读模式不能执行、不能开人工门，但可以看计划、任务、测试报告和 `final-project/` 源码。
+
 ## 页面
 
 | 区域 | 内容 |
 |---|---|
-| 左侧 | 选规格、模式（auto / offline / live）、人工确认点、只生成计划（dry-run）、历史运行 |
+| 左侧 | 选规格、模式（auto / offline / live）、人工确认点、只生成计划（dry-run）、历史运行、**已有运行（只读）** |
 | 顶部流水线 | 八步状态：规格读入 → 评审 → 分解 → 编排 → 执行 → 集成 → 测试 → 成果 |
 | 概览 | 评审结论/评分/风险、任务/波次/并行收益、测试结果 |
 | 任务分解 | 需求 → 任务覆盖矩阵、最终任务表（规格引用/依赖/产出/工作量） |

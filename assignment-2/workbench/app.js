@@ -48,6 +48,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (hash.get("run")) state.current = hash.get("run");
   loadSpecs();
   loadRuns();
+  loadHistoryList();
   if (state.current) poll();
   setInterval(loadRuns, 5000);
   setInterval(poll, 1000);
@@ -81,6 +82,7 @@ function bindActions() {
   });
   $("#spec").addEventListener("change", updateSpecHint);
   $("#gateSaveApprove").addEventListener("click", saveAndApprove);
+  $("#loadHistory").addEventListener("click", loadHistorySnapshot);
   $("#gateFile").addEventListener("change", () => loadGateFile($("#gateFile").value));
   $("#runs").addEventListener("click", (event) => {
     const row = event.target.closest("[data-run]");
@@ -136,6 +138,35 @@ async function loadRuns() {
       .join("");
   } catch (error) {
     /* 服务没起来时静默 */
+  }
+}
+
+async function loadHistoryList() {
+  try {
+    const data = await api("/api/history");
+    const items = data.items || [];
+    $("#history").innerHTML = items
+      .map((item) => `<option value="${esc(item.dir)}">${esc(item.name)} · ${esc(item.kind)} · ${item.task_count} 任务</option>`)
+      .join("") || '<option value="">（没有可加载的运行）</option>';
+  } catch (error) {
+    /* 服务未就绪时忽略 */
+  }
+}
+
+async function loadHistorySnapshot() {
+  const dir = $("#history").value;
+  if (!dir) return;
+  try {
+    const snap = await api(`/api/history/snapshot?dir=${encodeURIComponent(dir)}`);
+    state.current = null;
+    state.snap = snap;
+    editor.runId = null;
+    state.tab = "graph";
+    $$(".tabs button").forEach((item) => item.classList.toggle("active", item.dataset.tab === "graph"));
+    $$(".tab").forEach((item) => item.classList.toggle("active", item.id === "tab-graph"));
+    render();
+  } catch (error) {
+    $("#tab-overview").innerHTML = `<div class="alert error">加载失败：${esc(error.message)}</div>`;
   }
 }
 
@@ -217,7 +248,8 @@ function renderMeta(snap) {
 
 function renderStepper(snap) {
   const stages = snap.stages || {};
-  $("#stepper").innerHTML = STAGES.map((name, index) => {
+  const names = (snap.stage_names && snap.stage_names.length) ? snap.stage_names : STAGES;
+  $("#stepper").innerHTML = names.map((name, index) => {
     const value = stages[name] || "pending";
     const label = value === "done" ? "已完成" : value === "running" ? "进行中" : "待开始";
     const mark = value === "done" ? "✓" : value === "running" ? "●" : "○";
@@ -234,6 +266,9 @@ function renderOverview(snap) {
   const summary = snap.summary || {};
   const status = snap.status;
   const alerts = [];
+  if (snap.external) {
+    alerts.push(`<div class="alert info">只读回看：加载自 <code>${esc(snap.spec)}</code>（不执行、不能开人工门）</div>`);
+  }
   if (status === "failed") {
     alerts.push(`<div class="alert error">运行失败（退出码 ${esc(snap.exit_code)}），看「运行日志」最后几行。</div>`);
   }
@@ -548,7 +583,7 @@ function drawGraph(snap, duringDrag) {
       <text x="${pos.x + 54}" y="${pos.y + 23}" font-size="11" fill="#57606a">${esc(ROLE_TEXT[task.role] || task.role)}</text>
       <text x="${pos.x + 12}" y="${pos.y + 43}" font-size="11" fill="#1f2328">${esc((task.outputs || []).join(", ").slice(0, 26))}</text>
       <text x="${pos.x + 12}" y="${pos.y + 61}" font-size="10.5" fill="#57606a">
-        ${esc(statusLabel(status))}${critical.has(task.task_id) ? " · 关键路径" : ""}${info.attempts ? ` · ${info.attempts} 次` : ""}
+        ${esc(statusLabel(status))}${critical.has(task.task_id) ? " · 关键路径" : ""}${info.model ? ` · ${esc(info.model)}` : ""}${info.attempts ? ` · ${info.attempts} 次` : ""}
       </text>
       ${gate ? `<text x="${pos.x + 12}" y="${pos.y + 76}" font-size="10" fill="#9a6700">◆ 人工门</text>` : ""}
     </g>`;
@@ -612,7 +647,11 @@ function gateMatches(taskId, role, policies) {
   return gates.some((rule) => rule === "all" || rule === "*" || rule === taskId || rule === `role:${role}`);
 }
 
-const ROLE_TEXT = { dev: "开发", qa: "测试", reviewer: "评审/文档" };
+const ROLE_TEXT = {
+  dev: "开发", qa: "测试", reviewer: "评审/文档",
+  analyst: "需求分析", architect: "架构设计", coder: "编码",
+  "test-engineer": "测试工程", delivery: "交付",
+};
 
 function taskPanel(task) {
   const roleOptions = ["dev", "qa", "reviewer"]
@@ -820,7 +859,7 @@ function renderExecute(snap) {
       const status = info.status || "pending";
       return `<div class="task-card ${esc(status)}">
         <div class="head"><b>${esc(taskId)}</b>${statusChip(status)}</div>
-        <div class="role">尝试 ${esc(info.attempts || 0)} 次 · ${esc(Math.round((info.duration_s || 0) * 100) / 100)}s${info.gate_action ? ` · 人工门 ${esc(info.gate_action)}` : ""}</div>
+        <div class="role">尝试 ${esc(info.attempts || 0)} 次 · ${esc(Math.round((info.duration_s || 0) * 100) / 100)}s${info.model ? ` · 模型 ${esc(info.model)}` : ""}${info.gate_action ? ` · 人工门 ${esc(info.gate_action)}` : ""}</div>
         <div class="files code">${esc((info.outputs || []).join(", ") || "—")}</div>
         <div class="summary">${esc(info.summary || "")}</div>
       </div>`;
@@ -962,7 +1001,22 @@ async function decideGate(action) {
 }
 
 async function openFile(relative) {
-  if (!state.current) return;
+  if (!state.current) {
+    if (!state.snap || !state.snap.external) return;
+    try {
+      const data = await api(
+        `/api/history/file?dir=${encodeURIComponent(state.snap.spec)}&path=${encodeURIComponent(relative)}`
+      );
+      $("#fileName").textContent = data.path;
+      $("#fileContent").textContent = data.content;
+      $("#fileModal").classList.remove("hidden");
+    } catch (error) {
+      $("#fileName").textContent = "读取失败";
+      $("#fileContent").textContent = error.message;
+      $("#fileModal").classList.remove("hidden");
+    }
+    return;
+  }
   try {
     const data = await api(`/api/run/${state.current}/file?path=${encodeURIComponent(relative)}`);
     $("#fileName").textContent = data.path;

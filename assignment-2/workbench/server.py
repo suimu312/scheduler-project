@@ -225,6 +225,21 @@ def _read_json(path: Path) -> dict:
         return {}
 
 
+def _read_events(path: Path, limit: int = 120) -> list[dict]:
+    if not path.exists():
+        return []
+    events: list[dict] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            events.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    return events[-limit:]
+
+
 def _stages(run: Run, payload: dict) -> dict[str, str]:
     """八步流水线各自的状态：pending / running / done。前端画进度条用。"""
     plan = payload["plan"] or {}
@@ -315,6 +330,147 @@ def _validate_plan_payload(spec_path: Path, raw_tasks: list) -> tuple[list[str],
     return errors, plan
 
 
+def _history_items() -> list[dict]:
+    """扫描 outputs/ 下已经跑完的目录（含 B 侧 pipeline/visual 的产物），供只读回看。"""
+    items: list[dict] = []
+    outputs = ROOT / "assignment-2" / "outputs"
+    for plan_path in sorted(outputs.glob("*/orchestration-plan.json")):
+        folder = plan_path.parent
+        if "workbench" in folder.parts:
+            continue
+        plan = _read_json(plan_path)
+        report = _read_json(folder / "pipeline-report.json")
+        state = _read_json(folder / "run-state.json")
+        stage_names = [stage.get("name", "") for stage in (report.get("stages") or [])]
+        status = state.get("status") or ("done" if report.get("passed") else "")
+        items.append(
+            {
+                "dir": str(folder.relative_to(ROOT)).replace("\\", "/"),
+                "name": folder.name,
+                "kind": "pipeline" if report else "main",
+                "spec_id": plan.get("spec_id", ""),
+                "task_count": len(plan.get("tasks") or []),
+                "stage_count": len(stage_names),
+                "status": status,
+            }
+        )
+    return items
+
+
+def _external_snapshot(relative: str) -> dict:
+    """把任意一次已有运行的产物读成和实时运行一样的快照结构（只读）。"""
+    outputs = (ROOT / "assignment-2" / "outputs").resolve()
+    folder = (ROOT / relative).resolve()
+    if outputs not in folder.parents and folder != outputs:
+        raise ValueError("目录越界")
+    plan = _read_json(folder / "orchestration-plan.json")
+    review = _read_json(folder / "review-report.json")
+    test = _read_json(folder / "test-report.json")
+    integration = _read_json(folder / "integration-report.json")
+    report = _read_json(folder / "pipeline-report.json")
+    spec_data = _read_json(folder / "input-spec.json") or _read_json(folder / "design-spec.json")
+
+    tasks: dict[str, dict] = {}
+    for task in plan.get("tasks") or []:
+        task_id = task.get("task_id")
+        result = _read_json(folder / "task-results" / f"{task_id}.json")
+        tasks[task_id] = {
+            "task_id": task_id,
+            "role": task.get("role", ""),
+            "status": result.get("status", "done"),
+            "attempts": result.get("attempts", 1),
+            "outputs": result.get("outputs") or task.get("outputs") or [],
+            "summary": result.get("summary", ""),
+            "model_called": bool(result.get("model_called")),
+            "model": result.get("model"),
+            "mode": result.get("mode", ""),
+            "duration_s": result.get("duration_s", 0),
+            "gate_action": "",
+        }
+
+    stages: dict[str, str] = {}
+    stage_names: list[str] = []
+    if report.get("stages"):
+        for stage in report["stages"]:
+            name = stage.get("name", "")
+            stage_names.append(name)
+            stages[name] = "done" if stage.get("status") == "done" else (
+                "running" if stage.get("status") == "running" else "pending"
+            )
+    else:
+        stages = {
+            "规格读入": "done" if plan else "pending",
+            "规格评审": "done" if review else "pending",
+            "任务分解": "done" if plan else "pending",
+            "编排计划": "done" if plan else "pending",
+            "智能体执行": "done" if tasks else "pending",
+            "集成": "done" if integration else "pending",
+            "测试": "done" if test else "pending",
+        }
+        stage_names = list(stages)
+
+    finished = all(value == "done" for value in stages.values()) if stages else False
+    final_dir = folder / "final-project"
+    final_files = sorted(
+        str(path.relative_to(final_dir)).replace("\\", "/")
+        for path in final_dir.rglob("*")
+        if path.is_file() and "__pycache__" not in path.parts
+    ) if final_dir.exists() else []
+    events = _read_events(folder / "events.jsonl", limit=120)
+    state = {
+        "run_id": plan.get("run_id", ""),
+        "status": "done" if finished else "unknown",
+        "plan_version": plan.get("plan_version", 0),
+        "tasks": tasks,
+        "counters": {
+            "done": sum(1 for item in tasks.values() if item["status"] == "done"),
+            "failed": sum(1 for item in tasks.values() if item["status"] == "failed"),
+            "skipped": sum(1 for item in tasks.values() if item["status"] == "skipped"),
+            "retried": sum(max(0, int(item.get("attempts") or 1) - 1) for item in tasks.values()),
+            "gated": 0,
+        },
+    }
+    payload = {
+        "id": folder.name,
+        "external": True,
+        "spec": str(folder.relative_to(ROOT)).replace("\\", "/"),
+        "spec_id": plan.get("spec_id", ""),
+        "mode": (report.get("stages") or [{}])[0].get("mode", "") if report.get("stages") else "",
+        "gates": "",
+        "edited": False,
+        "dry_run": False,
+        "status": state["status"],
+        "exit_code": 0,
+        "started_at": "",
+        "output_dir": str(folder.relative_to(ROOT)).replace("\\", "/"),
+        "gate": None,
+        "logs": [f"[只读] 加载自 {relative}"] + [
+            f'{event.get("ts", "")[11:19]} [{event.get("stage")}] {event.get("action")} {event.get("result")}'
+            for event in events
+        ],
+        "stages": stages,
+        "stage_names": stage_names,
+        "review": review,
+        "task_list": {"tasks": plan.get("tasks") or []},
+        "plan": plan,
+        "state": state,
+        "spec_data": spec_data,
+        "integration": integration,
+        "test": test,
+        "final_files": final_files,
+        "summary": _summary(
+            {
+                "state": state,
+                "plan": plan,
+                "task_list": {"tasks": plan.get("tasks") or []},
+                "review": review,
+                "test": test,
+            }
+        ),
+    }
+    return payload
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "A2Workbench/1.0"
 
@@ -367,6 +523,29 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/specs":
             self._json({"specs": _specs()})
+            return
+        if path == "/api/history":
+            self._json({"items": _history_items()})
+            return
+        if path == "/api/history/snapshot":
+            relative = (parse_qs(url.query).get("dir") or [""])[0]
+            try:
+                self._json(_external_snapshot(relative))
+            except (ValueError, OSError) as exc:
+                self._json({"error": str(exc)}, 400)
+            return
+        if path == "/api/history/file":
+            query = parse_qs(url.query)
+            relative = (query.get("dir") or [""])[0]
+            file_path = (query.get("path") or [""])[0]
+            try:
+                folder = (ROOT / relative).resolve()
+                outputs = (ROOT / "assignment-2" / "outputs").resolve()
+                if outputs not in folder.parents:
+                    raise ValueError("目录越界")
+                self._serve_external_file(folder / "final-project", file_path)
+            except (ValueError, OSError) as exc:
+                self._json({"error": str(exc)}, 400)
             return
         if path == "/api/runs":
             with RUNS_LOCK:
@@ -471,6 +650,20 @@ class Handler(BaseHTTPRequestHandler):
 
     def _serve_workspace_file(self, run: Run, relative: str) -> None:
         base = (run.output_dir / "workspace").resolve()
+        target = (base / relative).resolve()
+        if base not in target.parents and target != base:
+            self._json({"error": "越界路径"}, 400)
+            return
+        if not target.is_file():
+            self._json({"error": "文件不存在"}, 404)
+            return
+        if target.stat().st_size > 400_000:
+            self._json({"error": "文件太大"}, 400)
+            return
+        self._json({"path": relative, "content": target.read_text(encoding="utf-8", errors="replace")})
+
+    def _serve_external_file(self, base: Path, relative: str) -> None:
+        base = base.resolve()
         target = (base / relative).resolve()
         if base not in target.parents and target != base:
             self._json({"error": "越界路径"}, 400)

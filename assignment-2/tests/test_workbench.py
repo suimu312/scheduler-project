@@ -90,6 +90,21 @@ class WorkbenchTest(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual(plan["waves"], [["T1"], ["T2", "T3"]])
 
+    def test_history_lists_pipeline_runs(self) -> None:
+        items = wb._history_items()
+        self.assertTrue(items, "outputs/ 下应该有可回看的运行")
+        self.assertTrue(any(item["kind"] == "pipeline" for item in items), items)
+
+    def test_external_snapshot_reads_roles_and_models(self) -> None:
+        items = [item for item in wb._history_items() if item["name"] == "flow-live"]
+        if not items:
+            self.skipTest("仓库里没有 flow-live 样例产物")
+        snap = wb._external_snapshot(items[0]["dir"])
+        roles = {task["role"] for task in snap["plan"]["tasks"]}
+        self.assertIn("analyst", roles)
+        self.assertEqual(len(snap["plan"]["tasks"]), 6)
+        self.assertTrue(all(info.get("model") for info in snap["state"]["tasks"].values()))
+
     def test_broken_json_returns_empty_dict(self) -> None:
         # 半截 JSON 不能把工作台带崩，读出来要是空 dict
         with tempfile.TemporaryDirectory(prefix="a2-wb-") as tmp:
