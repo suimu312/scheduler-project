@@ -10,6 +10,16 @@
 > 点流程节点或阶段卡片可展开该阶段详情（状态 / 耗时 / 决策 / 真实产物 / 事件）；点智能体卡片可查看它生成的文件并可重跑；
 > 支持单步执行与「上一步」逐级回退。三份内置规格均实测通过，换规格生成不同项目。
 > `可视化看板.html` 与它是同一份内容（`tools/build_visualization.py` 负责同步），打开任一即可。
+>
+> 这两个自检脚本用来证明页面真的能跑，而不是只有一张图：
+>
+> ```bash
+> python assignment-2/tools/check_html.py    # 静态自检：零外部依赖 / JS 语法 / DOM 引用 / 关键交互 / 八阶段完整性
+> node   assignment-2/tools/verify_html.js   # 黑盒自检：Node + mini DOM 真实点按钮，46 项断言
+> ```
+>
+> 黑盒自检覆盖：跑通八阶段到 8/8、单步执行与「上一步」逐级回退、节点与阶段卡片展开真实产物、
+> 智能体卡片查看生成的 md/代码并重跑、DAG 视图切换、把测试脚本改错后测试真实变红再改回变绿。
 
 ## 一条命令跑完
 
@@ -56,10 +66,11 @@ python assignment-2/workbench/server.py --port 9000
 ### 另一个执行界面：`visual/`（测试脚本可编辑重跑）
 
 ```bash
-python assignment-2/visual/server.py --port 8765
+python assignment-2/visual/server.py --port 8766
 ```
 
-浏览器打开 `http://127.0.0.1:8765`。这是另一套可视化入口，直接驱动 `src/pipeline.py` 的八阶段引擎，
+浏览器打开 `http://127.0.0.1:8766`（与工作台默认端口 8765 错开，两者可以同时开）。
+这是另一套可视化入口，直接驱动 `src/pipeline.py` 的八阶段引擎，
 侧重点和上面的工作台不同：
 
 - 流程图按 `pending → running → done` 实时变色，任务逐波次亮起，能看到 `running` 中间态；

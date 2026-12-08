@@ -21,25 +21,64 @@ for candidate in (str(SRC), str(HERE.parent), str(REPO_ROOT)):
 import agents.registry as registry  # noqa: E402
 from contracts import TaskEnvelope  # noqa: E402
 
-MODEL_TODO = '''def add(title, priority="normal"):
-    return {"title": title, "priority": priority}
+MODEL_TODO = '''"""模型生成版待办模块：行为真的能跑通，才能通过校验。"""
+
+import json
+from pathlib import Path
+
+STORE = Path(__file__).with_name("todos.json")
+
+
+def load():
+    if not STORE.exists():
+        return []
+    return json.loads(STORE.read_text(encoding="utf-8"))
+
+
+def save(items):
+    STORE.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def add(title, priority="normal"):
+    items = load()
+    item = {"id": (items[-1]["id"] + 1) if items else 1, "title": title,
+            "priority": priority, "done": False}
+    items.append(item)
+    save(items)
+    return item
 
 
 def list_all():
-    return []
+    return load()
 
 
 def mark_done(item_id):
-    return None
+    items = load()
+    for item in items:
+        if item["id"] == item_id:
+            item["done"] = True
+    save(items)
 
 
 def delete(item_id):
-    return True
+    save([item for item in load() if item["id"] != item_id])
 
 
 def main():
     print("model generated")
 '''
+
+# 逻辑错（delete 只标记不删除）：静态检查全过，只有行为探针能拦下
+BROKEN_TODO = MODEL_TODO.replace(
+    '''def delete(item_id):
+    save([item for item in load() if item["id"] != item_id])''',
+    '''def delete(item_id):
+    items = load()
+    for item in items:
+        if item["id"] == item_id:
+            item["done"] = True
+    save(items)''',
+)
 
 
 class FakeResponse:
@@ -52,10 +91,18 @@ class FakeResponse:
 
 
 class FakeClient:
-    def __init__(self, text: str) -> None:
-        self.text = text
+    """按顺序返回预设内容；返回 String 时每次都给同一份。"""
+
+    def __init__(self, text) -> None:
+        self.texts = list(text) if isinstance(text, (list, tuple)) else None
+        self.text = text if self.texts is None else self.texts[0]
+        self.calls: list[str] = []
 
     def call(self, *args: object, **kwargs: object) -> FakeResponse:
+        prompt = args[0] if args else kwargs.get("prompt", "")
+        self.calls.append(prompt if isinstance(prompt, str) else "")
+        if self.texts:
+            self.text = self.texts[0] if len(self.texts) == 1 else self.texts.pop(0)
         return FakeResponse(self.text)
 
 
@@ -135,6 +182,29 @@ class T2(unittest.TestCase):
             result = registry.dispatch(env, self.workspace, mode="live")
         self.assertTrue(result.model_called)
         self.assertNotIn("回退模板", result.summary)
+
+    def test_model_logic_bug_is_caught_by_probe_and_fixed_on_retry(self) -> None:
+        """模型把 delete 写成只标记：静态检查看不出，行为探针拦下并让它自己修好。"""
+        client = FakeClient([BROKEN_TODO, MODEL_TODO])
+        with patch.object(registry, "_execution_client", return_value=client):
+            result = registry.dispatch(self.env, self.workspace, mode="live")
+        self.assertEqual(len(client.calls), 2, "应当带着失败原因再让模型修一次")
+        self.assertIn("PROBE-FAIL", client.calls[1])
+        self.assertTrue(result.model_called)
+        self.assertNotIn("回退模板", result.summary)
+        content = (self.workspace / "todo.py").read_text(encoding="utf-8")
+        self.assertIn("save([item for item in load()", content)
+
+    def test_model_logic_bug_falls_back_when_retry_still_broken(self) -> None:
+        client = FakeClient([BROKEN_TODO, BROKEN_TODO])
+        with patch.object(registry, "_execution_client", return_value=client):
+            result = registry.dispatch(self.env, self.workspace, mode="live")
+        self.assertIn("行为探针", result.summary)
+        self.assertIn("已回退模板", result.summary)
+        content = (self.workspace / "todo.py").read_text(encoding="utf-8")
+        self.assertIn("def delete", content)
+        # 兜底模板本身必须是行为正确的（跑一遍探针确认）
+        self.assertIsNone(registry._behavior_probe("todo.py", content, self.workspace))
 
     def test_exec_config_is_independent(self) -> None:
         values = {

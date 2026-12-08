@@ -115,15 +115,19 @@ def main(argv: list[str] | None = None) -> int:
     print(f"仓库根：{REPO_ROOT}")
     print(f".env  ：{'存在' if (REPO_ROOT / '.env').exists() else '不存在（可复制下面的模板）'}")
 
-    ok = True
+    results: dict[str, bool] = {}
     if args.side in ("a", "all"):
-        ok &= _try("a", "A 侧：规格评审 / 任务分解（LLM_*）", json_mode=args.json)
+        results["A 侧（评审 / 分解，LLM_*）"] = _try("a", "A 侧：规格评审 / 任务分解（LLM_*）", json_mode=args.json)
     if args.side in ("b", "all"):
-        ok &= _try("b", "B 侧：智能体执行 / 代码生成（LLM_EXEC_*）")
+        results["B 侧（执行 / 代码生成，LLM_EXEC_*）"] = _try("b", "B 侧：智能体执行 / 代码生成（LLM_EXEC_*）")
 
+    ok_sides = [k for k, v in results.items() if v]
     print("\n" + "=" * 60)
-    if ok:
-        print("结论：两侧至少一侧可用，可以用 --mode live 跑真实模型。")
+    if ok_sides:
+        print("结论：可用 —— " + "、".join(ok_sides) + " 调用成功，可以用 --mode live 跑真实模型。")
+        miss = [k for k, v in results.items() if not v]
+        if miss:
+            print("      未连通：" + "、".join(miss) + "；该侧 --mode auto 会自动走 offline，不影响联合演示。")
     else:
         print("结论：当前没有可用配置。没有 key 就用 --mode offline 演示，")
         print("      需要真实调用时按下面模板建 .env（key 只放本地，别提交）：")

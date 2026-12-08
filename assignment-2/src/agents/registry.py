@@ -274,6 +274,23 @@ python -m unittest discover -p "test_*.py"
 ```
 '''
 
+GENERIC_DOC = '''# {title}
+
+> 角色：{role}　任务：{task_id}　规格引用：{spec_ref}
+
+## 背景与职责
+
+{description}
+
+## 结论
+
+{acceptance}
+
+## 验收对照
+
+{checklist}
+'''
+
 
 def _is_todo_project(workspace: Path | None, env: TaskEnvelope) -> bool:
     """当前工作区是不是那个待办示例；是才用 todo 专用模板。"""
@@ -302,6 +319,20 @@ def _content_for(filename: str, env: TaskEnvelope, workspace: Path | None = None
             title=env.description[:40] or env.task_id,
             files="\n".join(f"- `{item}`" for item in env.outputs) or "- （待补）",
             entry=f"{_module_of_test(env.outputs[0])}.py" if env.outputs else "main.py",
+        )
+    if name.endswith(".md"):
+        role_titles = {
+            "analyst": "需求分析", "architect": "架构设计", "reviewer": "使用说明",
+            "delivery": "交付清单", "integrator": "集成说明", "coder": "实现模块",
+            "test-engineer": "测试说明",
+        }
+        title = role_titles.get(env.role, Path(filename).stem)
+        checklist = "\n".join(f"- {item}" for item in env.acceptance) or "- （待补）"
+        return GENERIC_DOC.format(
+            title=title, role=env.role, task_id=env.task_id, spec_ref=env.spec_ref,
+            description=(env.description or "（待补）").replace('"', "'"),
+            acceptance=(env.description or "（待补）").replace('"', "'"),
+            checklist=checklist,
         )
     return GENERIC_MODULE.format(
         description=(env.description or "模块骨架").replace('"', "'")[:120],
@@ -346,6 +377,98 @@ REQUIRED_SYMBOLS: dict[str, tuple[str, ...]] = {
     "todo.py": ("def add", "def main"),
     "test_t2.py": ("unittest", "def test_"),
 }
+
+# 行为探针：静态检查通过不代表逻辑对（模型可能把 delete 写成只标记不删除），
+# 所以在临时目录里真的调一遍增删改查。探针失败 → 带错误重生成一次 → 仍失败回退模板。
+_PROBE_TODO = r'''
+import importlib.util, os, sys
+
+module_path, workdir = sys.argv[1], sys.argv[2]
+os.chdir(workdir)
+spec = importlib.util.spec_from_file_location("probe_todo", module_path)
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+
+
+def fail(msg):
+    print("PROBE-FAIL: " + msg)
+    sys.exit(1)
+
+
+try:
+    item = mod.add("写报告", priority="high")
+except TypeError:
+    try:
+        item = mod.add("写报告")
+    except Exception as exc:  # noqa: BLE001
+        fail("add() 调用失败：%r" % (exc,))
+except Exception as exc:  # noqa: BLE001
+    fail("add() 调用失败：%r" % (exc,))
+
+items = mod.list_all()
+if len(items) != 1:
+    fail("add 之后 list_all() 应有 1 条，实际 %d 条" % len(items))
+item = item if isinstance(item, dict) else items[-1]
+tid = item.get("id")
+if tid is None:
+    fail("新增条目没有 id 字段")
+
+try:
+    mod.mark_done(tid)
+except Exception as exc:  # noqa: BLE001
+    fail("mark_done() 调用失败：%r" % (exc,))
+items = mod.list_all()
+if not items or not items[0].get("done"):
+    fail("mark_done 之后条目未标记完成")
+
+try:
+    mod.delete(tid)
+except Exception as exc:  # noqa: BLE001
+    fail("delete() 调用失败：%r" % (exc,))
+items = mod.list_all()
+if items:
+    fail("delete 之后 list_all() 应为空，实际仍有 %d 条：%r" % (len(items), items))
+
+print("PROBE-OK")
+'''
+
+# 哪些文件值得跑行为探针（目前只有待办示例有确定契约）
+BEHAVIOR_PROBES: dict[str, str] = {"todo.py": _PROBE_TODO}
+
+
+def _behavior_probe(filename: str, content: str, workspace: Optional[Path] = None) -> Optional[str]:
+    """在临时目录真实调用契约函数；返回 None 表示行为正确。"""
+    probe = BEHAVIOR_PROBES.get(filename.lower())
+    if not probe:
+        return None
+    import shutil
+    import subprocess
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="a2-probe-") as tmp:
+        tmp_path = Path(tmp)
+        target = tmp_path / filename
+        target.write_text(content, encoding="utf-8")
+        # 生成物可能 import 同目录的辅助模块，一起带过去
+        if workspace and Path(workspace).exists():
+            for item in Path(workspace).glob("*.py"):
+                if item.name == filename:
+                    continue
+                shutil.copy2(item, tmp_path / item.name)
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-c", probe, str(target), str(tmp_path)],
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+        except subprocess.TimeoutExpired:
+            return "行为探针超时（60s）"
+        if proc.returncode == 0 and "PROBE-OK" in (proc.stdout or ""):
+            return None
+        detail = ((proc.stdout or "") + (proc.stderr or "")).strip().splitlines()
+        return "行为探针未通过：" + (" / ".join(detail[-3:])[:300] if detail else f"退出码 {proc.returncode}")
+
 
 
 def _validate_content(
@@ -490,9 +613,59 @@ def _generate_content(
 
     content = _strip_code_fence(response.text)
     error = _validate_content(filename, content, workspace, env)
+    if error is None:
+        error = _behavior_probe(filename, content, workspace)
     if error:
+        fixed = _regenerate_with_feedback(filename, env, workspace, content, error)
+        if fixed is not None:
+            return fixed, True, response.model, None
         return template, True, response.model, f"模型生成未通过校验（{error}），已回退模板"
     return content, True, response.model, None
+
+
+def _regenerate_with_feedback(
+    filename: str,
+    env: TaskEnvelope,
+    workspace: Optional[Path],
+    previous: str,
+    error: str,
+) -> Optional[str]:
+    """把校验/探针失败原因回灌给模型，让它自己修一次；修好返回新内容，否则 None。"""
+    contract_hint = ""
+    if filename.lower() in CONTRACT_FUNCTIONS:
+        contract_hint = (
+            "\n\n必须严格实现这些函数并保证语义：\n"
+            "- add(title, priority='normal') 新增并持久化，返回含 id 的条目；\n"
+            "- list_all() 从同一份存储读出全部条目；\n"
+            "- mark_done(item_id) 把该条目 done 置为 True 并持久化；\n"
+            "- delete(item_id) 必须真的把条目从存储中移除，之后 list_all() 查不到；\n"
+            "- main() 提供 add / list / done / delete 四个命令行子命令。"
+        )
+    prompt = (
+        _build_prompt(filename, env, workspace)
+        + contract_hint
+        + "\n\n上一版实现没有通过程序化校验，问题如下：\n"
+        + error
+        + "\n\n上一版内容：\n```\n"
+        + previous[:6000]
+        + "\n```\n\n请修正上述问题，只输出修正后的完整文件内容，不要解释、不要代码块标记。"
+    )
+    try:
+        response = _execution_client("live").call(
+            prompt,
+            system="你是严谨的程序员，只输出文件内容本身，不要输出解释或代码块标记。",
+            temperature=0.1,
+        )
+    except Exception:  # noqa: BLE001 - 重试失败就走模板兜底
+        return None
+    if not response.called:
+        return None
+    candidate = _strip_code_fence(response.text)
+    if _validate_content(filename, candidate, workspace, env):
+        return None
+    if _behavior_probe(filename, candidate, workspace):
+        return None
+    return candidate
 
 
 def _execute(env: TaskEnvelope, workspace: Path, mode: str, role: str) -> TaskResult:
@@ -552,6 +725,15 @@ def _qa(env: TaskEnvelope, workspace: Path, mode: str) -> TaskResult:
 @register("reviewer")
 def _reviewer(env: TaskEnvelope, workspace: Path, mode: str) -> TaskResult:
     return _execute(env, workspace, mode, "reviewer")
+
+
+# 扩展专职角色：与 dev/qa/reviewer 走同一文件生成流程，模板按产出后缀区分文档 / 代码 / 测试
+for _role in ("analyst", "architect", "coder", "test-engineer", "integrator", "delivery"):
+    def _make_handler(role: str):
+        def _handler(env: TaskEnvelope, workspace: Path, mode: str) -> TaskResult:
+            return _execute(env, workspace, mode, role)
+        return _handler
+    register(_role)(_make_handler(_role))
 
 
 def dispatch(env: TaskEnvelope, workspace: Path, mode: str = "offline") -> TaskResult:

@@ -198,8 +198,10 @@ def _explicit_candidates(spec: dict[str, Any], declared: list[Any]) -> list[dict
 
 
 def _rule_candidates(spec: dict[str, Any]) -> list[dict[str, Any]]:
-    """offline 模式：规格给了显式 tasks 就先用它；否则一条需求一个任务，按角色重排依赖。"""
-    declared = spec.get("tasks") if isinstance(spec.get("tasks"), list) else []
+    """offline 模式：规格给了显式 execution_plan / tasks 就先用它；否则一条需求一个任务，按角色重排依赖。"""
+    declared = spec.get("execution_plan") if isinstance(spec.get("execution_plan"), list) else []
+    if not declared:
+        declared = spec.get("tasks") if isinstance(spec.get("tasks"), list) else []
     if declared:
         return _explicit_candidates(spec, declared)
 
