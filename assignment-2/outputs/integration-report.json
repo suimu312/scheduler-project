@@ -6,8 +6,10 @@
   ],
   "missing": [],
   "conflicts": [
-    "todo.py"
+    "todo.py",
+    "test_t2.py",
+    "README.md"
   ],
   "passed": false,
-  "summary": "集成 3 个文件，缺失 0，冲突 1"
+  "summary": "集成 3 个文件，缺失 0，冲突 3"
 }

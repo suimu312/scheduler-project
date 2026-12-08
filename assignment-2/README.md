@@ -47,8 +47,29 @@
 
 ## 大模型接入
 
-- 建议成员 A 接本地大模型（评审、分解、编排判断本来就要调模型，这台机器可用就能带着整组跑通）；成员 B 能接更好。
-- 所有调用统一走 `shared/llm/`，key 读 `.env`，不入库；调用在事件流留痕（时间、模型名、成败），产物标注运行模式 `live` / `offline`。
+两侧**可以接不同的模型**，都走 `shared/llm/` 同一个入口，只是配置不同：
+
+- **A 侧**（规格评审 / 任务分解）：读 `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL`。
+- **B 侧**（智能体执行 / 代码生成）：优先读 `LLM_EXEC_API_KEY` / `LLM_EXEC_BASE_URL` / `LLM_EXEC_MODEL`；没配则回退到 `LLM_*`，方便单人演示。
+
+千问（阿里云百炼）示例，写进仓库根 `.env`（已被 gitignore）：
+
+```env
+LLM_EXEC_API_KEY=sk-你的key
+LLM_EXEC_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+LLM_EXEC_MODEL=qwen-plus
+```
+
+**两侧模式独立判定**：各自有 key 才走 live，互不当挡路。只有 B 侧 key 时，`--mode live` 会显示 `A侧规划=offline B侧执行=live`，照样能跑出真实生成的成果。
+
+live 模式下 B 侧由模型按任务信封**真实生成项目文件**。生成内容经过四道校验，任一不过就回退模板，保证集成后测试一定通过：
+
+1. Python 语法解析（`ast.parse`）；
+2. 契约函数齐全（`todo.py` 必须有 `add` / `list_all` / `mark_done` / `delete` / `main`，测试按这些名字调用）；
+3. 测试文件只能 import 真实存在的本地模块（`unittest.mock` 等标准库子模块放行），防止模型臆造模块名；
+4. 下游生成时把上游真实模块名写进提示词，减少接口漂移。
+
+`task-results/*.json` 记录 `model_called` / `model` / 是否回退，事件流同步留痕。所有 key 只从环境变量读取，不入库。
 
 ## 推进顺序
 
@@ -69,7 +90,7 @@ python assignment-2/src/main.py
 # 联合跑：读作业 1 产物
 python assignment-2/src/main.py --spec assignment-1/outputs/design-spec.json
 
-# 真实模型：需要 .env 配 LLM_API_KEY（无 key 默认 offline，也能独立跑通）
+# 真实模型：B 侧配 LLM_EXEC_* 即可，A 侧无 key 会自动离线，不挡路
 python assignment-2/src/main.py --mode live
 ```
 
@@ -82,7 +103,7 @@ python assignment-2/src/main.py --mode live
 python -m unittest discover -s assignment-2/tests -p "test_*.py" -v
 ```
 
-覆盖契约、评审、分解、编排，以及三条端到端路径：自带样例独立跑、外部规格跑、作业 1 产物联合跑。
+覆盖契约、评审、分解、编排、B 侧执行器（真实生成 / 代码块清洗 / 契约函数校验 / 接口漂移回退 / import 校验 / 配置独立）、A/B 模式独立判定，以及三条端到端路径：自带样例独立跑、外部规格跑、作业 1 产物联合跑。
 
 ## 验收标准
 

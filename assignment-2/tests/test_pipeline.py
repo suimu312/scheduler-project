@@ -6,10 +6,12 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 SRC = HERE.parent / "src"
@@ -69,6 +71,29 @@ class DecomposerTest(unittest.TestCase):
         tasks = decompose(data)
         self.assertEqual([task.task_id for task in tasks], ["T1", "T2", "T3"])
         self.assertEqual([task.role for task in tasks], ["dev", "qa", "reviewer"])
+
+
+class ModeResolveTest(unittest.TestCase):
+    """A/B 两侧模型配置独立：只有一侧有 key 时不应互相挡路。"""
+
+    def test_b_only_key(self) -> None:
+        values = {"LLM_EXEC_API_KEY": "sk-b-only", "LLM_API_KEY": "", "OPENAI_API_KEY": ""}
+        with patch.dict(os.environ, values, clear=False), patch.object(a2_main, "load_dotenv"):
+            planning, execution = a2_main._resolve_modes("live")
+        self.assertEqual(planning, "offline")
+        self.assertEqual(execution, "live")
+
+    def test_a_only_key(self) -> None:
+        values = {"LLM_API_KEY": "sk-a-only", "OPENAI_API_KEY": "", "LLM_EXEC_API_KEY": ""}
+        with patch.dict(os.environ, values, clear=False), patch.object(a2_main, "load_dotenv"):
+            planning, execution = a2_main._resolve_modes("live")
+        self.assertEqual(planning, "live")
+        self.assertEqual(execution, "offline")
+
+    def test_no_key(self) -> None:
+        with patch.dict(os.environ, {}, clear=True), patch.object(a2_main, "load_dotenv"):
+            with self.assertRaises(ValueError):
+                a2_main._resolve_modes("live")
 
 
 class PipelineTest(unittest.TestCase):

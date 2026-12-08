@@ -6,20 +6,20 @@
       "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py",
       "exit_code": 0,
       "stdout": "",
-      "stderr": "..\n----------------------------------------------------------------------\nRan 2 tests in 0.012s\n\nOK\n"
+      "stderr": ".\n----------------------------------------------------------------------\nRan 1 test in 0.011s\n\nOK\n"
     },
     {
       "name": "run-project",
       "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\final-project\\todo.py list",
       "exit_code": 0,
-      "stdout": "[]\n",
+      "stdout": "",
       "stderr": ""
     },
     {
       "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py",
       "exit_code": 0,
       "stdout": "",
-      "stderr": "..\n----------------------------------------------------------------------\nRan 2 tests in 0.013s\n\nOK\n",
+      "stderr": ".\n----------------------------------------------------------------------\nRan 1 test in 0.011s\n\nOK\n",
       "name": "clean-env-verify"
     }
   ],

@@ -4,11 +4,16 @@
 在工作区生成真实文件，回写 TaskResult（含 model_called / mode）。
 
 offline 模式用确定性模板产出，保证没有 key 也能跑通；
-live 模式额外调一次模型做产出评审，真实调用并在事件流留痕。
+live 模式由模型按任务信封真实生成文件内容，调用在事件流留痕。
+模型生成失败或校验不通过时回退到模板，保证流程不中断。
+
+B 侧模型配置独立于 A：优先读 LLM_EXEC_API_KEY / LLM_EXEC_BASE_URL /
+LLM_EXEC_MODEL，未配置时回退到 LLM_*；两边可以接不同的模型。
 """
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import sys
@@ -20,7 +25,7 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from contracts import TaskEnvelope, TaskResult  # noqa: E402
-from shared.llm import get_client  # noqa: E402
+from shared.llm import get_client, load_dotenv  # noqa: E402
 
 Handler = Callable[[TaskEnvelope, Path, str], TaskResult]
 _REGISTRY: dict[str, Handler] = {}
@@ -194,34 +199,188 @@ def _content_for(filename: str, env: TaskEnvelope) -> str:
     )
 
 
+def _execution_client(mode: str = "live"):
+    """B 侧专用模型客户端：LLM_EXEC_* 优先，未配置时回退到 LLM_*。"""
+    load_dotenv()  # 先加载仓库根 .env，否则下面的 getenv 读不到 B 侧配置
+    return get_client(
+        mode,
+        api_key=os.getenv("LLM_EXEC_API_KEY") or None,
+        base_url=os.getenv("LLM_EXEC_BASE_URL") or None,
+        model=os.getenv("LLM_EXEC_MODEL") or None,
+    )
+
+
+def _strip_code_fence(text: str) -> str:
+    """去掉模型常见的 markdown 代码块包裹。"""
+    text = text.strip()
+    if text.startswith("```"):
+        lines = text.splitlines()
+        if lines and lines[0].lstrip().startswith("```"):
+            lines = lines[1:]
+        while lines and not lines[-1].strip():
+            lines.pop()
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        text = "\n".join(lines).strip()
+    return text
+
+
+# 契约规定的接口：模型生成与离线模板必须对齐，否则集成后测试必然失败
+CONTRACT_FUNCTIONS: dict[str, tuple[str, ...]] = {
+    "todo.py": ("add", "list_all", "mark_done", "delete", "main"),
+}
+REQUIRED_SYMBOLS: dict[str, tuple[str, ...]] = {
+    "todo.py": ("def add", "def main"),
+    "test_t2.py": ("unittest", "def test_"),
+}
+
+
+def _validate_content(
+    filename: str, content: str, workspace: Optional[Path] = None
+) -> Optional[str]:
+    """返回 None 表示通过，否则返回失败原因。"""
+    if not content.strip():
+        return "内容为空"
+    if len(content) > 200_000:
+        return "内容超长"
+    name = filename.lower()
+    if name.endswith(".py"):
+        try:
+            tree = ast.parse(content)
+        except SyntaxError as exc:
+            return f"Python 语法错误：{exc.msg}（第 {exc.lineno} 行）"
+        for symbol in REQUIRED_SYMBOLS.get(name, ()):
+            if symbol not in content:
+                return f"缺少必需结构：{symbol}"
+        # 主模块的公开函数必须与契约一致（测试模板按这些名字调用）
+        defined = {
+            node.name
+            for node in tree.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        }
+        for func in CONTRACT_FUNCTIONS.get(name, ()):
+            if func not in defined:
+                return f"缺少契约函数 {func}()，已回退模板保证集成可用"
+        # 测试文件 import 的本地模块必须在工作区真实存在，否则集成必失败
+        if name.startswith("test_") and workspace:
+            stems = {p.stem for p in Path(workspace).glob("*.py")} | {Path(filename).stem}
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                    root = node.module.split(".")[0]
+                    if root not in stems and root not in _STDLIB:
+                        return f"引用了不存在的本地模块：{node.module}"
+                elif isinstance(node, ast.Import):
+                    for alias in node.names:
+                        root = alias.name.split(".")[0]
+                        if root not in stems and root not in _STDLIB:
+                            return f"引用了不存在的本地模块：{root}"
+    return None
+
+
+_STDLIB = {
+    "os", "sys", "json", "re", "io", "time", "tempfile", "unittest", "pathlib",
+    "typing", "datetime", "shutil", "subprocess", "collections", "functools",
+    "itertools", "math", "random", "string", "csv", "argparse", "dataclasses",
+}
+
+
+def _build_prompt(filename: str, env: TaskEnvelope, workspace: Optional[Path] = None) -> str:
+    # 让下游任务看到上游真实生成的模块名，避免各自发明接口名导致集成失败
+    peers: list[str] = []
+    if workspace:
+        workspace = Path(workspace)
+        peers = sorted(p.stem for p in workspace.glob("*.py") if p.name != filename)
+    peer_note = (
+        f"\n工作区已有的上游模块：{', '.join(peers)}。"
+        "如果你的文件要引用它们，必须使用这里列出的真实模块名，不要自己发明模块名。\n"
+        if peers
+        else ""
+    )
+    return (
+        f"你是代码生成智能体。请为一个多智能体项目生成单个文件：{filename}。\n\n"
+        f"任务编号：{env.task_id}\n"
+        f"角色：{env.role}\n"
+        f"任务描述：{env.description}\n"
+        f"规格引用：{env.spec_ref}\n"
+        f"验收标准：{json.dumps(env.acceptance, ensure_ascii=False)}\n"
+        f"上游输入：{json.dumps(env.inputs, ensure_ascii=False)}\n"
+        f"{peer_note}\n"
+        "严格要求：\n"
+        "1. 只输出这个文件的完整内容，不要解释、前言或 markdown 代码块标记。\n"
+        "2. 从第一行开始就是源码/正文，到文件末尾结束。\n"
+        "3. Python 文件必须能被 Python 3 解析，并实现任务描述要求的函数和命令行入口。\n"
+        "4. 待办工具的主模块固定叫 todo.py，数据用同目录 todos.json 持久化；"
+        "必须定义这五个顶层函数且签名如下（测试会按这些名字调用，改名会导致校验失败）：\n"
+        "   - add(title: str, priority: str = 'normal') -> dict  返回含 title/priority/done 的字典\n"
+        "   - list_all() -> list[dict]  返回所有待办\n"
+        "   - mark_done(item_id) -> dict | None  标记完成\n"
+        "   - delete(item_id) -> bool  删除，成功返回 True\n"
+        "   - main() -> int  命令行入口，支持 add/list/done/delete 四个子命令\n"
+        "5. 测试文件固定叫 test_t2.py，必须用 import todo 或 from todo import ... "
+        "引用主模块（不要写不存在的模块名），并覆盖添加、列表、完成、删除四个流程，"
+        "必须能被 unittest discover 发现并通过。"
+    )
+
+
+def _generate_content(
+    filename: str, env: TaskEnvelope, mode: str, workspace: Optional[Path] = None
+) -> tuple[str, bool, Optional[str], Optional[str]]:
+    """返回 (文件内容, 是否真实调用模型, 模型名, 失败原因)。"""
+    template = _content_for(filename, env)
+    if mode != "live":
+        return template, False, None, None
+
+    try:
+        response = _execution_client("live").call(
+            _build_prompt(filename, env, workspace),
+            system="你是严谨的程序员，只输出文件内容本身，不要输出解释或代码块标记。",
+            temperature=0.2,
+        )
+    except Exception as exc:
+        return template, False, None, f"模型调用失败：{exc}"
+
+    if not response.called:
+        return template, False, None, None
+
+    content = _strip_code_fence(response.text)
+    error = _validate_content(filename, content, workspace)
+    if error:
+        return template, True, response.model, f"模型生成未通过校验（{error}），已回退模板"
+    return content, True, response.model, None
+
+
 def _execute(env: TaskEnvelope, workspace: Path, mode: str, role: str) -> TaskResult:
     workspace = Path(workspace)
     workspace.mkdir(parents=True, exist_ok=True)
     written: list[str] = []
+    model_generated: list[str] = []
+    reasons: list[str] = []
+    model_called = False
+    model: Optional[str] = None
     filenames = env.outputs or [f"module_{env.task_id.lower()}.py"]
 
     for filename in filenames:
+        content, called, used_model, error = _generate_content(filename, env, mode, workspace)
         target = workspace / filename
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(_content_for(filename, env), encoding="utf-8")
+        target.write_text(content, encoding="utf-8")
         written.append(filename)
+        if called:
+            model_called = True
+            model = used_model
+            if error is None:
+                model_generated.append(filename)
+        if error:
+            reasons.append(f"{filename}: {error}")
 
     summary = f"{role} 生成 {len(written)} 个文件：" + ", ".join(written)
-    model_called = False
-    model: Optional[str] = None
-
     if mode == "live":
-        try:
-            response = get_client("live").call(
-                f"请用一句话说明这个任务产出的用途：{env.description}",
-                system="你是代码评审助手，回答不超过 80 字。",
-            )
-            model_called = response.called
-            model = response.model
-            if response.called:
-                summary += f"；模型评审：{response.text[:120]}"
-        except Exception as exc:  # 模型失败不影响已生成的确定性产出
-            summary += f"；模型评审失败（已用模板产出）：{exc}"
+        if model_generated:
+            summary += f"；模型真实生成 {len(model_generated)} 个：" + ", ".join(model_generated)
+        if reasons:
+            summary += "；" + "；".join(reasons[:3])
+        elif not model_called:
+            summary += "；模型未返回响应，已用模板"
 
     return TaskResult(
         task_id=env.task_id,

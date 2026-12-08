@@ -1,77 +1,121 @@
-"""命令行待办清单：支持 add / list / done / delete，JSON 文件持久化。"""
-
-from __future__ import annotations
-
 import json
+import os
 import sys
-from pathlib import Path
+from typing import List, Dict, Optional, Any
 
-STORE = Path(__file__).with_name("todos.json")
+TODOS_FILE = "todos.json"
 
 
-def load() -> list[dict]:
-    if not STORE.exists():
+def _load_todos() -> List[Dict[str, Any]]:
+    if not os.path.exists(TODOS_FILE):
         return []
-    return json.loads(STORE.read_text(encoding="utf-8"))
+    try:
+        with open(TODOS_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (json.JSONDecodeError, OSError):
+        return []
 
 
-def save(items: list[dict]) -> None:
-    STORE.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+def _save_todos(todos: List[Dict[str, Any]]) -> None:
+    try:
+        with open(TODOS_FILE, "w", encoding="utf-8") as f:
+            json.dump(todos, f, indent=2, ensure_ascii=False)
+    except OSError:
+        pass
 
 
-def add(title: str, priority: str = "normal") -> dict:
-    items = load()
-    item = {"id": len(items) + 1, "title": title, "priority": priority, "done": False}
-    items.append(item)
-    save(items)
+def add(title: str, priority: str = "normal") -> Dict[str, Any]:
+    todos = _load_todos()
+    new_id = max((item.get("id", 0) for item in todos), default=0) + 1
+    item = {
+        "id": new_id,
+        "title": title,
+        "priority": priority,
+        "done": False,
+    }
+    todos.append(item)
+    _save_todos(todos)
     return item
 
 
-def list_all() -> list[dict]:
-    return load()
+def list_all() -> List[Dict[str, Any]]:
+    return _load_todos()
 
 
-def mark_done(item_id: int) -> dict | None:
-    items = load()
-    for item in items:
-        if item["id"] == int(item_id):
+def mark_done(item_id: int) -> Optional[Dict[str, Any]]:
+    todos = _load_todos()
+    for item in todos:
+        if item.get("id") == item_id:
             item["done"] = True
-            save(items)
+            _save_todos(todos)
             return item
     return None
 
 
 def delete(item_id: int) -> bool:
-    items = load()
-    kept = [item for item in items if item["id"] != int(item_id)]
-    save(kept)
-    return len(kept) != len(items)
+    todos = _load_todos()
+    original_len = len(todos)
+    todos[:] = [item for item in todos if item.get("id") != item_id]
+    if len(todos) < original_len:
+        _save_todos(todos)
+        return True
+    return False
 
 
-def main(argv: list[str] | None = None) -> int:
-    argv = list(sys.argv[1:] if argv is None else argv)
-    if not argv:
-        print("用法: todo.py add <标题> | list | done <id> | delete <id>")
-        return 0
-    command, *rest = argv
+def main() -> int:
+    if len(sys.argv) < 2:
+        print("Usage: python todo.py <add|list|done|delete> [args...]")
+        return 1
+
+    command = sys.argv[1]
+
     if command == "add":
-        if len(rest) >= 2:
-            title, priority = " ".join(rest[:-1]), rest[-1]
-        else:
-            title, priority = " ".join(rest), "normal"
-        print(json.dumps(add(title, priority), ensure_ascii=False))
+        if len(sys.argv) < 3:
+            print("Usage: python todo.py add <title> [priority]")
+            return 1
+        title = sys.argv[2]
+        priority = sys.argv[3] if len(sys.argv) > 3 else "normal"
+        item = add(title, priority)
+        print(f"Added: {item}")
     elif command == "list":
-        print(json.dumps(list_all(), ensure_ascii=False, indent=2))
+        todos = list_all()
+        if not todos:
+            print("No todos.")
+        else:
+            for item in todos:
+                status = "✓" if item.get("done") else "○"
+                print(f"{status} [{item.get('id')}] {item.get('title')} ({item.get('priority')})")
     elif command == "done":
-        result = mark_done(rest[0])
-        print(json.dumps(result, ensure_ascii=False) if result else "未找到")
+        if len(sys.argv) < 3:
+            print("Usage: python todo.py done <id>")
+            return 1
+        try:
+            item_id = int(sys.argv[2])
+            item = mark_done(item_id)
+            if item:
+                print(f"Marked done: {item['title']}")
+            else:
+                print(f"Todo with id {item_id} not found.")
+                return 1
+        except ValueError:
+            print("Invalid ID. Please provide a number.")
+            return 1
     elif command == "delete":
-        print("已删除" if delete(rest[0]) else "未找到")
+        if len(sys.argv) < 3:
+            print("Usage: python todo.py delete <id>")
+            return 1
+        try:
+            item_id = int(sys.argv[2])
+            if delete(item_id):
+                print(f"Deleted todo {item_id}")
+            else:
+                print(f"Todo with id {item_id} not found.")
+                return 1
+        except ValueError:
+            print("Invalid ID. Please provide a number.")
+            return 1
     else:
-        print(f"未知命令：{command}")
-        return 2
+        print(f"Unknown command: {command}")
+        return 1
+
     return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

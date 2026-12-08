@@ -4,9 +4,9 @@
   "outputs": [
     "test_t2.py"
   ],
-  "model_called": false,
-  "model": null,
-  "mode": "offline",
+  "model_called": true,
+  "model": "qwen-plus",
+  "mode": "live",
   "feedback": "",
-  "summary": "qa 生成 1 个文件：test_t2.py"
+  "summary": "qa 生成 1 个文件：test_t2.py；模型真实生成 1 个：test_t2.py"
 }
