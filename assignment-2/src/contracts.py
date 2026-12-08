@@ -1,9 +1,10 @@
-"""作业 2 内部对接契约：任务信封、执行结果、编排计划、运行事件。
+"""作业 2 内部对接契约：任务信封、执行结果、编排计划、运行事件、运行状态。
 
 规划编排侧（成员 A）与执行交付侧（成员 B）只通过这里定义的结构对接，
 不直接读对方内部实现。字段改动先同步本文件与 docs/contract.md，再通知对接方。
 
 字段定义见 assignment-2/分工文档.md 第 5 节。
+本版在 v1 基础上**只做增量**（新增字段都带默认值），B 侧旧代码不用改也能跑。
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ class TaskEnvelope:
     depends_on: list[str] = field(default_factory=list)
     acceptance: list[str] = field(default_factory=list)
     spec_ref: str = ""                         # 对应规格章节编号，用于可追溯校验
+    estimate: int = 1                           # 工作量点数，编排器用来算关键路径/并行收益
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -37,6 +39,7 @@ class TaskEnvelope:
             "depends_on": self.depends_on,
             "acceptance": self.acceptance,
             "spec_ref": self.spec_ref,
+            "estimate": self.estimate,
         }
 
     @classmethod
@@ -50,6 +53,7 @@ class TaskEnvelope:
             depends_on=data.get("depends_on", []),
             acceptance=data.get("acceptance", []),
             spec_ref=data.get("spec_ref", ""),
+            estimate=int(data.get("estimate") or 1),
         )
 
 
@@ -71,6 +75,9 @@ class TaskResult:
     mode: str = "offline"
     feedback: str = ""
     summary: str = ""
+    # 编排器回填的运行时信息（B 侧不必填）
+    attempts: int = 1
+    duration_s: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -82,6 +89,8 @@ class TaskResult:
             "mode": self.mode,
             "feedback": self.feedback,
             "summary": self.summary,
+            "attempts": self.attempts,
+            "duration_s": round(self.duration_s, 3),
         }
 
     @classmethod
@@ -95,10 +104,23 @@ class TaskResult:
             mode=data.get("mode", "offline"),
             feedback=data.get("feedback", ""),
             summary=data.get("summary", ""),
+            attempts=int(data.get("attempts") or 1),
+            duration_s=float(data.get("duration_s") or 0.0),
         )
 
 
 # ---- 编排计划：A 交给 B 的唯一静态交接文件 -----------------------------
+
+DEFAULT_POLICIES: dict[str, Any] = {
+    "max_retry": 1,
+    "retry_backoff_s": 0.0,
+    "timeout_s": 900,
+    "max_parallel": 4,
+    "on_failure": "continue",   # continue：失败的依赖任务的下游标记 skipped；abort：整轮中止
+    "human_gates": [],          # 任务号 / "role:qa" / "all"
+    "final_gate": False,        # 全部任务跑完后、集成之前的人工验收门
+}
+
 
 @dataclass
 class OrchestrationPlan:
@@ -110,15 +132,22 @@ class OrchestrationPlan:
     waves: list[list[str]] = field(default_factory=list)
     critical_path: list[str] = field(default_factory=list)
     policies: dict[str, Any] = field(default_factory=dict)
+    # 增量字段：给作业 3 画图/看指标用
+    edges: list[dict[str, str]] = field(default_factory=list)
+    metrics: dict[str, Any] = field(default_factory=dict)
+    run_id: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "spec_id": self.spec_id,
+            "run_id": self.run_id,
             "tasks": self.tasks,
             "dag": self.dag,
             "waves": self.waves,
             "critical_path": self.critical_path,
             "policies": self.policies,
+            "edges": self.edges,
+            "metrics": self.metrics,
         }
 
     @classmethod
@@ -130,6 +159,9 @@ class OrchestrationPlan:
             waves=data.get("waves", []),
             critical_path=data.get("critical_path", []),
             policies=data.get("policies", {}),
+            edges=data.get("edges", []),
+            metrics=data.get("metrics", {}),
+            run_id=data.get("run_id", ""),
         )
 
 
@@ -171,6 +203,23 @@ class Event:
             mode=data.get("mode", "offline"),
         )
 
+
+# ---- 运行状态：编排器落盘，支持断点查看与作业 3 回放 --------------------
+
+TASK_STATES = (
+    "pending",     # 未开始
+    "ready",       # 依赖已满足，等待派发
+    "running",     # 执行中
+    "retrying",    # 失败后重试中
+    "needs_human", # 等待人工门
+    "rejected",    # 人工门驳回，等待返工
+    "done",
+    "failed",
+    "skipped",     # 上游失败，本任务被跳过
+    "blocked",     # 人工门连续驳回，终止
+)
+
+FINAL_STATES = ("done", "failed", "skipped", "blocked")
 
 STATUS_VALUES = ("done", "failed", "needs_human")
 MODE_VALUES = ("live", "offline")

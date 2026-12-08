@@ -14,7 +14,7 @@
   "spec_id": "规格编号",
   "title": "项目名称",
   "goal": "要做成什么，一句话",
-  "requirements": ["需求条目"],
+  "requirements": ["REQ-1 需求条目"],
   "tasks": [
     {
       "task_id": "任务编号",
@@ -27,6 +27,13 @@
 }
 ```
 
+### 作业 2 读这份规格时的校验口径（作业 1 对一下，能少踩坑）
+
+- `requirements` 每条建议带 **REQ 编号**（`REQ-1` / `FR-1` / `US-1` 都认）。没有编号不阻塞，但作业 2 只能按位置造号，追溯性会打折，评审报告里会记 warning。
+- `acceptance` 每条要能被「跑一下 / 看一眼」验证（如「`python xxx.py --json` 输出三个字段」），太短或缺动词会被标不可验收。
+- `tasks` 可空（作业 2 自己拆），也可以给草案：给了就按草案的 `task_id / depends_on` 接着拆，依赖不存在的任务会被评审拦下。
+- 作业 2 会额外检查「每条需求至少被一个任务覆盖」，覆盖不到的会直接报错，不静默往下跑。
+
 ## 作业 2 内部：规划编排侧 → 执行交付侧
 
 作业 2 两人之间只通过下面三个文件对接，不互相读源码。字段定义同时见 `assignment-2/src/contracts.py` 与 `assignment-2/分工文档.md` 第 5 节。
@@ -38,6 +45,7 @@
 ```json
 {
   "spec_id": "对应规格编号",
+  "run_id": "20261208-160304-todo-cli",
   "tasks": [
     {
       "task_id": "T1",
@@ -47,15 +55,25 @@
       "outputs": ["todo.py"],
       "depends_on": [],
       "acceptance": ["验收标准"],
-      "spec_ref": "REQ-1"
+      "spec_ref": "REQ-1",
+      "estimate": 3
     }
   ],
   "dag": { "T1": [] },
   "waves": [["T1"]],
   "critical_path": ["T1"],
-  "policies": { "max_retry": 2, "timeout_s": 900, "human_gates": [] }
+  "edges": [{"from": "T1", "to": "T2"}],
+  "metrics": { "task_count": 3, "wave_count": 2, "max_parallel": 2, "parallel_gain": 1.2 },
+  "policies": {
+    "max_retry": 1, "retry_backoff_s": 0, "timeout_s": 900,
+    "max_parallel": 4, "on_failure": "continue",
+    "human_gates": [], "final_gate": false
+  }
 }
 ```
+
+同目录还有 `orchestration-plan.md`（波次表 + mermaid 图）和 `run-state.json`（运行期状态机快照），
+前者给人看，后者给作业 3 看，字段都不是新的契约，属于附加产物。
 
 ### 2. 任务信封（运行时 A → B）
 
@@ -74,11 +92,14 @@
   "model": null,
   "mode": "offline",
   "feedback": "",
-  "summary": "执行摘要"
+  "summary": "执行摘要",
+  "attempts": 1,
+  "duration_s": 0.42
 }
 ```
 
 `status` 取 `done` / `failed` / `needs_human`；`mode` 取 `live` / `offline`。编排器据此推进状态机；没有这个文件，编排器就是空转。
+最后两个字段由编排器回填，执行侧不填也能跑。
 
 ### 4. 最终成果
 
@@ -90,6 +111,8 @@
 
 - 事件流：每条记录一行 JSON，放到对应组的 `outputs/` 下，文件名组内定。
 - 至少记录：时间、阶段、任务/智能体、动作、结果、是否调用了模型。
+- 作业 2 额外提供 `outputs/run-state.json`（运行期状态机快照）和 `outputs/orchestration-plan.json`
+  （计划 DAG / 波次 / 关键路径），作业 3 画编排图和任务状态时直接读这两个文件，不用解析源码。
 
 ## 约定
 
