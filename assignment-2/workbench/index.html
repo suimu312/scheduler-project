@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>作业 2 · 编排工作台</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">A2</span>
+    <div>
+      <b>作业 2 · 编排工作台</b>
+      <small>设计规格 → 评审 → 任务分解 → 编排 → 智能体执行 → 集成 → 测试 → 成果</small>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <span id="conn" class="conn-dot"></span>
+    <span id="connText">连接中…</span>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar">
+    <section class="panel">
+      <h3>新建运行</h3>
+      <label for="spec">设计规格</label>
+      <select id="spec"></select>
+      <p class="hint" id="specHint">—</p>
+
+      <label>模型模式</label>
+      <div class="segmented" id="mode">
+        <button data-mode="auto" class="active">auto</button>
+        <button data-mode="offline">offline</button>
+        <button data-mode="live">live</button>
+      </div>
+
+      <label for="gates">人工确认点</label>
+      <input id="gates" placeholder="T1 / role:qa / all，可留空">
+      <p class="hint">留空表示不拦；填了会在对应任务完成后停下来等你点按钮。</p>
+
+      <label class="check"><input type="checkbox" id="dryRun"> 只生成计划（dry-run），先不执行</label>
+
+      <button id="start" class="primary">开始运行</button>
+      <button id="stop" class="ghost">停止当前运行</button>
+    </section>
+
+    <section class="panel">
+      <h3>历史运行</h3>
+      <ul id="runs" class="runs"><li class="muted">暂无</li></ul>
+    </section>
+
+    <section class="panel">
+      <h3>当前运行</h3>
+      <dl class="meta">
+        <dt>运行号</dt><dd id="mRun">—</dd>
+        <dt>规格</dt><dd id="mSpec">—</dd>
+        <dt>模式</dt><dd id="mMode">—</dd>
+        <dt>状态</dt><dd id="mStatus">—</dd>
+        <dt>退出码</dt><dd id="mExit">—</dd>
+      </dl>
+    </section>
+  </aside>
+
+  <main class="main">
+    <div class="stepper" id="stepper"></div>
+
+    <nav class="tabs" id="tabs">
+      <button data-tab="overview" class="active">概览</button>
+      <button data-tab="decompose">任务分解</button>
+      <button data-tab="graph">编排图</button>
+      <button data-tab="execute">执行状态</button>
+      <button data-tab="result">最终成果</button>
+      <button data-tab="logs">运行日志</button>
+    </nav>
+
+    <div class="tab-body">
+      <section id="tab-overview" class="tab active">
+        <div class="empty">选择一份设计规格，点「开始运行」。</div>
+      </section>
+      <section id="tab-decompose" class="tab"></section>
+      <section id="tab-graph" class="tab"></section>
+      <section id="tab-execute" class="tab"></section>
+      <section id="tab-result" class="tab"></section>
+      <section id="tab-logs" class="tab"><pre id="logBox" class="logs">（还没有日志）</pre></section>
+    </div>
+  </main>
+</div>
+
+<div id="gateModal" class="modal hidden">
+  <div class="modal-card">
+    <h2>人工确认点</h2>
+    <p id="gateText">任务已完成，等待你的决定。</p>
+    <textarea id="gateFeedback" rows="3" placeholder="驳回/重跑时填原因，会写进下一个任务的输入（可留空）"></textarea>
+    <div class="modal-actions">
+      <button class="ghost" data-action="retry">重跑</button>
+      <button class="danger" data-action="reject">驳回返工</button>
+      <button class="primary" data-action="approve">通过</button>
+    </div>
+  </div>
+</div>
+
+<div id="fileModal" class="modal hidden">
+  <div class="modal-card wide">
+    <div class="modal-head">
+      <h2 id="fileName">文件</h2>
+      <button class="ghost" id="fileClose">关闭</button>
+    </div>
+    <pre id="fileContent" class="code"></pre>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

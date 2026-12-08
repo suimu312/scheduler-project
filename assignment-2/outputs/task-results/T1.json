@@ -8,5 +8,7 @@
   "model": null,
   "mode": "offline",
   "feedback": "",
-  "summary": "dev 生成 1 个文件：todo.py"
+  "summary": "dev 生成 1 个文件：todo.py",
+  "attempts": 1,
+  "duration_s": 0.001
 }

@@ -121,21 +121,40 @@ class LLMClient:
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
 
-        req = urllib.request.Request(
-            f"{self.base_url}/chat/completions",
-            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {self.api_key}",
-            },
-            method="POST",
-        )
-        try:
+        request_headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {self.api_key}",
+        }
+
+        def post(body: dict[str, Any]) -> dict[str, Any]:
+            req = urllib.request.Request(
+                f"{self.base_url}/chat/completions",
+                data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+                headers=request_headers,
+                method="POST",
+            )
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                body = json.loads(resp.read().decode("utf-8"))
+                return json.loads(resp.read().decode("utf-8"))
+
+        try:
+            body = post(payload)
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")[:300]
-            raise RuntimeError(f"模型调用失败 HTTP {exc.code}: {detail}") from exc
+            # 有些 OpenAI 兼容服务（含部分千问版本）不认 response_format，
+            # 直接 400；这时去掉 JSON 模式再试一次，别让整个流程因为一个可选参数挂掉。
+            if json_mode and exc.code in (400, 404, 422):
+                payload.pop("response_format", None)
+                try:
+                    body = post(payload)
+                except urllib.error.HTTPError as retry_exc:
+                    retry_detail = retry_exc.read().decode("utf-8", errors="replace")[:300]
+                    raise RuntimeError(
+                        f"模型调用失败 HTTP {retry_exc.code}（去掉 JSON 模式后仍失败）：{retry_detail}"
+                    ) from retry_exc
+                except urllib.error.URLError as retry_exc:
+                    raise RuntimeError(f"模型调用失败（网络）：{retry_exc.reason}") from retry_exc
+            else:
+                raise RuntimeError(f"模型调用失败 HTTP {exc.code}: {detail}") from exc
         except urllib.error.URLError as exc:
             raise RuntimeError(f"模型调用失败（网络）：{exc.reason}") from exc
 

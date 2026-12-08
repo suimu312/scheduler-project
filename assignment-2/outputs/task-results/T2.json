@@ -2,11 +2,13 @@
   "task_id": "T2",
   "status": "done",
   "outputs": [
-    "test_t2.py"
+    "test_T2.py"
   ],
   "model_called": false,
   "model": null,
   "mode": "offline",
   "feedback": "",
-  "summary": "qa 生成 1 个文件：test_t2.py"
+  "summary": "qa 生成 1 个文件：test_T2.py",
+  "attempts": 1,
+  "duration_s": 0.001
 }

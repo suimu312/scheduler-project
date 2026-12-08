@@ -66,18 +66,26 @@ def test_project(project_dir: Path, output_dir: Path) -> dict[str, Any]:
         }
     )
 
-    # 2. 真实执行项目
+    # 2. 真实执行项目：优先 todo.py（待办示例），否则找第一个非测试的入口脚本
     entry = project_dir / "todo.py"
-    if entry.exists():
-        checks.append({"name": "run-project", **_run([sys.executable, str(entry), "list"], project_dir)})
+    if not entry.exists():
+        candidates = sorted(
+            path
+            for path in project_dir.glob("*.py")
+            if not path.name.lower().startswith("test_")
+        )
+        entry = candidates[0] if candidates else None
+    if entry is not None:
+        argv = [sys.executable, str(entry), "list"] if entry.name == "todo.py" else [sys.executable, str(entry), "--help"]
+        checks.append({"name": "run-project", **_run(argv, project_dir)})
     else:
         checks.append(
             {
                 "name": "run-project",
-                "cmd": "todo.py",
+                "cmd": "python <entry>",
                 "exit_code": -1,
                 "stdout": "",
-                "stderr": "未找到项目入口 todo.py",
+                "stderr": "未找到可运行的项目入口脚本",
             }
         )
 

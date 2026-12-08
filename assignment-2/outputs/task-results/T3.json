@@ -8,5 +8,7 @@
   "model": null,
   "mode": "offline",
   "feedback": "",
-  "summary": "reviewer 生成 1 个文件：README.md"
+  "summary": "reviewer 生成 1 个文件：README.md",
+  "attempts": 1,
+  "duration_s": 0.001
 }

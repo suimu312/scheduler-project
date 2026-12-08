@@ -35,6 +35,11 @@ class TodoTest(unittest.TestCase):
         self.assertTrue(todo.delete(item["id"]))
         self.assertEqual(todo.list_all(), [])
 
+    def test_missing_item(self) -> None:
+        """完成/删除不存在的 ID：返回空，不抛异常。"""
+        self.assertIsNone(todo.mark_done(999))
+        self.assertFalse(todo.delete(999))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,140 +1,350 @@
 # 作业 2：设计规格 → 编排执行 → 项目成果
 
-> **组内分工定稿：[分工文档.md](./分工文档.md)** —— 规划编排 / 执行交付两段切分、编排计划对接、接口字段骨架、双路径验收都在这里。
+> 组内分工定稿：[分工文档.md](./分工文档.md)　｜　跨组字段：[../docs/contract.md](../docs/contract.md)
 >
-> **完整演示流程：[流程说明.md](./流程说明.md)** —— 8 个独立阶段、6 类智能体、每阶段可观测可交互，入口 `src/pipeline.py`（原来的 `src/main.py` 精简入口保持不动）。
->
-> **可视化执行界面：[visual/](./visual/)** —— 真正在浏览器里驱动后端逐步执行，节点实时变色、人工门可决策、测试脚本可编辑重跑，不是静态看板。
+> 本组重点：**编排器真实实现**（DAG / 波次 / 关键路径 / 状态机 / 重试 / 超时 / 人工门），
+> 模型只提候选，调度决策全部由代码做。
 
-## 流程（从设计规格跑到最终成果，可独立运行）
-
-输入设计规格 → 规格评审 → 任务分解 → 编排器编排 → 各智能体分工执行（可交互）→ 集成 → 测试 → 执行项目 → 输出最终成果。
-
-## 独立性要求
-
-- **不依赖作业 1 也能跑**：`samples/design-specs/` 里自带一份成品设计规格，用它能从分解一路跑到出成果，演示时单独展示这一段。
-- **也能接作业 1 的产物**：作业 1 产出的 `outputs/design-spec.json` 放到约定位置后，本组直接读取接着跑。
-- 两种输入走同一个入口（`--spec <path>`），不写两套逻辑；换一份符合契约的别的成品规格，同样能跑出成果。
-
-## 分工思路：控制面 / 执行面分离
-
-**编排器是独立模块**，任务分解只让模型提候选计划、由程序做确定性校验，模型只是被调度的节点。两人按这条线切，一人管控制流，一人管执行流，中间用约定的任务信封对接，可并行开发。
-
-### 成员 A：控制面 —— 规格评审、任务分解、编排器
-
-负责文件：`src/main.py`、`src/review.py`、`src/decomposer.py`、`src/orchestrator.py`、`src/events.py`（`src/contracts.py` 两人共定）
-
-- **统一入口**：`src/main.py`，`--spec <path>` 指定输入规格；自带样例与作业 1 产物走同一条通路，字段缺失明确报错。
-- **规格评审**：`review.py` 按契约校验字段和验收点覆盖，产出 `outputs/review-report.json`；评审不通过就停下报错，不硬跑。
-- **任务分解**：`decomposer.py` 里模型只提候选任务，程序做确定性校验（uid 唯一、依赖存在、无环、需求全覆盖）；任务含 id、role、description、inputs、outputs、depends_on、acceptance、估算。
-- **编排器（本组重点交付物）**：`orchestrator.py` 真实实现 DAG 构建、拓扑分层与波次、状态机、并发闸门、超时重试、人工交互点（confirm / reject / retry）；编排结果落成 `outputs/orchestration-plan.json`。
-- **事件流**：`events.py` 追加写 `outputs/events.jsonl`，供作业 3 展示；交互反馈由编排器接收，执行侧收到反馈后重做。
-- **边界**：不写任何具体智能体的业务代码，不做集成测试，不改执行器。
-
-### 成员 B：执行面 —— 智能体执行、集成、测试、成果输出
-
-负责文件：`src/agents/`（`registry.py` + 各角色 handler）、`src/integrator.py`、`src/tester.py`、`samples/design-specs/`、`outputs/final-project/`
-
-- **角色执行器**：按角色注册 dev / qa / reviewer 等 handler，接收 A 下发的任务信封，调本地大模型生成真实项目代码到工作区。
-- **集成**：`integrator.py` 合并各智能体产出、对齐接口、处理冲突，产出 `outputs/integration-report.json`。
-- **测试**：`tester.py` 跑项目自带测试（pytest / unittest / node test），只看退出码，产出 `outputs/test-report.json`。
-- **成果输出**：可运行的项目 + 产物清单 + 测试报告，放 `outputs/final-project/`；并在 `samples/design-specs/` 准备一份自带成品规格用于独立演示。
-- **边界**：不改编排器状态机，只实现 A 定义的执行接口。
-
-## 对接契约（两人先一起定 `src/contracts.py`）
-
-1. **TaskEnvelope**：`{task_id, role, description, inputs, outputs, depends_on, acceptance, estimate}`
-2. **A → B**：编排器按 role 调用 `src/agents/registry.py` 里注册的 handler，传入任务信封。
-3. **B → A**：执行完写 `outputs/task-results/<task_id>.json`（状态、产出文件、模型调用记录），编排器据此推进状态。
-4. **事件**：双方都按规范追加写 `outputs/events.jsonl`；交互点由 A 提供 confirm / reject / retry，B 收到反馈后重做。
-5. 输入规格字段以 `../docs/contract.md` 为准。
-
-## 大模型接入
-
-两侧**可以接不同的模型**，都走 `shared/llm/` 同一个入口，只是配置不同：
-
-- **A 侧**（规格评审 / 任务分解）：读 `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL`。
-- **B 侧**（智能体执行 / 代码生成）：优先读 `LLM_EXEC_API_KEY` / `LLM_EXEC_BASE_URL` / `LLM_EXEC_MODEL`；没配则回退到 `LLM_*`，方便单人演示。
-
-千问（阿里云百炼）示例，写进仓库根 `.env`（已被 gitignore）：
-
-```env
-LLM_EXEC_API_KEY=sk-你的key
-LLM_EXEC_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
-LLM_EXEC_MODEL=qwen-plus
-```
-
-**两侧模式独立判定**：各自有 key 才走 live，互不当挡路。只有 B 侧 key 时，`--mode live` 会显示 `A侧规划=offline B侧执行=live`，照样能跑出真实生成的成果。
-
-live 模式下 B 侧由模型按任务信封**真实生成项目文件**。生成内容经过四道校验，任一不过就回退模板，保证集成后测试一定通过：
-
-1. Python 语法解析（`ast.parse`）；
-2. 契约函数齐全（`todo.py` 必须有 `add` / `list_all` / `mark_done` / `delete` / `main`，测试按这些名字调用）；
-3. 测试文件只能 import 真实存在的本地模块（`unittest.mock` 等标准库子模块放行），防止模型臆造模块名；
-4. 下游生成时把上游真实模块名写进提示词，减少接口漂移。
-
-`task-results/*.json` 记录 `model_called` / `model` / 是否回退，事件流同步留痕。所有 key 只从环境变量读取，不入库。
-
-## 推进顺序
-
-1. 两人先一起定 `src/contracts.py`：任务信封、执行结果、事件三个结构；
-2. A 写 review / decomposer / orchestrator / events，B 写 registry / 执行器 / integrator / tester，各自用 mock 对方模块自测；
-3. 联调跑通自带样例全链路；
-4. 换一份外部符合契约的规格再跑一次（独立性验收）；
-5. 补 README、`tests/` 和样例规格。
-
-## 怎么跑
-
-在仓库根目录执行：
+## 一条命令跑完
 
 ```bash
-# 独立跑：用自带样例规格
+# 独立跑：自带成品设计规格 → 最终可运行项目
 python assignment-2/src/main.py
 
-# 联合跑：读作业 1 产物
+# 只看前半段（评审 → 分解 → 编排计划），不执行任务
+python assignment-2/src/main.py --dry-run
+
+# 换一份别的设计规格（独立性验收）
+python assignment-2/src/main.py --spec assignment-2/samples/design-specs/wordcount-cli.json
+
+# 联合跑：接作业 1 的产物
 python assignment-2/src/main.py --spec assignment-1/outputs/design-spec.json
 
-# 真实模型：B 侧配 LLM_EXEC_* 即可，A 侧无 key 会自动离线，不挡路
-python assignment-2/src/main.py --mode live
+# 演示人工门：T1 完成后停下来问 通过 / 驳回返工 / 重跑
+python assignment-2/src/main.py --interactive --gates T1
 ```
 
-- 自带样例规格：`samples/design-specs/todo-cli.json`
-- 产物输出：`outputs/`（评审报告、编排计划、任务结果、集成报告、测试报告，以及可运行的 `final-project/`）
+产物全部落在 `assignment-2/outputs/`，用 `--output-dir` 可以指到别处（多次运行互不覆盖）。
 
-### 可视化执行界面（真正跑起来给人看）
+## 可视化工作台（演示主入口）
+
+```bash
+python assignment-2/workbench/server.py --open      # 默认 http://127.0.0.1:8765
+python assignment-2/workbench/server.py --port 9000
+```
+
+浏览器里能做的事：
+
+- 选设计规格（自带样例 / 作业 1 产出的 `design-spec.json`，有就自动出现在下拉框）→ 选 `auto / offline / live` → 填人工确认点 → 开始运行；
+- 顶部八步流水线实时变绿：规格读入 → 评审 → 任务分解 → 编排计划 → 智能体执行 → 集成 → 测试 → 成果；
+- **任务分解页**：需求 → 任务的覆盖矩阵、任务表（规格引用 / 依赖 / 产出 / 工作量）、候选来源（`llm` 还是 `rule`）；
+- **编排图页**：按波次画的 DAG，关键路径红框；节点可拖动改布局，点节点可改角色/产出/验收/依赖，增删任务；改完点「校验计划」再点「按此计划运行」，会用 `--plan` 直接执行调整后的计划（不重新分解）；
+- **执行页**：每个任务的状态 / 尝试次数 / 耗时 / 人工门结果；人工门弹出时可以直接 通过 / 驳回返工 / 重跑；
+- **成果页**：最终文件列表（点开看源码）、测试明细与退出码、现场复现命令；
+- **日志页**：和命令行完全一致的输出。
+
+> 工作台只是 `src/main.py` 的壳：它起子进程跑同一条命令，按钮通过 stdin 写回 `y / n / r`，
+> 调度、重试、状态机仍然只在 `orchestrator.py` 里。页面上所有数据都来自 `outputs/workbench/<run_id>/` 的 JSON，
+> 作业 3 可以直接复用，不需要抓页面。
+
+### 另一个执行界面：`visual/`（测试脚本可编辑重跑）
 
 ```bash
 python assignment-2/visual/server.py --port 8765
 ```
 
-浏览器打开 `http://127.0.0.1:8765`。这个界面不是把跑完的结果贴上去，而是**在页面上点「运行」后由后端真实驱动 `src/` 里的模块逐步执行**：
+浏览器打开 `http://127.0.0.1:8765`。这是另一套可视化入口，直接驱动 `src/pipeline.py` 的八阶段引擎，
+侧重点和上面的工作台不同：
 
-- **流程图实时推进**：8 个阶段节点按 `pending → running → done` 变色，任务按波次逐个亮起，能看到 `running` 中间态；
-- **每步可观测**：点节点看产物、耗时、决策、模型调用；事件流按类型过滤和搜索；
-- **每步可交互**：人工门支持批准 / 驳回 / 重试 / 跳过，还能单步执行；
-- **规格可编辑**：选样例或直接改 JSON，应用配置后按新规格跑；
-- **测试环节可改可重跑**：在页面里直接编辑测试脚本，保存后重跑测试并留痕；
-- **模式切换**：`offline` 用确定性模板，`live` 调 B 侧配置的模型真实生成项目代码。
+- 流程图按 `pending → running → done` 实时变色，任务逐波次亮起，能看到 `running` 中间态；
+- 每个阶段有人工门，可批准 / 驳回 / 重试 / 跳过，也能单步执行；
+- 设计规格可直接在页面里切换或修改 JSON；
+- **测试环节可改可重跑**：页面里编辑测试脚本，保存后重跑并留痕；
+- 产物默认落 `outputs/web-demo/`，可用 `--output-dir` 改；每次「应用配置」会清理上一轮残留，避免连续演示误判集成冲突。
 
-产物默认写到 `assignment-2/outputs/web-demo/`，可用 `--output-dir` 改。每次「应用配置」会清理上一轮残留，避免连续演示时把旧文件误判成集成冲突。
+两套界面并存，演示时任选一套即可；详细流程见 [流程说明.md](./流程说明.md)。
 
-## 测试
+## 独立性要求（演示重点）
+
+- **不依赖作业 1**：`samples/design-specs/todo-cli.json` 是一份完整成品规格，从评审一路跑到最终项目；
+- **换规格也能跑**：`wordcount-cli.json` 是另一份不同领域的规格，同一入口、同一套代码跑到底；
+- **也能接作业 1**：`--spec assignment-1/outputs/design-spec.json`，只是输入路径不同，没有第二条代码路径；
+- 组间只读契约文件，不读对方源码。
+
+---
+
+## 一、流程与产物
+
+| # | 阶段 | 负责 | 代码 | 产物 |
+|---|---|---|---|---|
+| 1 | 读入规格 + 校验字段 | A | `src/review.py` `load_spec` | —— |
+| 2 | 规格评审（规则 + 模型） | A | `src/review.py` | `outputs/review-report.json` |
+| 3 | 任务分解（候选 + 确定性校验） | A | `src/decomposer.py` | `outputs/task-list.json` |
+| 4 | 编排（DAG / 波次 / 关键路径 / 策略） | A | `src/orchestrator.py` | `outputs/orchestration-plan.json` `.md` |
+| 5 | 按计划派发 + 状态机 + 人工门 | A 调度 / B 执行 | `src/orchestrator.py` `src/agents/` | `outputs/task-results/*.json`、`run-state.json`、`events.jsonl` |
+| 6 | 集成 | B | `src/integrator.py` | `outputs/integration-report.json` |
+| 7 | 测试 + 干净环境复验 | B | `src/tester.py` | `outputs/test-report.json` |
+| 8 | 最终成果 | B | —— | `outputs/final-project/` |
+
+事件流 `outputs/events.jsonl` 每一行都带 `run_id` / `seq` / `task_id` / `wave` / `attempt` / `status`，
+作业 3 可以直接按 run 回放。
+
+---
+
+## 二、A 侧怎么实现的
+
+### 1. 规格评审 `src/review.py`
+
+两道评审叠在一起，**规则负责门禁、模型负责发现问题**：
+
+- **规则评审（永远执行）**：必填字段、REQ 编号唯一且可追溯、验收标准是否可验证、
+  规格自带任务的依赖是否合法（成环会报出具体环路径）。评分 = 完整性 0.4 + 可追溯 0.3 + 可验收 0.3。
+- **模型评审（live 模式）**：让模型以评审员身份输出 `{conclusion, gaps, ambiguities, non_acceptable, suggestions}`，
+  和规则发现合并；模型输出不合法就只保留规则评审，不阻塞流程。
+
+结论分三档：
+
+| 结论 | 触发条件 | main 的行为 |
+|---|---|---|
+| `no-go` | 规则发现硬缺口（缺字段、编号重复、依赖非法…） | 打印缺口，返回 2 停下 |
+| `go-with-risks` | 规则通过，但模型提了风险 | 继续跑，风险写进报告和事件流 |
+| `go` | 两边都没意见 | 继续跑 |
+
+> 为什么默认不让模型的 no-go 直接拦流程：**门禁必须确定性、可复现**，模型只负责「发现问题」，
+> 全部意见记在 `risks` / `findings` 里供人判断。想按模型意见严格拦截就加 `--strict-review`。
+> 实测千问会把「没写细、建议加字段」也归到 gaps，所以提示词里还专门区分了「阻塞项」和「建议」。
+
+`review-report.json` 字段：`conclusion`、`model_conclusion`、`risks`、`gaps`、`scores`、
+`findings[{code,severity,message,ref}]`，作业 3 可以直接画评分和问题清单。
+
+### 2. 任务分解 `src/decomposer.py`
+
+**模型只提候选，程序做裁决。** live 模式让模型出 `{"tasks":[...]}`，
+解析失败或校验不过就把错误回喂给模型改一版（最多两版），还不行就退回规则分解。
+
+确定性校验（`validate_tasks`）八条，任何一条不过都不允许进编排器：
+
+1. 任务号唯一；
+2. **任务粒度合理**：不超过 `max(4, 2×需求条数)`，一条需求最多拆两个任务；
+3. **产出文件不冲突**：两个任务不能写同一个文件（否则集成阶段互相覆盖）；
+4. 依赖的任务必须存在；
+5. 依赖不能成环，报错要给具体环路径（如 `T3→T5→T3`）；
+6. 每个任务有 `spec_ref` 且能追溯到规格里的需求条目；
+7. **每条需求至少被一个任务覆盖**（覆盖矩阵见 `task-list.json`）；
+8. 任务有描述、有角色、有产出文件，数量在 `[1, 15]` 内。
+
+**显式计划优先**：如果设计规格里已经写了 `tasks`（作业 1 的产物可能带），规则分解先按它拆，缺的需求再自动补任务，覆盖矩阵仍然完整。\n\n规则分解的依赖不是简单串行：dev 任务并行排在第一波，qa / reviewer 依赖全部 dev 任务收口，
+所以 3 条需求的样例会排出 `W1: T1` / `W2: T2 ∥ T3` 两波，而不是三波串行——并行度是排出来的，不是写死的。
+live 模式提示词里也明确要求「只写真实依赖，qa/reviewer 依赖 dev 即可，不要串成一条链」。
+
+### 3. 编排器 `src/orchestrator.py`（本组重点）
+
+**规划期**（`build_plan`）：
+
+- `depends_on` → DAG → Kahn 拓扑分层 → 波次（同波可并行）；
+- 按 `estimate` 加权算**关键路径**，并给出 `max_parallel`、`parallel_gain = 总工作量 / 关键路径`；
+- 策略可配置：`max_retry / retry_backoff_s / timeout_s / max_parallel / on_failure / human_gates / final_gate`；
+- 落盘 `orchestration-plan.json`（机器读）+ `orchestration-plan.md`（人看：波次表 + mermaid 图）。
+
+`validate_plan` 再查一遍：任务号唯一、依赖存在、无环、波次覆盖且不违反依赖、
+关键路径每一步都真的是一条依赖边。计划不合格 main 返回 3。
+
+**运行期**（`run_plan`）：
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending
+    pending --> ready: 依赖全部 done
+    ready --> running: 派发给执行器
+    running --> done: done
+    running --> failed: failed / 异常 / 超时
+    failed --> retrying: attempts ≤ max_retry
+    retrying --> running: 带 feedback 重跑
+    done --> needs_human: 命中 human_gates
+    needs_human --> done: 通过
+    needs_human --> rejected: 驳回
+    rejected --> running: 返工（默认 1 次）
+    rejected --> blocked: 返工次数用尽
+    pending --> skipped: 上游失败
+```
+
+- **并发**：同一波次按 `max_parallel` 分组并发执行，用 daemon 线程，超时不会拖住进程退出；
+- **超时**：单任务 `timeout_s` 到点标记失败并进入重试；
+- **重试**：`max_retry` 次，失败原因写进下一次的 `TaskEnvelope.inputs.feedback`；
+- **失败传播**：`on_failure=continue` 时只把依赖它的下游任务标 `skipped`；`abort` 时整轮中止；
+- **人工门**：`human_gates` 命中任务号 / `role:qa` / `all` 时停下等人，
+  支持 `approve / reject（返工一次后再问）/ retry`；`--interactive` 走终端交互，`--auto` 自动通过并留痕；
+- **断点状态**：每次状态变化都原子写 `run-state.json`（任务状态、尝试次数、耗时、门结果、计数），
+  作业 3 可以直接渲染进度；进程被杀掉后状态仍在，能看出卡在哪个任务。
+
+### 4. 事件流 `src/events.py`
+
+在 `shared/observability/EventLog` 上加 `run_id`、`seq` 和结构化扩展字段，
+仍然是 JSON Lines、只追加不覆盖，旧事件（没有 run_id）也能正常读。
+
+---
+
+## 三、B 侧（执行与交付）
+
+- `src/agents/registry.py`：按 role 注册 dev / qa / reviewer handler，接 `TaskEnvelope` 产出真实文件；
+  live 模式由模型按信封生成，带语法、契约函数、import 引用四道校验，不过就回退模板；
+- `src/integrator.py`：合并产出、记录缺失与冲突；
+- `src/tester.py`：跑 `unittest discover`、真实执行入口、复制到临时目录做干净环境复验，只看退出码。
+
+B 侧细节以 `src/agents/registry.py` 文件头注释为准。
+
+---
+
+## 四、接口契约（A ↔ B）
+
+字段定义在 `src/contracts.py`，双方只认这里：
+
+| 结构 | 方向 | 关键字段 |
+|---|---|---|
+| `TaskEnvelope` | A → B | `task_id / role / description / inputs / outputs / depends_on / acceptance / spec_ref / estimate` |
+| `TaskResult` | B → A | `task_id / status(done,failed,needs_human) / outputs / model_called / model / mode / feedback / summary` |
+| `OrchestrationPlan` | A → 所有人 | `tasks / dag / waves / critical_path / policies / edges / metrics / run_id` |
+| `run-state.json` | A 落盘 | 每个任务的 `status / attempts / duration_s / gate_action` + 全局 `counters` |
+
+`TaskEnvelope.inputs.feedback` 是驳回/重试时传给执行侧的人类反馈，B 侧不用改接口就能收到。
+
+---
+
+## 五、大模型接入
+
+分工文档第 6 节要求「至少一人接，推荐两人都接」：**A 接规划/评审模型，B 接执行/编码模型**。
+两侧都走 `shared/llm/` 同一个封装，只是环境变量不同：
+
+| 侧 | 用途 | 环境变量 | 没配时 |
+|---|---|---|---|
+| A | 规格评审、任务分解 | `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` | 自动 `offline`，走规则评审 + 规则分解 |
+| B | 智能体执行、代码生成 | `LLM_EXEC_API_KEY` / `LLM_EXEC_BASE_URL` / `LLM_EXEC_MODEL` | 回退到 `LLM_*`，仍然没有就 `offline` 用模板 |
+
+### 接千问（阿里云百炼）三步
+
+1. 打开 [百炼控制台](https://bailian.console.aliyun.com/) → 开通 → 「API-KEY」页创建一个 key；
+2. 在仓库根目录新建 `.env`（已被 `.gitignore` 排除，**不要提交**），内容：
+
+```env
+# A 侧：规格评审 / 任务分解
+LLM_API_KEY=sk-你的key
+LLM_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+LLM_MODEL=qwen-plus
+
+# B 侧：代码生成（与 A 用不同模型也可以，比如 qwen-turbo）
+LLM_EXEC_API_KEY=sk-你的key
+LLM_EXEC_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+LLM_EXEC_MODEL=qwen-plus
+```
+
+3. 自检（不装第三方包，只看配置和连通性）：
+
+```bash
+python assignment-2/tools/check_llm.py          # 两侧都测
+python assignment-2/tools/check_llm.py --json   # 顺带测 JSON 模式（评审/分解要用）
+```
+
+> 免费额度：百炼新用户按模型发放免费 token（常见是每个模型 100 万，**有效期 90 天**，
+> 从开通/模型发布起算），具体以控制台「模型用量 → 免费额度」为准。
+> 我们一次全链路大约几千 token，演练几十次也用不完。
+
+### 怎么确认「真的调到了模型」
+
+跑 `python assignment-2/src/main.py --mode live`，看三个地方：
+
+1. 终端第一行：`A侧规划=live  B侧执行=live`；
+2. `outputs/review-report.json`：`reviewer` 变成 `rules+llm`、`model_called: true`、`model` 是真实模型名；
+3. `outputs/task-list.json`：`source` 是 `llm`（不是 `rule`），`outputs/task-results/*.json` 里 `model_called: true`。
+
+### 模型不给力时会怎样（答辩要能说清）
+
+- 评审模型输出不是合法 JSON / 调用失败 → `review-report.json` 里 `mode` 会老实写 `offline`，
+  `findings` 里有一条 `llm_unavailable`，流程退回规则评审继续；
+- 分解模型连续两版没通过六条校验 → `task-list.json` 的 `source` 写成 `rule（模型连续两版未通过校验，回退规则分解）`，
+  不会把坏计划塞进编排器；
+- 也就是说：**模型是增强项，不是单点故障**。这也是分工文档「至少一人接」能成立的原因。
+
+
+---
+
+## 六、命令清单
+
+| 命令 | 用途 |
+|---|---|
+| `python assignment-2/src/main.py` | 自带样例全链路（默认 `--mode auto`） |
+| `--spec <path>` | 指定规格（作业 1 产物 / 外部团队的规格） |
+| `--plan <path>` | 跳过评审/分解，直接执行一份（人工调整过的）编排计划 |
+| `--dry-run` | 只跑评审 + 分解 + 编排，产出计划就停 |
+| `--mode live\|offline\|auto` | 模型模式，两侧独立判定 |
+| `--interactive` | 人工门改终端交互（演示用） |
+| `--strict-review` | 模型判 no-go 时也拦流程（默认模型意见只记风险） |
+| `--gates T1,role:qa,all` | 配置人工确认点 |
+| `--final-gate` | 全部任务完成后、集成之前再加一道验收门 |
+| `--max-retry N` / `--max-parallel N` / `--timeout S` | 覆盖调度策略 |
+| `--policy policy.json` | 策略文件（字段同 `policies`） |
+| `--fresh` | 清空**本次运行**的产物再跑（同级的历史 run 目录保留，演示证据不会丢） |
+| `--debug-task "T1=fail:1,T2=fail:always,T3=slow:3"` | 仅演示/自测：注入失败或延迟，用来稳定复现重试 / 跳过 / 超时 |
+
+> ⚠️ `--fresh` 会删掉目标目录里上次运行的 `final-project`、`test-report.json` 等产物（命令行会打印清理清单）。
+> 演示 live 时请用 `--output-dir outputs/run-live`，**不要对默认的 `outputs/` 加 `--fresh`**，
+> 否则标准离线产物会被清空、只剩一份 dry-run 结果。
+
+---
+
+## 七、演示脚本（约 5 分钟）
+
+1. **看计划**：`--dry-run`，投屏 `orchestration-plan.md` 的波次表和 mermaid 图，说明 3 个任务排成 2 波、关键路径 T1→T2；
+2. **跑全链路**：`python assignment-2/src/main.py`，展示评审 go → 分解 → 执行 → 集成 → 测试 → `final-project`；
+3. **人工门**：`--interactive --gates T1`，故意驳回一次再通过，展示 `run-state.json` 里 `attempts=2`、`gate_action=approve`；
+4. **失败与重试**：`--debug-task "T1=fail:always"`，展示 T2/T3 被标 `skipped`、进程返回 4 而不是静默成功；
+5. **换规格**：`--spec samples/design-specs/wordcount-cli.json --output-dir outputs/run-wordcount`，证明入口不认死规格；
+6. **真实模型（可选）**：`--mode live --output-dir outputs/run-live --fresh`，对比 `outputs/run-live/` 与离线 `outputs/`：
+   `review-report.json` 的 `reviewer=rules+llm`、`model_called=true`、`risks` 非空，
+   `task-list.json` 的 `source=llm`——模型提的任务和规则拆的不一样，但都过同一套校验。
+
+---
+
+## 八、测试
 
 ```bash
 python -m unittest discover -s assignment-2/tests -p "test_*.py" -v
 ```
 
-覆盖契约、评审、分解、编排、B 侧执行器（真实生成 / 代码块清洗 / 契约函数校验 / 接口漂移回退 / import 校验 / 配置独立）、A/B 模式独立判定，以及三条端到端路径：自带样例独立跑、外部规格跑、作业 1 产物联合跑。
+45 个用例，覆盖：
 
-## 验收标准
+- 契约结构往返；
+- 评审：go / go-with-risks / no-go、REQ 编号缺失 / 重复、模型意见默认只记风险、`--strict-review` 时才拦、
+  模型没响应时回退规则并如实标 offline；
+- 分解：规则依赖与波次、产出文件从需求文本提取、覆盖矩阵、未覆盖需求报错、粒度上限与产出冲突、
+  模型输出不合法回退规则；
+- 编排计划：拓扑波次、加权关键路径、边与指标、波次违反依赖、成环路径、任务号重复；
+- 运行期：失败重试后成功、失败跳过下游、超时标记失败、人工门驳回返工后再通过、needs_human 自动放行、run-state 落盘；
+- 入口：`--dry-run` 不执行、no-go 退出码 2、第二份规格端到端跑通；
+- B 侧：真实生成 / 代码块清洗 / 契约函数校验 / import 校验 / 配置独立；
+- 三条端到端路径：自带样例、换规格、作业 1 产物。
 
-- 用自带样例能独立跑出完整、可运行的项目成果；
-- 换一份符合契约的其他设计规格，同样能跑出成果；
-- 编排计划可查看，任务依赖与顺序在代码和产物中都能体现；
-- 智能体执行流程完整可交互，集成与测试有报告；
-- 最终成果是能真实执行的项目，不只是一份说明文档。
+---
 
-## 说明
+## 九、验收对照
 
-- 编排器是本组重点：任务怎么分解、谁先谁后、依赖怎么接，要在代码里体现出来，不能只写在文档里。
-- 本组不读作业 1、作业 3 的源码；组间只通过契约文件对接。
+| 规范要求 | 本组实现 |
+|---|---|
+| 一条命令从规格跑到成果 | `src/main.py` 唯一入口 |
+| 换一份别的规格也能跑 | `wordcount-cli.json` + 同一入口 |
+| 编排产物可查看，依赖与顺序在代码和产物里都有 | DAG / waves / critical_path / edges / metrics + `orchestration-plan.md` |
+| 智能体流程完整可交互 | 状态机 + `--interactive` 人工门（通过 / 驳回返工 / 重跑） |
+| 失败重试、超时、人工确认点可配置 | `policies` + `--policy` / 命令行覆盖 |
+| 集成与测试有报告 | `integration-report.json` / `test-report.json` |
+| 最终成果能真实执行 | `final-project/`（unittest + 真实执行 + 干净环境复验） |
+| 运行记录可被作业 3 展示 | `events.jsonl`（run_id/seq/结构化字段）+ `run-state.json` |
+
+---
+
+## 十、已知限制（答辩时主动说，比被问出来好）
+
+1. **离线模式是确定性骨架**：没有 key 时，非待办项目由模板生成可运行骨架（`--help`、`--json`、冒烟测试都能过），
+   但业务逻辑要等 live 模式由模型真实生成；离线模式的价值是让全链路可复现、可答辩、不依赖网络。
+2. **超时是「标记失败」而不是「杀掉线程」**：Python 线程杀不掉，超时后任务线程可能还在后台收尾；
+   真实工程里应该用子进程或可中断的执行器，这里为了不引入额外依赖做了简化。
+3. **关键路径用 estimate 近似**：不是真实耗时，规划期还没有历史数据，用工作量点数代替。
+4. **并发收益在离线模式下看不出来**：任务都是毫秒级，`--debug-task T1=slow:2` 可以人工放大差异。
