@@ -1,0 +1,17 @@
+{
+  "spec_id": "A2-DEMO-TODO",
+  "title": "命令行待办清单",
+  "goal": "实现一个可在命令行增删改查并用 JSON 文件持久化的待办工具",
+  "requirements": [
+    "REQ-1 实现核心模块 todo.py 待办工具，支持 add/list/done/delete 四个命令并持久化到 JSON 文件",
+    "REQ-2 编写自动化测试 test_T2.py，覆盖添加、列表、完成、删除的完整流程",
+    "REQ-3 编写使用说明 README.md，包含命令行用法与测试命令"
+  ],
+  "tasks": [],
+  "acceptance": [
+    "python todo.py add 写报告 能添加一条待办",
+    "python todo.py list 能列出所有待办",
+    "python -m unittest discover 全部通过",
+    "复制项目到干净目录后仍可运行"
+  ]
+}

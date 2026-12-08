@@ -1,0 +1,90 @@
+{
+  "spec_id": "A2-DEMO-TODO",
+  "tasks": [
+    {
+      "task_id": "T1",
+      "role": "dev",
+      "description": "REQ-1 实现核心模块 todo.py 待办工具，支持 add/list/done/delete 四个命令并持久化到 JSON 文件",
+      "inputs": {
+        "spec_id": "A2-DEMO-TODO",
+        "spec_ref": "REQ-1"
+      },
+      "outputs": [
+        "todo.py"
+      ],
+      "depends_on": [],
+      "acceptance": [
+        "满足 REQ-1 对应的需求条目"
+      ],
+      "spec_ref": "REQ-1"
+    },
+    {
+      "task_id": "T2",
+      "role": "qa",
+      "description": "REQ-2 编写自动化测试 test_T2.py，覆盖添加、列表、完成、删除的完整流程",
+      "inputs": {
+        "spec_id": "A2-DEMO-TODO",
+        "spec_ref": "REQ-2"
+      },
+      "outputs": [
+        "test_t2.py"
+      ],
+      "depends_on": [
+        "T1"
+      ],
+      "acceptance": [
+        "满足 REQ-2 对应的需求条目"
+      ],
+      "spec_ref": "REQ-2"
+    },
+    {
+      "task_id": "T3",
+      "role": "reviewer",
+      "description": "REQ-3 编写使用说明 README.md，包含命令行用法与测试命令",
+      "inputs": {
+        "spec_id": "A2-DEMO-TODO",
+        "spec_ref": "REQ-3"
+      },
+      "outputs": [
+        "README.md"
+      ],
+      "depends_on": [
+        "T2"
+      ],
+      "acceptance": [
+        "满足 REQ-3 对应的需求条目"
+      ],
+      "spec_ref": "REQ-3"
+    }
+  ],
+  "dag": {
+    "T1": [],
+    "T2": [
+      "T1"
+    ],
+    "T3": [
+      "T2"
+    ]
+  },
+  "waves": [
+    [
+      "T1"
+    ],
+    [
+      "T2"
+    ],
+    [
+      "T3"
+    ]
+  ],
+  "critical_path": [
+    "T1",
+    "T2",
+    "T3"
+  ],
+  "policies": {
+    "max_retry": 1,
+    "timeout_s": 900,
+    "human_gates": []
+  }
+}

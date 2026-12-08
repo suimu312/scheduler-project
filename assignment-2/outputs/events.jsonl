@@ -1,0 +1,24 @@
+{"ts": "2026-12-08T14:19:06+08:00", "stage": "review", "actor": "A2-DEMO-TODO", "action": "规格评审", "result": "规格完整，可进入任务拆解", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T14:19:06+08:00", "stage": "decompose", "actor": "A2-DEMO-TODO", "action": "任务分解", "result": "生成 3 个任务", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T14:19:06+08:00", "stage": "orchestrate", "actor": "planner", "action": "生成编排计划", "result": "波次=3 关键路径=T1→T2→T3", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T14:19:06+08:00", "stage": "orchestrate", "actor": "wave-1", "action": "开始波次", "result": "T1", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T14:19:06+08:00", "stage": "execute", "actor": "T1", "action": "dev 执行任务", "result": "done：dev 生成 1 个文件：todo.py", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T14:19:06+08:00", "stage": "orchestrate", "actor": "wave-2", "action": "开始波次", "result": "T2", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T14:19:06+08:00", "stage": "execute", "actor": "T2", "action": "qa 执行任务", "result": "done：qa 生成 1 个文件：test_t2.py", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T14:19:06+08:00", "stage": "orchestrate", "actor": "wave-3", "action": "开始波次", "result": "T3", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T14:19:06+08:00", "stage": "execute", "actor": "T3", "action": "reviewer 执行任务", "result": "done：reviewer 生成 1 个文件：README.md", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T14:19:06+08:00", "stage": "orchestrate", "actor": "orchestrator", "action": "全部波次结束", "result": "关键路径 T1→T2→T3；共 3 个任务", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T14:19:06+08:00", "stage": "integrate", "actor": "integrator", "action": "集成产出", "result": "集成 3 个文件，缺失 0，冲突 0", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T14:19:06+08:00", "stage": "test", "actor": "tester", "action": "自动化测试与复验", "result": "3 项检查全部通过", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T14:19:29+08:00", "stage": "review", "actor": "A2-DEMO-TODO", "action": "规格评审", "result": "规格完整，可进入任务拆解", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T14:19:29+08:00", "stage": "decompose", "actor": "A2-DEMO-TODO", "action": "任务分解", "result": "生成 3 个任务", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T14:19:29+08:00", "stage": "orchestrate", "actor": "planner", "action": "生成编排计划", "result": "波次=3 关键路径=T1→T2→T3", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T14:19:29+08:00", "stage": "orchestrate", "actor": "wave-1", "action": "开始波次", "result": "T1", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T14:19:29+08:00", "stage": "execute", "actor": "T1", "action": "dev 执行任务", "result": "done：dev 生成 1 个文件：todo.py", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T14:19:29+08:00", "stage": "orchestrate", "actor": "wave-2", "action": "开始波次", "result": "T2", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T14:19:29+08:00", "stage": "execute", "actor": "T2", "action": "qa 执行任务", "result": "done：qa 生成 1 个文件：test_t2.py", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T14:19:29+08:00", "stage": "orchestrate", "actor": "wave-3", "action": "开始波次", "result": "T3", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T14:19:29+08:00", "stage": "execute", "actor": "T3", "action": "reviewer 执行任务", "result": "done：reviewer 生成 1 个文件：README.md", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T14:19:29+08:00", "stage": "orchestrate", "actor": "orchestrator", "action": "全部波次结束", "result": "关键路径 T1→T2→T3；共 3 个任务", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T14:19:29+08:00", "stage": "integrate", "actor": "integrator", "action": "集成产出", "result": "集成 3 个文件，缺失 0，冲突 1", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T14:19:30+08:00", "stage": "test", "actor": "tester", "action": "自动化测试与复验", "result": "3 项检查全部通过", "model_called": false, "model": null, "mode": "offline"}
