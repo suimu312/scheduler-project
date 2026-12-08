@@ -246,6 +246,10 @@ python assignment-2/tools/check_llm.py --json   # 顺带测 JSON 模式（评审
 | `--fresh` | 清空**本次运行**的产物再跑（同级的历史 run 目录保留，演示证据不会丢） |
 | `--debug-task "T1=fail:1,T2=fail:always,T3=slow:3"` | 仅演示/自测：注入失败或延迟，用来稳定复现重试 / 跳过 / 超时 |
 
+> ⚠️ `--fresh` 会删掉目标目录里上次运行的 `final-project`、`test-report.json` 等产物（命令行会打印清理清单）。
+> 演示 live 时请用 `--output-dir outputs/run-live`，**不要对默认的 `outputs/` 加 `--fresh`**，
+> 否则标准离线产物会被清空、只剩一份 dry-run 结果。
+
 ---
 
 ## 七、演示脚本（约 5 分钟）
@@ -255,7 +259,7 @@ python assignment-2/tools/check_llm.py --json   # 顺带测 JSON 模式（评审
 3. **人工门**：`--interactive --gates T1`，故意驳回一次再通过，展示 `run-state.json` 里 `attempts=2`、`gate_action=approve`；
 4. **失败与重试**：`--debug-task "T1=fail:always"`，展示 T2/T3 被标 `skipped`、进程返回 4 而不是静默成功；
 5. **换规格**：`--spec samples/design-specs/wordcount-cli.json --output-dir outputs/run-wordcount`，证明入口不认死规格；
-6. **真实模型（可选）**：`--mode live --fresh`，对比 `outputs/run-live/` 与离线 `outputs/`：
+6. **真实模型（可选）**：`--mode live --output-dir outputs/run-live --fresh`，对比 `outputs/run-live/` 与离线 `outputs/`：
    `review-report.json` 的 `reviewer=rules+llm`、`model_called=true`、`risks` 非空，
    `task-list.json` 的 `source=llm`——模型提的任务和规则拆的不一样，但都过同一套校验。
 

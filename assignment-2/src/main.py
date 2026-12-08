@@ -65,12 +65,17 @@ RUN_ARTIFACTS = (
 
 
 def _clean_run_artifacts(output_dir: Path) -> None:
+    removed: list[str] = []
     for name in RUN_ARTIFACTS:
         target = output_dir / name
         if target.is_dir():
             shutil.rmtree(target)
+            removed.append(name + "/")
         elif target.exists():
             target.unlink()
+            removed.append(name)
+    if removed:
+        print(f"[fresh] 已清理上次运行产物：{', '.join(removed)}")
 
 
 def _resolve_modes(arg: str) -> tuple[str, str]:
@@ -328,12 +333,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[3/6] 任务分解失败：{exc}")
         return 3
     write_task_list(tasks, spec, output_dir, source=source)
+    used_decompose_model = None
+    if planning_mode == "live" and source.startswith("llm"):
+        used_decompose_model = os.getenv("LLM_MODEL") or os.getenv("OPENAI_MODEL") or "live-model"
     event_log.emit(
         "decompose",
         str(spec.get("spec_id", "")),
         "任务分解",
         f"生成 {len(tasks)} 个任务（候选来源：{source}）",
-        model_called=planning_mode == "live" and source.startswith("llm"),
+        model_called=bool(used_decompose_model),
+        model=used_decompose_model,
         mode=planning_mode,
     )
     print(f"[3/6] 任务分解：{', '.join(f'{t.task_id}({t.role})' for t in tasks)}　来源={source}")
