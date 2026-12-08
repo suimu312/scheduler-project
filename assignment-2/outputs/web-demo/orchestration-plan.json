@@ -1,0 +1,150 @@
+{
+  "spec_id": "A2-FLOW-TODO",
+  "tasks": [
+    {
+      "task_id": "A1",
+      "role": "analyst",
+      "description": "梳理需求边界与验收口径，产出 analysis.md",
+      "inputs": {},
+      "outputs": [
+        "analysis.md"
+      ],
+      "depends_on": [],
+      "acceptance": [
+        "覆盖全部 REQ 条目"
+      ],
+      "spec_ref": "REQ-1"
+    },
+    {
+      "task_id": "A2",
+      "role": "architect",
+      "description": "设计模块划分、数据持久化与接口约定，产出 architecture.md",
+      "inputs": {},
+      "outputs": [
+        "architecture.md"
+      ],
+      "depends_on": [
+        "A1"
+      ],
+      "acceptance": [
+        "说明模块边界与数据格式"
+      ],
+      "spec_ref": "REQ-2"
+    },
+    {
+      "task_id": "A3",
+      "role": "coder",
+      "description": "实现 todo.py，支持 add/list/done/delete 并持久化到 JSON",
+      "inputs": {},
+      "outputs": [
+        "todo.py"
+      ],
+      "depends_on": [
+        "A2"
+      ],
+      "acceptance": [
+        "四个命令可执行",
+        "数据持久化"
+      ],
+      "spec_ref": "REQ-3"
+    },
+    {
+      "task_id": "A4",
+      "role": "test-engineer",
+      "description": "编写自动化测试，覆盖添加、列表、完成、删除流程",
+      "inputs": {},
+      "outputs": [
+        "test_T4.py"
+      ],
+      "depends_on": [
+        "A3"
+      ],
+      "acceptance": [
+        "unittest discover 通过"
+      ],
+      "spec_ref": "REQ-4"
+    },
+    {
+      "task_id": "A5",
+      "role": "reviewer",
+      "description": "编写 README.md 使用说明与测试命令",
+      "inputs": {},
+      "outputs": [
+        "README.md"
+      ],
+      "depends_on": [
+        "A3"
+      ],
+      "acceptance": [
+        "包含命令行用法与测试命令"
+      ],
+      "spec_ref": "REQ-5"
+    },
+    {
+      "task_id": "A6",
+      "role": "delivery",
+      "description": "汇总交付清单与干净环境复验方法，产出 DELIVERY.md",
+      "inputs": {},
+      "outputs": [
+        "DELIVERY.md"
+      ],
+      "depends_on": [
+        "A4",
+        "A5"
+      ],
+      "acceptance": [
+        "包含交付清单与复验步骤"
+      ],
+      "spec_ref": "REQ-6"
+    }
+  ],
+  "dag": {
+    "A1": [],
+    "A2": [
+      "A1"
+    ],
+    "A3": [
+      "A2"
+    ],
+    "A4": [
+      "A3"
+    ],
+    "A5": [
+      "A3"
+    ],
+    "A6": [
+      "A4",
+      "A5"
+    ]
+  },
+  "waves": [
+    [
+      "A1"
+    ],
+    [
+      "A2"
+    ],
+    [
+      "A3"
+    ],
+    [
+      "A4",
+      "A5"
+    ],
+    [
+      "A6"
+    ]
+  ],
+  "critical_path": [
+    "A1",
+    "A2",
+    "A3",
+    "A4",
+    "A6"
+  ],
+  "policies": {
+    "max_retry": 1,
+    "timeout_s": 900,
+    "human_gates": []
+  }
+}

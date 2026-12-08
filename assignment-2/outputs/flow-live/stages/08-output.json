@@ -1,0 +1,19 @@
+{
+  "index": 8,
+  "key": "output",
+  "name": "成果封存与复验（独立阶段）",
+  "side": "B",
+  "status": "done",
+  "started_at": "2026-12-08T19:34:35+08:00",
+  "finished_at": "2026-12-08T19:34:36+08:00",
+  "duration_s": 0.363,
+  "summary": "封存 6 个文件，干净环境复验通过",
+  "artifacts": [
+    "deliverables/",
+    "deliverables/MANIFEST.json",
+    "delivery-report.json"
+  ],
+  "decision": "approve",
+  "attempts": 1,
+  "mode": "live"
+}

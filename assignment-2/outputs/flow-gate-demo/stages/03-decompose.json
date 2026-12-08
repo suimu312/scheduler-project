@@ -1,0 +1,17 @@
+{
+  "index": 3,
+  "key": "decompose",
+  "name": "任务分解",
+  "side": "A",
+  "status": "done",
+  "started_at": "2026-12-08T19:32:25+08:00",
+  "finished_at": "2026-12-08T19:32:25+08:00",
+  "duration_s": 0.0,
+  "summary": "拆出 6 个任务 → A1:analyst, A2:architect, A3:coder, A4:test-engineer, A5:reviewer, A6:delivery",
+  "artifacts": [
+    "orchestration-plan.json（S4 生成）"
+  ],
+  "decision": "approve",
+  "attempts": 1,
+  "mode": "offline"
+}

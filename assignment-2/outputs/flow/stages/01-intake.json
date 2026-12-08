@@ -1,0 +1,17 @@
+{
+  "index": 1,
+  "key": "intake",
+  "name": "规格读入与校验",
+  "side": "A",
+  "status": "done",
+  "started_at": "2026-12-08T19:32:13+08:00",
+  "finished_at": "2026-12-08T19:32:13+08:00",
+  "duration_s": 0.0,
+  "summary": "读入规格 A2-FLOW-TODO，需求 6 条",
+  "artifacts": [
+    "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\samples\\design-specs\\todo-cli-full.json"
+  ],
+  "decision": "approve",
+  "attempts": 1,
+  "mode": "offline"
+}

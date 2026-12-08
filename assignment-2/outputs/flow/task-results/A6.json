@@ -1,0 +1,12 @@
+{
+  "task_id": "A6",
+  "status": "done",
+  "outputs": [
+    "DELIVERY.md"
+  ],
+  "model_called": false,
+  "model": null,
+  "mode": "offline",
+  "feedback": "",
+  "summary": "交付智能体(delivery) 完成 1 个产物：DELIVERY.md；离线模板产出"
+}

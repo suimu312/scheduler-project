@@ -1,0 +1,9 @@
+{
+  "spec_id": "A2-FLOW-TODO",
+  "conclusion": "go",
+  "gaps": [],
+  "ambiguities": [],
+  "non_acceptable": [],
+  "checked_at": "2026-12-08T19:32:30+08:00",
+  "summary": "规格完整，可进入任务拆解"
+}

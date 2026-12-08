@@ -1,0 +1,17 @@
+{
+  "index": 2,
+  "key": "review",
+  "name": "规格评审",
+  "side": "A",
+  "status": "rejected",
+  "started_at": "2026-12-08T19:32:30+08:00",
+  "finished_at": "2026-12-08T19:32:30+08:00",
+  "duration_s": 0.005,
+  "summary": "go：规格完整，可进入任务拆解",
+  "artifacts": [
+    "review-report.json"
+  ],
+  "decision": "reject",
+  "attempts": 1,
+  "mode": "offline"
+}
