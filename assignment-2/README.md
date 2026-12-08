@@ -26,6 +26,27 @@ python assignment-2/src/main.py --interactive --gates T1
 
 产物全部落在 `assignment-2/outputs/`，用 `--output-dir` 可以指到别处（多次运行互不覆盖）。
 
+## 可视化工作台（演示主入口）
+
+```bash
+python assignment-2/workbench/server.py --open      # 默认 http://127.0.0.1:8765
+python assignment-2/workbench/server.py --port 9000
+```
+
+浏览器里能做的事：
+
+- 选设计规格（自带样例 / 作业 1 产出的 `design-spec.json`，有就自动出现在下拉框）→ 选 `auto / offline / live` → 填人工确认点 → 开始运行；
+- 顶部八步流水线实时变绿：规格读入 → 评审 → 任务分解 → 编排计划 → 智能体执行 → 集成 → 测试 → 成果；
+- **任务分解页**：需求 → 任务的覆盖矩阵、任务表（规格引用 / 依赖 / 产出 / 工作量）、候选来源（`llm` 还是 `rule`）；
+- **编排图页**：按波次画的 DAG，关键路径红框，点节点看下发的完整任务信封；
+- **执行页**：每个任务的状态 / 尝试次数 / 耗时 / 人工门结果；人工门弹出时可以直接 通过 / 驳回返工 / 重跑；
+- **成果页**：最终文件列表（点开看源码）、测试明细与退出码、现场复现命令；
+- **日志页**：和命令行完全一致的输出。
+
+> 工作台只是 `src/main.py` 的壳：它起子进程跑同一条命令，按钮通过 stdin 写回 `y / n / r`，
+> 调度、重试、状态机仍然只在 `orchestrator.py` 里。页面上所有数据都来自 `outputs/workbench/<run_id>/` 的 JSON，
+> 作业 3 可以直接复用，不需要抓页面。
+
 ## 独立性要求（演示重点）
 
 - **不依赖作业 1**：`samples/design-specs/todo-cli.json` 是一份完整成品规格，从评审一路跑到最终项目；

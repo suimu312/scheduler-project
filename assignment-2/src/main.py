@@ -133,7 +133,8 @@ def _console_gate_factory(workspace: Path):
         print(f"          产出：{', '.join(result.outputs) or '（无）'}")
         print("=" * 72)
         while True:
-            choice = input("[y] 通过　[n] 驳回并返工　[r] 直接重跑　[v] 看产出　> ").strip().lower()
+            print("[y] 通过　[n] 驳回并返工　[r] 直接重跑　[v] 看产出")
+            choice = input("> ").strip().lower()
             if choice in ("", "y", "yes"):
                 return {"action": "approve", "feedback": "人工确认通过"}
             if choice in ("n", "no"):
@@ -167,9 +168,9 @@ def _console_final_gate(state: dict[str, Any]) -> bool:
         f"跳过 {counters.get('skipped', 0)}｜重试 {counters.get('retried', 0)}"
     )
     print("=" * 72)
-    answer = input("是否进入集成与测试？[y/N] > ").strip().lower()
+    print("[y] 进入集成与测试　[n] 驳回")
+    answer = input("> ").strip().lower()
     return answer in ("y", "yes")
-
 
 def _print_plan(plan: Any) -> None:
     tasks = {task["task_id"]: task for task in plan.tasks}
