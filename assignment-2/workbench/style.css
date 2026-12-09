@@ -324,3 +324,19 @@ pre.code { max-height: 56vh; }
 .flow-legend .dot.failed { background: #cf222e; }
 .flow-legend .line { width: 18px; height: 2px; background: #b8c0cc; display: inline-block; margin-right: 6px; vertical-align: 3px; }
 .flow-legend .line.critical { background: #cf222e; height: 3px; }
+
+/* 产物校验菱形 */
+.flow-verify {
+  position: absolute; width: 24px; height: 24px; box-sizing: border-box;
+  transform: rotate(45deg); border: 1.5px solid #b8c0cc; border-radius: 5px;
+  background: #fff; display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; color: #57606a; z-index: 3;
+}
+.flow-verify span { transform: rotate(-45deg); display: block; }
+.flow-verify.passed { border-color: #2da44e; background: #e8f5ec; color: #1a7f37; }
+.flow-verify.failed { border-color: #cf222e; background: #ffebe9; color: #cf222e; }
+.flow-verify.pending { border-style: dashed; color: #8b949e; }
+.flow-legend .diamond {
+  width: 10px; height: 10px; border: 1.5px solid #8b949e; display: inline-block;
+  transform: rotate(45deg); margin: 0 8px 0 6px; vertical-align: -1px;
+}

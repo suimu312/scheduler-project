@@ -412,6 +412,7 @@ class _Runtime:
     gate_action: str = ""
     fatal: bool = False
     resumed: bool = False
+    verify: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -430,6 +431,7 @@ class _Runtime:
             "gate_action": self.gate_action,
             "fatal": self.fatal,
             "resumed": self.resumed,
+            "verify": self.verify,
             "started_at": self.started_at,
             "ended_at": self.ended_at,
             "duration_s": round(self.duration_s, 3),
@@ -525,6 +527,7 @@ def run_plan(
             runtime.duration_s = float(info.get("duration_s") or 0.0)
             runtime.gate_action = str(info.get("gate_action") or "")
             runtime.fatal = bool(info.get("fatal"))
+            runtime.verify = dict(info.get("verify") or {})
             runtime.started_at = info.get("started_at")
             runtime.ended_at = info.get("ended_at")
             resumed_tasks.append(task_id)
@@ -643,16 +646,31 @@ def run_plan(
 
     def apply_result(task_id: str, result: TaskResult) -> None:
         runtime = runtimes[task_id]
-        # 证据判定：声称 done 就必须真的留下声明的产出文件（组 2 的“完成由证据判定”）
+        # 证据判定：done 必须有真实产出；把每个产出检查记到 verify，供流程图画校验节点
+        declared = [item for item in envelopes[task_id].outputs if item and not item.endswith("/")]
+        checks = [
+            {"name": f"产出存在：{item}", "passed": (workspace / item).exists()}
+            for item in declared
+        ]
         if result.status == "done" and policies.get("verify_outputs", True):
-            declared = [item for item in envelopes[task_id].outputs if item and not item.endswith("/")]
-            missing = [item for item in declared if not (workspace / item).exists()]
+            missing = [check["name"].split("：", 1)[-1] for check in checks if not check["passed"]]
+            runtime.verify = {
+                "passed": not missing and bool(checks),
+                "skipped": not checks,
+                "checks": checks,
+                "detail": "、".join(missing) if missing else "全部产出存在",
+                "checked_at": _now(),
+            }
             if missing:
                 result.status = "failed"
                 result.summary = (
                     f"产物缺失：{', '.join(missing)}（声称完成但没有文件）"
                     + (f"；原摘要：{result.summary}" if result.summary else "")
                 )
+        elif result.status == "done":
+            runtime.verify = {"passed": True, "skipped": True, "checks": checks, "detail": "未开启产物校验"}
+        else:
+            runtime.verify = {"passed": False, "skipped": True, "checks": checks, "detail": "执行未成功"}
         runtime.ended_at = _now()
         runtime.duration_s += result.duration_s
         runtime.outputs = result.outputs or runtime.outputs
@@ -685,6 +703,19 @@ def run_plan(
             duration_s=round(result.duration_s, 3),
             status=runtime.status,
         )
+        if runtime.verify:
+            emit(
+                stage="verify",
+                actor=task_id,
+                action="任务产出校验",
+                result=("通过" if runtime.verify.get("passed") else "未通过")
+                + f"：{runtime.verify.get('detail', '')}",
+                mode=result.mode,
+                task_id=task_id,
+                wave=runtime.wave,
+                status=runtime.status,
+                checks=runtime.verify.get("checks", []),
+            )
         flush()
 
     def reopen(task_id: str, reason: str) -> None:

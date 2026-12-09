@@ -358,6 +358,18 @@ class RuntimeTest(unittest.TestCase):
         self.assertEqual([result.status for result in results], ["failed", "skipped"])
         self.assertTrue(results[0].fatal)
 
+    def test_verify_result_recorded_in_state(self) -> None:
+        def executor(env: TaskEnvelope, workspace: Path, mode: str) -> TaskResult:
+            (workspace / "a.py").write_text("x", encoding="utf-8")
+            return TaskResult(task_id=env.task_id, status="done", summary="done")
+
+        tasks = [TaskEnvelope("T1", "dev", "a", outputs=["a.py"], spec_ref="REQ-1")]
+        run_plan(self._plan(tasks), executor, self.workspace, self.output, self.events)
+        state = json.loads((self.output / "run-state.json").read_text(encoding="utf-8"))
+        verify = state["tasks"]["T1"]["verify"]
+        self.assertTrue(verify["passed"])
+        self.assertTrue(verify["checks"])
+
     def test_missing_declared_outputs_mark_failed(self) -> None:
         """声称 done 但没有产出文件：证据判定把它打回 failed。"""
         def liar(env: TaskEnvelope, workspace: Path, mode: str) -> TaskResult:
@@ -367,6 +379,8 @@ class RuntimeTest(unittest.TestCase):
         results = run_plan(self._plan(tasks, max_retry=0), liar, self.workspace, self.output, self.events)
         self.assertEqual(results[0].status, "failed")
         self.assertIn("产物缺失", results[0].summary)
+        state = json.loads((self.output / "run-state.json").read_text(encoding="utf-8"))
+        self.assertFalse(state["tasks"]["T1"]["verify"]["passed"])
 
     def test_resume_skips_done_tasks(self) -> None:
         """续跑：上次 done 的任务不再执行，其余照跑。"""

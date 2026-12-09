@@ -203,7 +203,7 @@ stateDiagram-v2
 - **人工门**：`human_gates` 命中任务号 / `role:qa` / `all` 时停下等人，
   支持 `approve / reject（返工一次后再问）/ retry`；工作台里还能**先把产物改掉再通过**
   （改的是 workspace 里的真实文件，集成时会带进最终成果）；`--interactive` 走终端交互，`--auto` 自动通过并留痕；
-- **证据判定**：执行侧声称 `done` 时，编排器检查声明的产出文件是否真的存在（`verify_outputs`，默认开），缺失就判失败；
+- **证据判定**：执行侧声称 `done` 时，编排器检查声明的产出文件是否真的存在（`verify_outputs`，默认开），缺失就判失败；每个任务的校验结果写进 `run-state.json` 的 `tasks[*].verify`（`passed / checks / detail`），编排图上画成任务卡后的菱形校验节点；
 - **断点续跑**：`--resume` 读 `run-state.json`，已完成的任务直接沿用结果，只跑没完成的；
 - **断点状态**：每次状态变化都原子写 `run-state.json`（任务状态、尝试次数、耗时、门结果、计数、计划版本），
   作业 3 可以直接渲染进度；进程被杀掉后状态仍在，能看出卡在哪个任务。

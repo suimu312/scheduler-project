@@ -646,19 +646,26 @@ function flowCardHtml(task, snap, width, height) {
   </div>`;
 }
 
-function flowEdgePath(from, to, width, height) {
-  const a = editor.positions[from];
-  const b = editor.positions[to];
-  if (!a || !b) return "";
-  const x1 = a.x + width, y1 = a.y + height / 2;
-  const x2 = b.x, y2 = b.y + height / 2;
+function flowCurve(x1, y1, x2, y2, height) {
   if (x2 >= x1) {
     const dx = Math.max(46, (x2 - x1) / 2);
     return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
   }
-  const drop = Math.max(a.y, b.y) + height + 46;
+  const drop = Math.max(y1, y2) + height / 2 + 52;
   return `M ${x1} ${y1} C ${x1 + 60} ${y1}, ${x1 + 60} ${drop}, ${(x1 + x2) / 2} ${drop}
     S ${x2 - 60} ${drop}, ${x2 - 60} ${y2} L ${x2} ${y2}`;
+}
+
+function flowVerifyHtml(task, snap, width, height) {
+  const info = ((snap.state || {}).tasks || {})[task.task_id] || {};
+  const pos = editor.positions[task.task_id];
+  if (!pos) return "";
+  const verify = info.verify || {};
+  const state = verify.passed ? "passed" : (info.status === "done" || info.status === "failed") ? "failed" : "pending";
+  const mark = verify.passed ? "✓" : info.status === "failed" ? "✕" : "…";
+  const title = verify.detail || (info.status ? "等待校验" : "未执行");
+  return `<div class="flow-verify ${state}" data-verify="${esc(task.task_id)}" title="${esc(title)}"
+    style="left:${pos.x + width + 8}px;top:${pos.y + height / 2 - 12}px"><span>${mark}</span></div>`;
 }
 
 function flowEdgesHtml(tasks, snap, width, height) {
@@ -670,11 +677,20 @@ function flowEdgesHtml(tasks, snap, width, height) {
       <path d="M0,0 L8,3 L0,6 Z" fill="#cf222e" /></marker>
   </defs>`];
   tasks.forEach((task) => {
+    const pos = editor.positions[task.task_id];
+    if (!pos) return;
+    const cardRight = pos.x + width;
+    const centerY = pos.y + height / 2;
+    parts.push(`<path class="flow-edge verify-link" d="M ${cardRight} ${centerY} L ${cardRight + 8} ${centerY}" />`);
     (task.depends_on || []).forEach((dep) => {
-      const path = flowEdgePath(dep, task.task_id, width, height);
-      if (!path) return;
+      const from = editor.positions[dep];
+      if (!from) return;
+      const x1 = from.x + width + 32;
+      const y1 = from.y + height / 2;
+      const x2 = pos.x;
+      const y2 = centerY;
       const isCritical = critical.has(dep) && critical.has(task.task_id);
-      parts.push(`<path class="flow-edge${isCritical ? " critical" : ""}" d="${path}"
+      parts.push(`<path class="flow-edge${isCritical ? " critical" : ""}" d="${flowCurve(x1, y1, x2, y2, height)}"
         marker-end="url(#${isCritical ? "flowArrowRed" : "flowArrow"})" />`);
     });
   });
@@ -684,9 +700,7 @@ function flowEdgesHtml(tasks, snap, width, height) {
 function refreshFlowEdges(snap) {
   const svg = $("#flowEdges");
   if (!svg) return;
-  const width = editor.graphSize ? editor.graphSize.width : 0;
-  const height = editor.graphSize ? editor.graphSize.height : 0;
-  svg.innerHTML = flowEdgesHtml(editor.tasks, snap, 240, 112) + "";
+  svg.innerHTML = flowEdgesHtml(editor.tasks, snap, 240, 112);
 }
 
 function drawGraph(snap) {
@@ -764,6 +778,7 @@ function drawGraph(snap) {
         ${laneHtml}
         <svg id="flowEdges" class="flow-edges" width="${width}" height="${height}">${edges}</svg>
         ${cards}
+        ${tasks.map((task) => flowVerifyHtml(task, snap, cardW, cardH)).join("")}
       </div>
     </div>
     <div class="flow-legend">
@@ -771,6 +786,7 @@ function drawGraph(snap) {
       <span><i class="dot running"></i>执行中</span>
       <span><i class="dot pending"></i>待开始</span>
       <span><i class="dot failed"></i>失败</span>
+      <span><i class="diamond"></i>产物校验（✓ 通过 / ✕ 未通过）</span>
       <span><i class="line critical"></i>关键路径</span>
       <span><i class="line"></i>普通依赖</span>
     </div>

@@ -88,6 +88,23 @@
 > 人工调整过计划之后，可以用 `python assignment-2/src/main.py --plan <计划文件>` 直接执行，
 > 跳过重新评审和分解；计划字段仍然是上面这一份，没有新增契约。
 
+`run-state.json` 里每个任务额外有一份产物校验记录（附加字段，不改变上面计划契约）：
+
+```json
+"tasks": {
+  "T1": {
+    "status": "done",
+    "verify": {
+      "passed": true,
+      "checks": [{"name": "产出存在：todo.py", "passed": true}],
+      "detail": "全部产出存在"
+    }
+  }
+}
+```
+
+`verify.passed=false` 时任务会被编排器判为失败；作业 3 可以直接用这个字段画「校验通过？」菱形。
+
 ### 2. 任务信封（运行时 A → B）
 
 编排器按 `role` 分发到 `assignment-2/src/agents/registry.py` 注册的 handler，字段即上面 `tasks` 数组的元素。
