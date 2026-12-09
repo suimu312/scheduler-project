@@ -25,7 +25,7 @@ _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from contracts import TaskEnvelope  # noqa: E402
+from contracts import PHASE_ORDER, ROLE_PHASE, TaskEnvelope  # noqa: E402
 from orchestrator import find_cycle  # noqa: E402
 
 # 角色判定：先文档、再测试、最后兜底 dev（顺序不能反，"说明里包含测试命令" 不算 qa）
@@ -42,6 +42,23 @@ ROLE_ESTIMATE = {
     "test-engineer": 2, "integrator": 2, "delivery": 1,
 }
 ROLES = tuple(ROLE_ESTIMATE)  # 原三种角色 + 扩展专职角色
+
+# WBS 阶段：阶段顺序与角色归属统一放在 contracts.py，编排器也要用
+def phase_for(role: str, text: str = "") -> str:
+    """任务归阶段：先看角色，再按描述里的关键词兜底。"""
+    if role in ROLE_PHASE:
+        return ROLE_PHASE[role]
+    lowered = (text or "").lower()
+    if any(word in lowered for word in ("需求", "分析", "调研")):
+        return "需求分析"
+    if any(word in lowered for word in ("架构", "设计", "接口")):
+        return "架构设计"
+    if any(word in lowered for word in ("测试", "test", "用例")):
+        return "测试"
+    if any(word in lowered for word in ("说明", "文档", "readme", "评审")):
+        return "评审"
+    return "实现"
+
 
 FILE_PATTERN = re.compile(r"[\w.\-/]+\.(?:py|md|js|ts|tsx|html|css|sql|ya?ml)\b")
 REQ_PATTERN = re.compile(r"\b(?:REQ|FR|US|SR|R)[-_]?\d+\b")
@@ -165,6 +182,7 @@ def _explicit_candidates(spec: dict[str, Any], declared: list[Any]) -> list[dict
                 "acceptance": acceptance,
                 "spec_ref": ref,
                 "estimate": estimate,
+                "phase": str(raw.get("phase") or phase_for(role, text)),
             }
         )
 
@@ -192,6 +210,7 @@ def _explicit_candidates(spec: dict[str, Any], declared: list[Any]) -> list[dict
                 "acceptance": _acceptance_for(role, ref, spec),
                 "spec_ref": ref,
                 "estimate": ROLE_ESTIMATE.get(role, 1),
+                "phase": phase_for(role, text),
             }
         )
     return candidates
@@ -226,6 +245,7 @@ def _rule_candidates(spec: dict[str, Any]) -> list[dict[str, Any]]:
                 "acceptance": _acceptance_for(role, ref, spec),
                 "spec_ref": ref,
                 "estimate": ROLE_ESTIMATE.get(role, 1),
+                "phase": phase_for(role, text),
             }
         )
 
@@ -246,7 +266,8 @@ DECOMPOSE_PROMPT = """把下面的设计规格拆成可以派给单个智能体�
 {{"tasks": [
   {{"task_id": "T1", "role": "dev", "description": "要做什么",
     "outputs": ["相对文件名"], "depends_on": ["T0"],
-    "acceptance": ["怎么算做完"], "spec_ref": "REQ-1", "estimate": 3}}
+    "acceptance": ["怎么算做完"], "spec_ref": "REQ-1", "estimate": 3,
+    "phase": "实现"}}
 ]}}
 
 硬性约束：
@@ -255,10 +276,11 @@ DECOMPOSE_PROMPT = """把下面的设计规格拆成可以派给单个智能体�
 3. requirements 里每一条（REQ 编号）都至少要有一个任务覆盖，spec_ref 填那条需求的编号。
 4. 同一个文件只能由一个任务产出，不要出现多个任务都写 todo.py / README.md 的情况。
 5. outputs 写相对文件名（小写英文 + 下划线或连字符），dev 出源码、qa 出 test_*.py、reviewer 出 README.md。
-6. depends_on 只写**真实依赖**：没有数据依赖就不要连边；一般 qa 依赖对应 dev、reviewer 依赖 dev 即可，
+6. phase 是 WBS 阶段，只能取：需求分析 / 架构设计 / 实现 / 集成 / 测试 / 评审 / 交付；阶段顺序必须与依赖一致。
+7. depends_on 只写**真实依赖**：没有数据依赖就不要连边；一般 qa 依赖对应 dev、reviewer 依赖 dev 即可，
    不要把任务串成一条链，能并行的要并行。
-7. estimate 是工作量点数（1~8 的整数）。
-8. 不要输出解释、不要输出 markdown 代码块。
+8. estimate 是工作量点数（1~8 的整数）。
+9. 不要输出解释、不要输出 markdown 代码块。
 
 设计规格：
 {spec}
@@ -309,6 +331,7 @@ def _normalize(candidates: list[dict[str, Any]], spec: dict[str, Any]) -> list[T
         description = str(data.get("description") or "").strip()
         data["description"] = description
         data.setdefault("spec_ref", spec_ref_for(description, spec_id, index))
+        data.setdefault("phase", phase_for(str(data.get("role") or "dev"), description))
         outputs = data.get("outputs")
         if isinstance(outputs, str):
             outputs = [outputs]

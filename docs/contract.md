@@ -57,14 +57,23 @@
       "depends_on": [],
       "acceptance": ["验收标准"],
       "spec_ref": "REQ-1",
-      "estimate": 3
+      "estimate": 3,
+      "phase": "实现"
     }
   ],
   "dag": { "T1": [] },
   "waves": [["T1"]],
   "critical_path": ["T1"],
   "edges": [{"from": "T1", "to": "T2"}],
-  "metrics": { "task_count": 3, "wave_count": 2, "max_parallel": 2, "parallel_gain": 1.2 },
+  "phases": [{"name": "实现", "tasks": ["T1"]}, {"name": "测试", "tasks": ["T2"]}],
+  "schedule": {
+    "method": "CPM",
+    "total_duration": 5,
+    "critical_tasks": ["T1", "T2"],
+    "layers": [{"layer": 1, "tasks": ["T1"]}],
+    "tasks": {"T1": {"phase": "实现", "duration": 3, "es": 0, "ef": 3, "ls": 0, "lf": 3, "slack": 0}}
+  },
+  "metrics": { "task_count": 3, "wave_count": 2, "max_parallel": 2, "parallel_gain": 1.2, "phase_count": 3, "total_duration": 5 },
   "policies": {
     "max_retry": 1, "retry_backoff_s": 0, "retry_backoff_max_s": 60, "timeout_s": 900,
     "max_parallel": 4, "on_failure": "continue",

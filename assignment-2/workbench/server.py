@@ -406,6 +406,7 @@ def _external_snapshot(relative: str) -> dict:
             "智能体执行": "done" if tasks else "pending",
             "集成": "done" if integration else "pending",
             "测试": "done" if test else "pending",
+            "最终成果": "done" if (folder / "final-project").exists() else "pending",
         }
         stage_names = list(stages)
 

@@ -28,6 +28,7 @@ class TaskEnvelope:
     acceptance: list[str] = field(default_factory=list)
     spec_ref: str = ""                         # 对应规格章节编号，用于可追溯校验
     estimate: int = 1                           # 工作量点数，编排器用来算关键路径/并行收益
+    phase: str = ""                             # WBS 所属阶段（需求分析/架构设计/实现/集成/测试/评审/交付）
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -40,6 +41,7 @@ class TaskEnvelope:
             "acceptance": self.acceptance,
             "spec_ref": self.spec_ref,
             "estimate": self.estimate,
+            "phase": self.phase,
         }
 
     @classmethod
@@ -54,6 +56,7 @@ class TaskEnvelope:
             acceptance=data.get("acceptance", []),
             spec_ref=data.get("spec_ref", ""),
             estimate=int(data.get("estimate") or 1),
+            phase=data.get("phase", ""),
         )
 
 
@@ -115,6 +118,22 @@ class TaskResult:
 
 # ---- 编排计划：A 交给 B 的唯一静态交接文件 -----------------------------
 
+# WBS 阶段顺序与角色归属（参考组 1：阶段 → 任务 → 依赖）
+PHASE_ORDER: tuple[str, ...] = ("需求分析", "架构设计", "实现", "集成", "测试", "评审", "交付")
+
+ROLE_PHASE: dict[str, str] = {
+    "analyst": "需求分析",
+    "architect": "架构设计",
+    "dev": "实现",
+    "coder": "实现",
+    "integrator": "集成",
+    "qa": "测试",
+    "test-engineer": "测试",
+    "reviewer": "评审",
+    "delivery": "交付",
+}
+
+
 DEFAULT_POLICIES: dict[str, Any] = {
     "max_retry": 1,
     "retry_backoff_s": 0.0,
@@ -142,6 +161,8 @@ class OrchestrationPlan:
     metrics: dict[str, Any] = field(default_factory=dict)
     run_id: str = ""
     plan_version: int = 0
+    phases: list[dict[str, Any]] = field(default_factory=list)
+    schedule: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -155,6 +176,8 @@ class OrchestrationPlan:
             "edges": self.edges,
             "metrics": self.metrics,
             "plan_version": self.plan_version,
+            "phases": self.phases,
+            "schedule": self.schedule,
         }
 
     @classmethod
@@ -170,6 +193,8 @@ class OrchestrationPlan:
             metrics=data.get("metrics", {}),
             run_id=data.get("run_id", ""),
             plan_version=int(data.get("plan_version") or 0),
+            phases=data.get("phases", []),
+            schedule=data.get("schedule", {}),
         )
 
 

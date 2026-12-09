@@ -180,12 +180,20 @@ def _print_plan(plan: Any) -> None:
     print(f"  任务 {len(plan.tasks)} 个 / 波次 {len(plan.waves)} 个 / "
           f"最大并行度 {plan.metrics.get('max_parallel', 0)} / "
           f"并行收益 {plan.metrics.get('parallel_gain', 1.0)}")
+    if plan.phases:
+        phase_text = " → ".join(f"{phase['name']}({len(phase['tasks'])})" for phase in plan.phases)
+        print(f"  WBS 阶段：{phase_text}")
+        schedule = plan.schedule or {}
+        if schedule:
+            print(f"  CPM 总时长：{schedule.get('total_duration', 0)} 点　"
+                  f"关键任务：{'、'.join(schedule.get('critical_tasks', [])) or '—'}")
     for index, wave in enumerate(plan.waves, start=1):
         parts = []
         for task_id in wave:
             task = tasks[task_id]
-            parts.append(f"{task_id}[{task['role']}]")
+            parts.append(f"{task_id}[{task['role']}/{task.get('phase', '')}]")
         print(f"    W{index}: " + " ∥ ".join(parts))
+    print(f"  关键路径：{' → '.join(plan.critical_path)}")
     print(f"  关键路径：{' → '.join(plan.critical_path)}")
 
 

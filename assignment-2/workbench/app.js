@@ -363,6 +363,7 @@ function renderDecompose(snap) {
       return `<tr>
         <td><b>${esc(id)}</b></td>
         <td>${esc(task.role)}</td>
+        <td><span class="tag">${esc(task.phase || "—")}</span></td>
         <td>${esc(task.description || "")}</td>
         <td><span class="tag req">${esc(task.spec_ref || "—")}</span></td>
         <td class="code">${esc((task.depends_on || []).join(", ") || "—")}</td>
@@ -386,7 +387,7 @@ function renderDecompose(snap) {
     </div>
     <div class="card" style="margin-top:14px;overflow:auto">
       <h4>任务清单（程序校验后的最终版）</h4>
-      <table><thead><tr><th>任务</th><th>角色</th><th>描述</th><th>规格引用</th><th>依赖</th><th>产出</th><th>工作量</th><th>状态</th></tr></thead>
+      <table><thead><tr><th>任务</th><th>角色</th><th>阶段</th><th>描述</th><th>规格引用</th><th>依赖</th><th>产出</th><th>工作量</th><th>状态</th></tr></thead>
       <tbody>${rows}</tbody></table>
     </div>
     <p class="hint" style="margin-top:10px">校验规则：任务号唯一、粒度不超过 2×需求数、同一文件只能由一个任务产出、依赖存在且无环、spec_ref 可追溯、每条需求至少被覆盖一次。</p>`;
@@ -446,6 +447,21 @@ function autoPositions(tasks, mode = "wave") {
     roles.forEach((role, roleIndex) => {
       tasks.filter((task) => task.role === role).forEach((task, rowIndex) => {
         positions[task.task_id] = { x: 150 + roleIndex * 280, y: 60 + rowIndex * 118 };
+      });
+    });
+    return positions;
+  }
+  if (mode === "phase") {
+    const order = ["需求分析", "架构设计", "实现", "集成", "测试", "评审", "交付"];
+    const phases = [];
+    tasks.forEach((task) => {
+      const phase = task.phase || "实现";
+      if (!phases.includes(phase)) phases.push(phase);
+    });
+    phases.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    phases.forEach((phase, phaseIndex) => {
+      tasks.filter((task) => (task.phase || "实现") === phase).forEach((task, rowIndex) => {
+        positions[task.task_id] = { x: 150 + phaseIndex * 280, y: 60 + rowIndex * 118 };
       });
     });
     return positions;
@@ -591,7 +607,7 @@ function drawGraph(snap, duringDrag) {
       <rect x="${pos.x}" y="${pos.y}" width="${nodeW}" height="${nodeH}" rx="10"
         fill="${fill}" stroke="${selected ? "#1f6feb" : stroke}" stroke-width="${selected ? 2.6 : 1.4}" />
       <text x="${pos.x + 12}" y="${pos.y + 23}" font-size="13" font-weight="700" fill="#1f2328">${esc(task.task_id)}</text>
-      <text x="${pos.x + 54}" y="${pos.y + 23}" font-size="11" fill="#57606a">${esc(ROLE_TEXT[task.role] || task.role)}</text>
+      <text x="${pos.x + 54}" y="${pos.y + 23}" font-size="11" fill="#57606a">${esc(ROLE_TEXT[task.role] || task.role)} · ${esc(task.phase || "")}</text>
       <text x="${pos.x + 12}" y="${pos.y + 43}" font-size="11" fill="#1f2328">${esc((task.outputs || []).join(", ").slice(0, 26))}</text>
       <text x="${pos.x + 12}" y="${pos.y + 61}" font-size="10.5" fill="#57606a">
         ${esc(statusLabel(status))}${critical.has(task.task_id) ? " · 关键路径" : ""}${info.model ? ` · ${esc(info.model)}` : ""}${info.attempts ? ` · ${info.attempts} 次` : ""}
@@ -617,7 +633,7 @@ function drawGraph(snap, duringDrag) {
     <div class="toolbar">
       <button id="addTask">+ 添加任务</button>
       <button id="autoLayoutBtn">自动布局</button>
-      <button id="roleLayoutBtn" class="ghost" style="width:auto;margin:0">按角色排 / 按波次排</button>
+      <button id="roleLayoutBtn" class="ghost" style="width:auto;margin:0">排布：按波次</button>
       <button id="validateBtn">校验计划</button>
       <button id="resetPlanBtn" class="ghost" style="width:auto;margin:0">恢复初始计划</button>
       <button id="runEditedBtn" class="primary" style="width:auto;margin:0">按此计划运行</button>
@@ -635,7 +651,15 @@ function drawGraph(snap, duringDrag) {
               <path d="M0,0 L7,3 L0,6 Z" fill="#cf222e" />
             </marker>
           </defs>
-          ${waves.map((wave, index) => `<text x="${150 + index * 280}" y="24" font-size="11" fill="#8b949e">W${index + 1} · 可并行 ${wave.length} 个</text>`).join("")}
+          ${(editor.layout === "role"
+            ? Object.entries(tasks.reduce((acc, task) => { (acc[task.role] = acc[task.role] || []).push(task); return acc; }, {}))
+                .map(([role, list], index) => `<text x="${150 + index * 280}" y="24" font-size="11" fill="#8b949e">${esc(ROLE_TEXT[role] || role)} · ${list.length} 个任务</text>`)
+            : editor.layout === "phase"
+              ? Object.entries(tasks.reduce((acc, task) => { const phase = task.phase || "实现"; (acc[phase] = acc[phase] || []).push(task); return acc; }, {}))
+                  .sort(([a], [b]) => ["需求分析", "架构设计", "实现", "集成", "测试", "评审", "交付"].indexOf(a) - ["需求分析", "架构设计", "实现", "集成", "测试", "评审", "交付"].indexOf(b))
+                  .map(([phase, list], index) => `<text x="${150 + index * 280}" y="24" font-size="11" fill="#8b949e">${esc(phase)} · ${list.length} 个任务</text>`)
+              : waves.map((wave, index) => `<text x="${150 + index * 280}" y="24" font-size="11" fill="#8b949e">W${index + 1} · 可并行 ${wave.length} 个</text>`)
+          ).join("")}
           ${edges.join("")}
           ${startNode}${nodes}${endNode}
         </svg>
@@ -709,7 +733,16 @@ function bindGraphEvents(snap) {
     drawGraph(snap);
   });
   $("#autoLayoutBtn").addEventListener("click", () => {
-    editor.positions = autoPositions(editor.tasks);
+    editor.positions = autoPositions(editor.tasks, editor.layout);
+    saveLayout();
+    drawGraph(snap);
+  });
+  $("#roleLayoutBtn").addEventListener("click", () => {
+    const modes = ["wave", "role", "phase"];
+    const labels = { wave: "排布：按波次", role: "排布：按角色", phase: "排布：按阶段" };
+    editor.layout = modes[(modes.indexOf(editor.layout) + 1) % modes.length];
+    $("#roleLayoutBtn").textContent = labels[editor.layout];
+    editor.positions = autoPositions(editor.tasks, editor.layout);
     saveLayout();
     drawGraph(snap);
   });

@@ -210,6 +210,22 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(critical_path(dag, {"T1": 1, "T2": 1, "T3": 5}), ["T1", "T3"])
         self.assertEqual(critical_path(dag), ["T1", "T2"])
 
+    def test_plan_has_wbs_phases_and_cpm(self) -> None:
+        plan = build_plan("S", decompose(_sample()))
+        self.assertEqual([phase["name"] for phase in plan.phases], ["实现", "测试", "评审"])
+        self.assertEqual(plan.metrics["phase_count"], 3)
+        self.assertGreater(plan.schedule["total_duration"], 0)
+        self.assertTrue(all("es" in info for info in plan.schedule["tasks"].values()))
+
+    def test_phase_order_violation_detected(self) -> None:
+        tasks = [
+            TaskEnvelope("T1", "dev", "a", outputs=["a.py"], spec_ref="REQ-1", phase="测试"),
+            TaskEnvelope("T2", "qa", "b", outputs=["b.py"], depends_on=["T1"], spec_ref="REQ-2", phase="实现"),
+        ]
+        plan = build_plan("S", tasks)
+        errors = validate_plan(plan)
+        self.assertTrue(any("阶段顺序违反依赖" in error for error in errors), errors)
+
     def test_plan_has_edges_and_metrics(self) -> None:
         plan = build_plan("S", decompose(_sample()))
         self.assertEqual(len(plan.edges), 2)

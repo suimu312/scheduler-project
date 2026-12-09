@@ -36,6 +36,8 @@ if _REPO_ROOT not in sys.path:
 
 from contracts import (  # noqa: E402
     DEFAULT_POLICIES,
+    PHASE_ORDER,
+    ROLE_PHASE,
     OrchestrationPlan,
     TaskEnvelope,
     TaskResult,
@@ -129,6 +131,76 @@ def critical_path(dag: dict[str, list[str]], weights: Optional[dict[str, int]] =
     return best[1]
 
 
+def phase_index(name: str) -> int:
+    try:
+        return PHASE_ORDER.index(name)
+    except ValueError:
+        return len(PHASE_ORDER)
+
+
+def _phase_of(task: TaskEnvelope) -> str:
+    phase = (task.phase or "").strip()
+    if phase in PHASE_ORDER:
+        return phase
+    return ROLE_PHASE.get(task.role, "实现")
+
+
+def _group_phases(tasks: list[TaskEnvelope]) -> list[dict[str, Any]]:
+    """WBS 分组：阶段 → 任务，阶段按固定顺序排列。"""
+    grouped: dict[str, list[str]] = {phase: [] for phase in PHASE_ORDER}
+    for task in tasks:
+        grouped[_phase_of(task)].append(task.task_id)
+    return [{"name": phase, "tasks": ids} for phase, ids in grouped.items() if ids]
+
+
+def _cpm_schedule(
+    tasks: list[TaskEnvelope], dag: dict[str, list[str]], waves: list[list[str]]
+) -> dict[str, Any]:
+    """关键路径法：正推 ES/EF、逆推 LS/LF、算松弛，给出每层（波次）与关键任务。"""
+    duration = {task.task_id: max(1, int(task.estimate or 1)) for task in tasks}
+    phase = {task.task_id: _phase_of(task) for task in tasks}
+    order = [task_id for wave in waves for task_id in wave]
+
+    es: dict[str, int] = {}
+    ef: dict[str, int] = {}
+    for task_id in order:
+        es[task_id] = max([ef[dep] for dep in dag.get(task_id, []) if dep in ef] or [0])
+        ef[task_id] = es[task_id] + duration[task_id]
+    total = max(ef.values(), default=0)
+
+    successors: dict[str, list[str]] = {task_id: [] for task_id in dag}
+    for task_id, deps in dag.items():
+        for dep in deps:
+            successors.setdefault(dep, []).append(task_id)
+
+    ls: dict[str, int] = {}
+    lf: dict[str, int] = {}
+    for task_id in reversed(order):
+        lf[task_id] = min([ls[child] for child in successors.get(task_id, []) if child in ls] or [total])
+        ls[task_id] = lf[task_id] - duration[task_id]
+
+    detail = {
+        task_id: {
+            "phase": phase[task_id],
+            "duration": duration[task_id],
+            "es": es[task_id],
+            "ef": ef[task_id],
+            "ls": ls[task_id],
+            "lf": lf[task_id],
+            "slack": ls[task_id] - es[task_id],
+        }
+        for task_id in order
+    }
+    layers = [{"layer": index + 1, "tasks": wave} for index, wave in enumerate(waves)]
+    return {
+        "method": "CPM",
+        "total_duration": total,
+        "layers": layers,
+        "tasks": detail,
+        "critical_tasks": [task_id for task_id in order if detail[task_id]["slack"] == 0],
+    }
+
+
 def _plan_metrics(tasks: list[TaskEnvelope], waves: list[list[str]], critical: list[str]) -> dict[str, Any]:
     total = sum(task.estimate for task in tasks)
     critical_weight = sum(
@@ -157,6 +229,9 @@ def build_plan(
     run_id: str = "",
 ) -> OrchestrationPlan:
     """生成可直接查看的编排计划。"""
+    for task in tasks:
+        if not task.phase or task.phase not in PHASE_ORDER:
+            task.phase = _phase_of(task)
     dag = {task.task_id: list(task.depends_on) for task in tasks}
     waves = topological_waves(dag)
     merged = dict(DEFAULT_POLICIES)
@@ -165,6 +240,11 @@ def build_plan(
     weights = {task.task_id: task.estimate for task in tasks}
     critical = critical_path(dag, weights)
     edges = [{"from": dep, "to": task.task_id} for task in tasks for dep in task.depends_on]
+    phases = _group_phases(tasks)
+    schedule = _cpm_schedule(tasks, dag, waves)
+    metrics = _plan_metrics(tasks, waves, critical)
+    metrics["phase_count"] = len(phases)
+    metrics["total_duration"] = schedule["total_duration"]
     return OrchestrationPlan(
         spec_id=spec_id,
         tasks=[task.to_dict() for task in tasks],
@@ -173,8 +253,10 @@ def build_plan(
         critical_path=critical,
         policies=merged,
         edges=edges,
-        metrics=_plan_metrics(tasks, waves, critical),
+        metrics=metrics,
         run_id=run_id or _new_run_id(spec_id),
+        phases=phases,
+        schedule=schedule,
     )
 
 
@@ -272,6 +354,32 @@ def validate_plan(plan: OrchestrationPlan) -> list[str]:
             if left not in plan.dag.get(right, []):
                 errors.append(f"关键路径不连续：{left} 并不是 {right} 的依赖")
                 break
+
+    # WBS 阶段：每个任务恰好归一个阶段，且阶段顺序不能违反依赖
+    if plan.phases:
+        phase_names = [phase.get("name", "") for phase in plan.phases]
+        if len(phase_names) != len(set(phase_names)):
+            errors.append("WBS 阶段名重复")
+        phase_task_ids = [task_id for phase in plan.phases for task_id in phase.get("tasks", [])]
+        if sorted(phase_task_ids) != sorted(id_set):
+            missing = sorted(id_set - set(phase_task_ids))
+            extra = sorted(set(phase_task_ids) - id_set)
+            errors.append(f"WBS 阶段未覆盖全部任务：缺少 {missing}，多余 {extra}")
+        if len(phase_task_ids) != len(set(phase_task_ids)):
+            errors.append("同一任务出现在多个 WBS 阶段里")
+        phase_of = {
+            task_id: phase.get("name", "")
+            for phase in plan.phases
+            for task_id in phase.get("tasks", [])
+        }
+        for task_id, deps in plan.dag.items():
+            for dep in deps:
+                if dep not in phase_of or task_id not in phase_of:
+                    continue
+                if phase_index(phase_of[dep]) > phase_index(phase_of[task_id]):
+                    errors.append(
+                        f"阶段顺序违反依赖：{dep}（{phase_of[dep]}）必须早于 {task_id}（{phase_of[task_id]}）"
+                    )
     return errors
 
 
