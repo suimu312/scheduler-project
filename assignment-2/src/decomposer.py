@@ -183,6 +183,7 @@ def _explicit_candidates(spec: dict[str, Any], declared: list[Any]) -> list[dict
                 "spec_ref": ref,
                 "estimate": estimate,
                 "phase": str(raw.get("phase") or phase_for(role, text)),
+                "subtasks": [str(item) for item in (raw.get("subtasks") or [])],
             }
         )
 
@@ -267,7 +268,7 @@ DECOMPOSE_PROMPT = """把下面的设计规格拆成可以派给单个智能体�
   {{"task_id": "T1", "role": "dev", "description": "要做什么",
     "outputs": ["相对文件名"], "depends_on": ["T0"],
     "acceptance": ["怎么算做完"], "spec_ref": "REQ-1", "estimate": 3,
-    "phase": "实现"}}
+    "phase": "实现", "subtasks": ["子步骤 1", "子步骤 2"]}}
 ]}}
 
 硬性约束：
@@ -277,10 +278,11 @@ DECOMPOSE_PROMPT = """把下面的设计规格拆成可以派给单个智能体�
 4. 同一个文件只能由一个任务产出，不要出现多个任务都写 todo.py / README.md 的情况。
 5. outputs 写相对文件名（小写英文 + 下划线或连字符），dev 出源码、qa 出 test_*.py、reviewer 出 README.md。
 6. phase 是 WBS 阶段，只能取：需求分析 / 架构设计 / 实现 / 集成 / 测试 / 评审 / 交付；阶段顺序必须与依赖一致。
-7. depends_on 只写**真实依赖**：没有数据依赖就不要连边；一般 qa 依赖对应 dev、reviewer 依赖 dev 即可，
+7. subtasks 给 2~4 条，描述这个任务内部的具体步骤或检查点，方便人工审阅和流程图展开。
+8. depends_on 只写**真实依赖**：没有数据依赖就不要连边；一般 qa 依赖对应 dev、reviewer 依赖 dev 即可，
    不要把任务串成一条链，能并行的要并行。
-8. estimate 是工作量点数（1~8 的整数）。
-9. 不要输出解释、不要输出 markdown 代码块。
+9. estimate 是工作量点数（1~8 的整数）。
+10. 不要输出解释、不要输出 markdown 代码块。
 
 设计规格：
 {spec}
@@ -332,6 +334,7 @@ def _normalize(candidates: list[dict[str, Any]], spec: dict[str, Any]) -> list[T
         data["description"] = description
         data.setdefault("spec_ref", spec_ref_for(description, spec_id, index))
         data.setdefault("phase", phase_for(str(data.get("role") or "dev"), description))
+        data["subtasks"] = [str(item) for item in (data.get("subtasks") or [])]
         outputs = data.get("outputs")
         if isinstance(outputs, str):
             outputs = [outputs]

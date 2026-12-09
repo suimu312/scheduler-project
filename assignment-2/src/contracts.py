@@ -29,6 +29,7 @@ class TaskEnvelope:
     spec_ref: str = ""                         # 对应规格章节编号，用于可追溯校验
     estimate: int = 1                           # 工作量点数，编排器用来算关键路径/并行收益
     phase: str = ""                             # WBS 所属阶段（需求分析/架构设计/实现/集成/测试/评审/交付）
+    subtasks: list[str] = field(default_factory=list)  # 任务内的子步骤/检查点，用于细化流程图
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -42,6 +43,7 @@ class TaskEnvelope:
             "spec_ref": self.spec_ref,
             "estimate": self.estimate,
             "phase": self.phase,
+            "subtasks": self.subtasks,
         }
 
     @classmethod
@@ -57,6 +59,7 @@ class TaskEnvelope:
             spec_ref=data.get("spec_ref", ""),
             estimate=int(data.get("estimate") or 1),
             phase=data.get("phase", ""),
+            subtasks=[str(item) for item in (data.get("subtasks") or [])],
         )
 
 

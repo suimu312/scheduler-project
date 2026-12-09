@@ -413,6 +413,7 @@ function renderDecompose(snap) {
         <td><b>${esc(id)}</b></td>
         <td>${esc(task.role)}</td>
         <td><span class="tag">${esc(task.phase || "—")}</span></td>
+        <td class="code">${esc((task.subtasks || []).join("；") || "—")}</td>
         <td>${esc(task.description || "")}</td>
         <td><span class="tag req">${esc(task.spec_ref || "—")}</span></td>
         <td class="code">${esc((task.depends_on || []).join(", ") || "—")}</td>
@@ -436,7 +437,7 @@ function renderDecompose(snap) {
     </div>
     <div class="card" style="margin-top:14px;overflow:auto">
       <h4>任务清单（程序校验后的最终版）</h4>
-      <table><thead><tr><th>任务</th><th>角色</th><th>阶段</th><th>描述</th><th>规格引用</th><th>依赖</th><th>产出</th><th>工作量</th><th>状态</th></tr></thead>
+      <table><thead><tr><th>任务</th><th>角色</th><th>阶段</th><th>子步骤</th><th>描述</th><th>规格引用</th><th>依赖</th><th>产出</th><th>工作量</th><th>状态</th></tr></thead>
       <tbody>${rows}</tbody></table>
     </div>
     <p class="hint" style="margin-top:10px">校验规则：任务号唯一、粒度不超过 2×需求数、同一文件只能由一个任务产出、依赖存在且无环、spec_ref 可追溯、每条需求至少被覆盖一次。</p>`;
