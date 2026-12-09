@@ -997,8 +997,14 @@ function startNodeDrag(event, taskId, snap) {
       const dx = (last.clientX - startClientX) / scale;
       const dy = (last.clientY - startClientY) / scale;
       editor.positions[taskId] = { x: Math.max(10, startX + dx), y: Math.max(64, startY + dy) };
-      card.style.left = `${editor.positions[taskId].x}px`;
-      card.style.top = `${editor.positions[taskId].y}px`;
+      const pos = editor.positions[taskId];
+      card.style.left = `${pos.x}px`;
+      card.style.top = `${pos.y}px`;
+      const diamond = document.querySelector(`[data-verify="${taskId}"]`);
+      if (diamond) {
+        diamond.style.left = `${pos.x + 248}px`;
+        diamond.style.top = `${pos.y + 44}px`;
+      }
       refreshFlowEdges(snap);
     });
   };
