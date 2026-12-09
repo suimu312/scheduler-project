@@ -508,7 +508,7 @@ function autoPositions(tasks, mode = "wave") {
     tasks.forEach((task) => { if (!roles.includes(task.role)) roles.push(task.role); });
     roles.forEach((role, roleIndex) => {
       tasks.filter((task) => task.role === role).forEach((task, rowIndex) => {
-        positions[task.task_id] = { x: 150 + roleIndex * 280, y: 60 + rowIndex * 118 };
+        positions[task.task_id] = { x: 40 + roleIndex * 300, y: 86 + rowIndex * 136 };
       });
     });
     return positions;
@@ -523,7 +523,7 @@ function autoPositions(tasks, mode = "wave") {
     phases.sort((a, b) => order.indexOf(a) - order.indexOf(b));
     phases.forEach((phase, phaseIndex) => {
       tasks.filter((task) => (task.phase || "实现") === phase).forEach((task, rowIndex) => {
-        positions[task.task_id] = { x: 150 + phaseIndex * 280, y: 60 + rowIndex * 118 };
+        positions[task.task_id] = { x: 40 + phaseIndex * 300, y: 86 + rowIndex * 136 };
       });
     });
     return positions;
@@ -531,13 +531,13 @@ function autoPositions(tasks, mode = "wave") {
   const waves = computeWaves(tasks);
   waves.forEach((wave, waveIndex) => {
     wave.forEach((id, rowIndex) => {
-      positions[id] = { x: 150 + waveIndex * 280, y: 60 + rowIndex * 118 };
+      positions[id] = { x: 40 + waveIndex * 300, y: 86 + rowIndex * 136 };
     });
   });
   return positions;
 }
 
-const layoutKey = (id) => `a2-layout-${id}`;
+const layoutKey = (id) => `a2-layout-v2-${id}`;
 
 function loadLayout(runId) {
   try {
@@ -587,107 +587,144 @@ function renderGraph(snap) {
   drawGraph(snap);
 }
 
-function drawGraph(snap, duringDrag) {
+const FLOW_PHASES = ["需求分析", "架构设计", "实现", "集成", "测试", "评审", "交付"];
+
+function flowLanes(tasks) {
+  if (editor.layout === "role") {
+    const roles = [];
+    tasks.forEach((task) => { if (!roles.includes(task.role)) roles.push(task.role); });
+    return roles.map((role) => ({
+      title: ROLE_TEXT[role] || role,
+      subtitle: `${tasks.filter((task) => task.role === role).length} 个任务`,
+      ids: tasks.filter((task) => task.role === role).map((task) => task.task_id),
+    }));
+  }
+  if (editor.layout === "phase") {
+    const phases = [];
+    tasks.forEach((task) => { const phase = task.phase || "实现"; if (!phases.includes(phase)) phases.push(phase); });
+    phases.sort((a, b) => FLOW_PHASES.indexOf(a) - FLOW_PHASES.indexOf(b));
+    return phases.map((phase) => ({
+      title: phase,
+      subtitle: `${tasks.filter((task) => (task.phase || "实现") === phase).length} 个任务`,
+      ids: tasks.filter((task) => (task.phase || "实现") === phase).map((task) => task.task_id),
+    }));
+  }
+  return computeWaves(tasks).map((ids, index) => ({
+    title: `执行批次 ${index + 1}`,
+    subtitle: `${ids.length} 个任务 · 可并行`,
+    ids,
+  }));
+}
+
+function flowCardHtml(task, snap, width, height) {
+  const info = ((snap.state || {}).tasks || {})[task.task_id] || {};
+  const status = info.status || "pending";
+  const critical = new Set((snap.plan || {}).critical_path || []);
+  const gate = gateMatches(task.task_id, task.role, (snap.plan || {}).policies || {});
+  const pos = editor.positions[task.task_id] || { x: 40, y: 80 };
+  const selected = task.task_id === editor.selected;
+  const description = String(task.description || "").slice(0, 58);
+  const outputs = (task.outputs || []).slice(0, 2)
+    .map((item) => `<span class="flow-tag">${esc(item)}</span>`).join("");
+  return `<div class="flow-card ${esc(status)}${selected ? " selected" : ""}" data-task="${esc(task.task_id)}"
+      style="left:${pos.x}px;top:${pos.y}px;width:${width}px;height:${height}px">
+    <div class="flow-top">
+      <span class="flow-id">${esc(task.task_id)}</span>
+      <span class="flow-role">${esc(ROLE_TEXT[task.role] || task.role)}</span>
+      ${critical.has(task.task_id) ? '<span class="flow-crit">关键</span>' : ""}
+      ${gate ? '<span class="flow-gate">◆ 门</span>' : ""}
+    </div>
+    <div class="flow-desc">${esc(description)}</div>
+    <div class="flow-tags">${outputs || '<span class="flow-tag muted">无产出</span>'}</div>
+    <div class="flow-foot">
+      <span class="flow-status ${esc(status)}">${esc(statusLabel(status))}</span>
+      <span>${esc(task.phase || "")}</span>
+      <span>${info.attempts ? `第 ${info.attempts} 次` : "未开始"}</span>
+      ${info.model ? `<span class="flow-model">${esc(info.model)}</span>` : ""}
+    </div>
+  </div>`;
+}
+
+function flowEdgePath(from, to, width, height) {
+  const a = editor.positions[from];
+  const b = editor.positions[to];
+  if (!a || !b) return "";
+  const x1 = a.x + width, y1 = a.y + height / 2;
+  const x2 = b.x, y2 = b.y + height / 2;
+  if (x2 >= x1) {
+    const dx = Math.max(46, (x2 - x1) / 2);
+    return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+  }
+  const drop = Math.max(a.y, b.y) + height + 46;
+  return `M ${x1} ${y1} C ${x1 + 60} ${y1}, ${x1 + 60} ${drop}, ${(x1 + x2) / 2} ${drop}
+    S ${x2 - 60} ${drop}, ${x2 - 60} ${y2} L ${x2} ${y2}`;
+}
+
+function flowEdgesHtml(tasks, snap, width, height) {
+  const critical = new Set((snap.plan || {}).critical_path || []);
+  const parts = [`<defs>
+    <marker id="flowArrow" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#b8c0cc" /></marker>
+    <marker id="flowArrowRed" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#cf222e" /></marker>
+  </defs>`];
+  tasks.forEach((task) => {
+    (task.depends_on || []).forEach((dep) => {
+      const path = flowEdgePath(dep, task.task_id, width, height);
+      if (!path) return;
+      const isCritical = critical.has(dep) && critical.has(task.task_id);
+      parts.push(`<path class="flow-edge${isCritical ? " critical" : ""}" d="${path}"
+        marker-end="url(#${isCritical ? "flowArrowRed" : "flowArrow"})" />`);
+    });
+  });
+  return parts.join("");
+}
+
+function refreshFlowEdges(snap) {
+  const svg = $("#flowEdges");
+  if (!svg) return;
+  const width = editor.graphSize ? editor.graphSize.width : 0;
+  const height = editor.graphSize ? editor.graphSize.height : 0;
+  svg.innerHTML = flowEdgesHtml(editor.tasks, snap, 240, 112) + "";
+}
+
+function drawGraph(snap) {
   const tasks = editor.tasks;
-  const ids = tasks.map((task) => task.task_id);
   const runtime = (snap.state && snap.state.tasks) || {};
   const plan = snap.plan || {};
   const critical = new Set(plan.critical_path || []);
-
-  const nodeW = 200, nodeH = 82;
-  let maxX = 0, maxY = 0;
-  ids.forEach((id) => {
-    const pos = editor.positions[id] || { x: 60, y: 60 };
-    maxX = Math.max(maxX, pos.x + nodeW);
-    maxY = Math.max(maxY, pos.y + nodeH);
+  const cardW = 240, cardH = 112, laneW = 300;
+  const lanes = flowLanes(tasks);
+  lanes.forEach((lane, laneIndex) => {
+    lane.ids.forEach((id, rowIndex) => {
+      if (!editor.positions[id]) editor.positions[id] = { x: 40 + laneIndex * laneW, y: 86 + rowIndex * 136 };
+    });
   });
-  const startX = 30, startY = 60;
-  const width = Math.max(820, maxX + 200);
-  const height = Math.max(360, maxY + 90);
+
+  let maxX = 0, maxY = 0;
+  tasks.forEach((task) => {
+    const pos = editor.positions[task.task_id] || { x: 40, y: 80 };
+    maxX = Math.max(maxX, pos.x + cardW);
+    maxY = Math.max(maxY, pos.y + cardH);
+  });
+  const width = Math.max(960, maxX + 140);
+  const height = Math.max(460, maxY + 120);
   editor.graphSize = { width, height };
 
-  const colors = {
-    done: ["#e8f5ec", "#2da44e"], failed: ["#ffebe9", "#cf222e"], blocked: ["#ffebe9", "#cf222e"],
-    skipped: ["#f1f2f4", "#8b949e"], running: ["#e7f0ff", "#1f6feb"], retrying: ["#e7f0ff", "#1f6feb"],
-    needs_human: ["#fff6d6", "#9a6700"], rejected: ["#fff6d6", "#9a6700"], pending: ["#ffffff", "#c9d1d9"],
-  };
+  const laneHtml = lanes.map((lane, index) => `
+    <div class="flow-lane" style="left:${20 + index * laneW}px;width:${laneW - 24}px;height:${height - 40}px">
+      <div class="flow-lane-head">
+        <b>${esc(lane.title)}</b><span>${esc(lane.subtitle)}</span>
+      </div>
+    </div>`).join("");
 
-  const waves = computeWaves(tasks);
-  const firstWave = new Set(waves[0] || []);
-  const lastWave = new Set(waves[waves.length - 1] || []);
-  const edges = [];
-  const addEdge = (from, to, options = {}) => {
-    const a = from === "__start__" ? { x: startX + 110, y: startY + 30 } : editor.positions[from];
-    const b = to === "__end__" ? { x: width - 150, y: startY + 30 } : editor.positions[to];
-    if (!a || !b) return;
-    const x1 = from === "__start__" ? a.x : a.x + nodeW;
-    const y1 = a.y + nodeH / 2;
-    const x2 = to === "__end__" ? b.x : b.x;
-    const y2 = b.y + nodeH / 2;
-    const mid = (x1 + x2) / 2;
-    const criticalEdge = critical.has(from) && critical.has(to);
-    const dashed = options.failed ? ' stroke-dasharray="5 4"' : "";
-    edges.push(
-      `<path d="M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}" fill="none"
-        stroke="${options.failed ? "#cf222e" : criticalEdge ? "#cf222e" : "#b8c0cc"}"
-        stroke-width="${criticalEdge ? 2.2 : 1.4}"${dashed}
-        marker-end="url(#arrow${options.failed || criticalEdge ? "Red" : ""})" />`
-    );
-  };
-
-  tasks.forEach((task) => {
-    if ((task.depends_on || []).length) {
-      task.depends_on.forEach((dep) => addEdge(dep, task.task_id));
-    } else {
-      addEdge("__start__", task.task_id);
-    }
-    if (lastWave.has(task.task_id)) addEdge(task.task_id, "__end__");
-    const info = runtime[task.task_id] || {};
-    if (info.status === "failed" || info.status === "blocked") {
-      const pos = editor.positions[task.task_id];
-      if (pos) {
-        edges.push(
-          `<path d="M ${pos.x + nodeW / 2} ${pos.y + nodeH} C ${pos.x + nodeW / 2} ${pos.y + nodeH + 60},
-            ${pos.x + nodeW / 2 + 60} ${pos.y + nodeH + 60}, ${pos.x + nodeW / 2 + 60} ${pos.y + nodeH + 40}"
-            fill="none" stroke="#cf222e" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowRed)" />`
-        );
-        edges.push(
-          `<text x="${pos.x + nodeW / 2 + 18}" y="${pos.y + nodeH + 60}" font-size="11" fill="#cf222e">
-            失败 → 重试 {maxRetry(snap)} 次 / 跳过</text>`
-        );
-      }
-    }
-  });
-
-  const nodes = tasks.map((task) => {
-    const pos = editor.positions[task.task_id] || { x: 60, y: 60 };
-    const info = runtime[task.task_id] || {};
-    const status = info.status || "pending";
-    const [fill, stroke] = colors[status] || colors.pending;
-    const selected = task.task_id === editor.selected;
-    const gate = gateMatches(task.task_id, task.role, plan.policies || {});
-    return `<g class="node" data-task="${esc(task.task_id)}" style="cursor:grab">
-      <rect x="${pos.x}" y="${pos.y}" width="${nodeW}" height="${nodeH}" rx="10"
-        fill="${fill}" stroke="${selected ? "#1f6feb" : stroke}" stroke-width="${selected ? 2.6 : 1.4}" />
-      <text x="${pos.x + 12}" y="${pos.y + 23}" font-size="13" font-weight="700" fill="#1f2328">${esc(task.task_id)}</text>
-      <text x="${pos.x + 54}" y="${pos.y + 23}" font-size="11" fill="#57606a">${esc(ROLE_TEXT[task.role] || task.role)} · ${esc(task.phase || "")}</text>
-      <text x="${pos.x + 12}" y="${pos.y + 43}" font-size="11" fill="#1f2328">${esc((task.outputs || []).join(", ").slice(0, 26))}</text>
-      <text x="${pos.x + 12}" y="${pos.y + 61}" font-size="10.5" fill="#57606a">
-        ${esc(statusLabel(status))}${critical.has(task.task_id) ? " · 关键路径" : ""}${info.model ? ` · ${esc(info.model)}` : ""}${info.attempts ? ` · ${info.attempts} 次` : ""}
-      </text>
-      ${gate ? `<text x="${pos.x + 12}" y="${pos.y + 76}" font-size="10" fill="#9a6700">◆ 人工门</text>` : ""}
-    </g>`;
-  }).join("");
-
-  const startNode = `<g><rect x="${startX}" y="${startY}" width="110" height="60" rx="30" fill="#e7f0ff" stroke="#1f6feb" />
-    <text x="${startX + 55}" y="${startY + 27}" text-anchor="middle" font-size="12" fill="#1f6feb">开始</text>
-    <text x="${startX + 55}" y="${startY + 44}" text-anchor="middle" font-size="10" fill="#57606a">设计规格</text></g>`;
-  const endNode = `<g><rect x="${width - 150}" y="${startY}" width="120" height="60" rx="30" fill="#e8f5ec" stroke="#2da44e" />
-    <text x="${width - 90}" y="${startY + 27}" text-anchor="middle" font-size="12" fill="#1a7f37">成果</text>
-    <text x="${width - 90}" y="${startY + 44}" text-anchor="middle" font-size="10" fill="#57606a">final-project</text></g>`;
-
+  const cards = tasks.map((task) => flowCardHtml(task, snap, cardW, cardH)).join("");
+  const edges = flowEdgesHtml(tasks, snap, cardW, cardH);
+  const done = tasks.filter((task) => (runtime[task.task_id] || {}).status === "done").length;
+  const failed = tasks.filter((task) => (runtime[task.task_id] || {}).status === "failed").length;
+  const schedule = plan.schedule || {};
   const selectedTask = tasks.find((task) => task.task_id === editor.selected);
-  const panel = selectedTask ? taskPanel(selectedTask) : '<p class="hint">点一个节点开始编辑。</p>';
+  const panel = selectedTask ? taskPanel(selectedTask) : '<p class="hint">点一张任务卡开始编辑。</p>';
   const errors = editor.errors.length
     ? `<div class="alert error"><b>计划校验不通过：</b><ul class="risk-list">${editor.errors.map((item) => `<li>${esc(item)}</li>`).join("")}</ul></div>`
     : "";
@@ -706,33 +743,32 @@ function drawGraph(snap, duringDrag) {
       <button id="validateBtn">校验计划</button>
       <button id="resetPlanBtn" class="ghost" style="width:auto;margin:0">恢复初始计划</button>
       <button id="runEditedBtn" class="primary" style="width:auto;margin:0">按此计划运行</button>
-      <span class="hint" style="margin-left:auto">拖动节点改布局 · 点节点改任务 · 改依赖后边会实时重排</span>
     </div>
     ${errors}
-    <div class="graph-wrap">
-      <div class="graph">
-        <svg id="graphSvg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-          <defs>
-            <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
-              <path d="M0,0 L7,3 L0,6 Z" fill="#b8c0cc" />
-            </marker>
-            <marker id="arrowRed" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
-              <path d="M0,0 L7,3 L0,6 Z" fill="#cf222e" />
-            </marker>
-          </defs>
-          ${(editor.layout === "role"
-            ? Object.entries(tasks.reduce((acc, task) => { (acc[task.role] = acc[task.role] || []).push(task); return acc; }, {}))
-                .map(([role, list], index) => `<text x="${150 + index * 280}" y="24" font-size="11" fill="#8b949e">${esc(ROLE_TEXT[role] || role)} · ${list.length} 个任务</text>`)
-            : editor.layout === "phase"
-              ? Object.entries(tasks.reduce((acc, task) => { const phase = task.phase || "实现"; (acc[phase] = acc[phase] || []).push(task); return acc; }, {}))
-                  .sort(([a], [b]) => ["需求分析", "架构设计", "实现", "集成", "测试", "评审", "交付"].indexOf(a) - ["需求分析", "架构设计", "实现", "集成", "测试", "评审", "交付"].indexOf(b))
-                  .map(([phase, list], index) => `<text x="${150 + index * 280}" y="24" font-size="11" fill="#8b949e">${esc(phase)} · ${list.length} 个任务</text>`)
-              : waves.map((wave, index) => `<text x="${150 + index * 280}" y="24" font-size="11" fill="#8b949e">W${index + 1} · 可并行 ${wave.length} 个</text>`)
-          ).join("")}
-          ${edges.join("")}
-          ${startNode}${nodes}${endNode}
-        </svg>
+    <div class="flow-stats">
+      <span>任务 <b>${tasks.length}</b></span>
+      <span>批次 <b>${(plan.waves || []).length}</b></span>
+      <span>阶段 <b>${(plan.phases || []).length}</b></span>
+      <span>关键路径 <b>${(plan.critical_path || []).join(" → ") || "—"}</b></span>
+      <span>CPM <b>${schedule.total_duration || "—"}</b></span>
+      <span class="ok">完成 ${done}</span>
+      <span class="bad">失败 ${failed}</span>
+      <span class="hint" style="margin-left:auto">拖动卡片调整布局 · 点卡片编辑 · 关键路径红色</span>
+    </div>
+    <div class="flow-wrap" id="flowWrap">
+      <div class="flow-canvas" id="flowCanvas" style="width:${width}px;height:${height}px">
+        ${laneHtml}
+        <svg id="flowEdges" class="flow-edges" width="${width}" height="${height}">${edges}</svg>
+        ${cards}
       </div>
+    </div>
+    <div class="flow-legend">
+      <span><i class="dot done"></i>完成</span>
+      <span><i class="dot running"></i>执行中</span>
+      <span><i class="dot pending"></i>待开始</span>
+      <span><i class="dot failed"></i>失败</span>
+      <span><i class="line critical"></i>关键路径</span>
+      <span><i class="line"></i>普通依赖</span>
     </div>
     <div class="card" style="margin-top:12px">${panel}</div>
     <p class="hint" style="margin-top:8px">计划版本 v${esc(plan.plan_version || 1)}　人工门：${esc((plan.policies || {}).human_gates || []).toString() || "未配置"}　
@@ -741,6 +777,7 @@ function drawGraph(snap, duringDrag) {
       拖完/改完点「按此计划运行」，会用 <code>--plan</code> 直接执行这份人工调整过的计划（跳过重新分解）。</p>`;
 
   bindGraphEvents(snap);
+  applyGraphZoom();
 }
 
 function maxRetry(snap) {
@@ -788,10 +825,9 @@ function taskPanel(task) {
 }
 
 function applyGraphZoom() {
-  const svg = $("#graphSvg");
-  if (!svg || !editor.graphSize || typeof svg.setAttribute !== "function") return;
-  svg.setAttribute("width", Math.round(editor.graphSize.width * editor.zoom));
-  svg.setAttribute("height", Math.round(editor.graphSize.height * editor.zoom));
+  const canvas = $("#flowCanvas");
+  if (!canvas || !editor.graphSize) return;
+  canvas.style.zoom = String(editor.zoom);
   const label = $("#zoomLabel");
   if (label) label.textContent = `${Math.round(editor.zoom * 100)}%`;
 }
@@ -802,19 +838,19 @@ function setGraphZoom(value) {
 }
 
 function bindGraphEvents(snap) {
-  const svg = $("#graphSvg");
-  if (!svg) return;
+  const canvas = $("#flowCanvas");
+  if (!canvas) return;
   applyGraphZoom();
   $("#zoomIn").addEventListener("click", () => setGraphZoom(editor.zoom + 0.1));
   $("#zoomOut").addEventListener("click", () => setGraphZoom(editor.zoom - 0.1));
   $("#zoomFit").addEventListener("click", () => {
     if (!editor.graphSize) return;
-    const wrap = svg.parentElement && svg.parentElement.parentElement;
+    const wrap = $("#flowWrap");
     const available = (wrap && wrap.clientWidth) || 900;
     setGraphZoom(Math.max(0.4, Math.min(1, (available - 40) / editor.graphSize.width)));
   });
 
-  svg.querySelectorAll("[data-task]").forEach((node) => {
+  canvas.querySelectorAll("[data-task]").forEach((node) => {
     node.addEventListener("pointerdown", (event) => startNodeDrag(event, node.dataset.task, snap));
   });
 
@@ -824,7 +860,7 @@ function bindGraphEvents(snap) {
       task_id: next, role: "dev", description: "新任务", outputs: [`module_${next.toLowerCase()}.py`],
       depends_on: [], acceptance: [], spec_ref: (editor.tasks[0] || {}).spec_ref || "", estimate: 2,
     });
-    editor.positions[next] = { x: 150 + 280, y: 60 + editor.tasks.length * 20 };
+    editor.positions[next] = { x: 40, y: 86 + editor.tasks.length * 136 };
     editor.selected = next;
     editor.dirty = true;
     drawGraph(snap);
@@ -908,35 +944,30 @@ function nextTaskId(tasks) {
 function startNodeDrag(event, taskId, snap) {
   if (event.button !== 0) return;
   event.preventDefault();
+  const card = event.currentTarget;
+  const startX = parseFloat(card.style.left) || 0;
+  const startY = parseFloat(card.style.top) || 0;
+  const startClientX = event.clientX;
+  const startClientY = event.clientY;
+  const scale = editor.zoom || 1;
   editor.dragging = true;
-  const svg = $("#graphSvg");
-  const point = svg.createSVGPoint();
-  point.x = event.clientX;
-  point.y = event.clientY;
-  const local = point.matrixTransform(svg.getScreenCTM().inverse());
-  const origin = editor.positions[taskId] || { x: 60, y: 60 };
-  const offsetX = local.x - origin.x;
-  const offsetY = local.y - origin.y;
   let moved = false;
   let frame = 0;
-  let lastEvent = null;
+  let last = null;
   const onMove = (moveEvent) => {
     moved = true;
-    lastEvent = moveEvent;
+    last = moveEvent;
     if (frame) return;
-    // 一帧只重绘一次，避免 pointermove 每个像素都重建整张 SVG
+    // 一帧只更新一次：移动卡片 + 重画连线，不重建整块 DOM
     frame = requestAnimationFrame(() => {
       frame = 0;
-      const live = $("#graphSvg");
-      if (!live || !lastEvent) return;
-      const matrix = live.getScreenCTM();
-      if (!matrix) return;
-      const p = live.createSVGPoint();
-      p.x = lastEvent.clientX;
-      p.y = lastEvent.clientY;
-      const l = p.matrixTransform(matrix.inverse());
-      editor.positions[taskId] = { x: Math.max(10, l.x - offsetX), y: Math.max(30, l.y - offsetY) };
-      drawGraph(snap, true);
+      if (!last) return;
+      const dx = (last.clientX - startClientX) / scale;
+      const dy = (last.clientY - startClientY) / scale;
+      editor.positions[taskId] = { x: Math.max(10, startX + dx), y: Math.max(64, startY + dy) };
+      card.style.left = `${editor.positions[taskId].x}px`;
+      card.style.top = `${editor.positions[taskId].y}px`;
+      refreshFlowEdges(snap);
     });
   };
   const onUp = () => {

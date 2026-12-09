@@ -269,3 +269,58 @@ pre.code { max-height: 56vh; }
   width: 100%; margin-top: 6px; box-sizing: border-box;
   font-family: ui-monospace, Consolas, monospace; font-size: 11px;
 }
+/* ---- 编排流程图（卡片 + 泳道 + SVG 连线）---- */
+.flow-stats { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: #57606a; margin-bottom: 8px; }
+.flow-stats b { color: #1f2328; }
+.flow-stats .ok { color: #1a7f37; }
+.flow-stats .bad { color: #cf222e; }
+.flow-wrap { overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: #fbfcfe; }
+.flow-canvas {
+  position: relative; transform-origin: top left;
+  background-image: radial-gradient(#dfe5ec 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.flow-lane {
+  position: absolute; top: 20px; border: 1px dashed #d0d7de;
+  border-radius: 14px; background: rgba(246, 248, 250, .55);
+}
+.flow-lane-head { position: absolute; top: 10px; left: 14px; display: flex; gap: 8px; align-items: baseline; }
+.flow-lane-head b { font-size: 12px; color: #1f2328; }
+.flow-lane-head span { font-size: 10.5px; color: #8b949e; }
+.flow-edges { position: absolute; inset: 0; pointer-events: none; }
+.flow-edge { fill: none; stroke: #b8c0cc; stroke-width: 1.6; }
+.flow-edge.critical { stroke: #cf222e; stroke-width: 2.4; }
+.flow-card {
+  position: absolute; box-sizing: border-box; padding: 10px 12px;
+  background: #fff; border: 1px solid #d8dee4; border-radius: 12px;
+  box-shadow: 0 2px 6px rgba(31, 35, 40, .07);
+  cursor: grab; user-select: none; display: flex; flex-direction: column; gap: 4px;
+}
+.flow-card.selected { border-color: #1f6feb; box-shadow: 0 0 0 2px rgba(31, 111, 235, .22); }
+.flow-card.done { border-top: 3px solid #2da44e; }
+.flow-card.running, .flow-card.retrying { border-top: 3px solid #1f6feb; }
+.flow-card.failed { border-top: 3px solid #cf222e; }
+.flow-card.needs_human { border-top: 3px solid #9a6700; }
+.flow-top { display: flex; align-items: center; gap: 6px; }
+.flow-id { font-weight: 700; font-size: 13px; }
+.flow-role { font-size: 11px; background: #eef2f6; color: #57606a; padding: 1px 6px; border-radius: 999px; }
+.flow-crit { font-size: 10px; color: #cf222e; border: 1px solid #ffcecb; background: #ffebe9; border-radius: 999px; padding: 0 6px; }
+.flow-gate { font-size: 10px; color: #9a6700; background: #fff6d6; border-radius: 999px; padding: 0 6px; }
+.flow-desc { font-size: 11.5px; color: #1f2328; line-height: 1.35; min-height: 30px; overflow: hidden; }
+.flow-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+.flow-tag { font-size: 10px; background: #f1f3f5; color: #57606a; padding: 1px 6px; border-radius: 4px; }
+.flow-tag.muted { opacity: .6; }
+.flow-foot { display: flex; gap: 8px; align-items: center; font-size: 10px; color: #6e7781; margin-top: auto; }
+.flow-status { padding: 1px 6px; border-radius: 999px; background: #eef2f6; }
+.flow-status.done { background: #e8f5ec; color: #1a7f37; }
+.flow-status.running, .flow-status.retrying { background: #e7f0ff; color: #1f6feb; }
+.flow-status.failed { background: #ffebe9; color: #cf222e; }
+.flow-status.needs_human { background: #fff6d6; color: #9a6700; }
+.flow-model { margin-left: auto; color: #8b949e; }
+.flow-legend { display: flex; gap: 16px; font-size: 11px; color: #57606a; margin: 8px 4px; align-items: center; flex-wrap: wrap; }
+.flow-legend .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 5px; vertical-align: -1px; background: #d8dee4; }
+.flow-legend .dot.done { background: #2da44e; }
+.flow-legend .dot.running { background: #1f6feb; }
+.flow-legend .dot.failed { background: #cf222e; }
+.flow-legend .line { width: 18px; height: 2px; background: #b8c0cc; display: inline-block; margin-right: 6px; vertical-align: 3px; }
+.flow-legend .line.critical { background: #cf222e; height: 3px; }
