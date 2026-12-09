@@ -82,7 +82,9 @@ function bindActions() {
     button.addEventListener("click", () => decideGate(button.dataset.action));
   });
   $("#spec").addEventListener("change", () => {
+    if ($("#spec").value === "__custom__") return;
     state.customSpec = null;
+    syncCustomOption();
     $("#customSpecHint").textContent = "已切回下拉框里的内置规格";
     updateSpecHint();
   });
@@ -118,9 +120,21 @@ async function loadSpecs() {
     $("#spec").innerHTML = state.specs
       .map((spec) => `<option value="${esc(spec.path)}">${esc(spec.title)}（${esc(spec.id)}）</option>`)
       .join("");
+    syncCustomOption();
     updateSpecHint();
   } catch (error) {
     $("#spec").innerHTML = `<option value="">加载失败：${esc(error.message)}</option>`;
+  }
+}
+
+function syncCustomOption() {
+  const select = $("#spec");
+  const existing = select.querySelector('option[value="__custom__"]');
+  if (state.customSpec) {
+    if (!existing) select.prepend(new Option("（自定义规格已启用）", "__custom__"));
+    select.value = "__custom__";
+  } else if (existing) {
+    existing.remove();
   }
 }
 
@@ -143,6 +157,7 @@ function useCustomSpec() {
     state.customSpec = data;
     $("#customSpecHint").textContent =
       `已启用自定义规格：${data.spec_id || "未命名"}（${data.requirements.length} 条需求）`;
+    syncCustomOption();
     updateSpecHint();
   } catch (error) {
     state.customSpec = null;
