@@ -17,6 +17,7 @@ const state = {
   mode: "auto",
   selectedTask: null,
   timer: null,
+  customSpec: null,
 };
 
 const $ = (selector) => document.querySelector(selector);
@@ -80,7 +81,16 @@ function bindActions() {
   $$("#gateModal [data-action]").forEach((button) => {
     button.addEventListener("click", () => decideGate(button.dataset.action));
   });
-  $("#spec").addEventListener("change", updateSpecHint);
+  $("#spec").addEventListener("change", () => {
+    state.customSpec = null;
+    $("#customSpecHint").textContent = "已切回下拉框里的内置规格";
+    updateSpecHint();
+  });
+  $("#specFile").addEventListener("change", async () => {
+    const file = $("#specFile").files[0];
+    if (file) $("#specJson").value = await file.text();
+  });
+  $("#useCustomSpec").addEventListener("click", useCustomSpec);
   $("#gateSaveApprove").addEventListener("click", saveAndApprove);
   $("#loadHistory").addEventListener("click", loadHistorySnapshot);
   $("#gateFile").addEventListener("change", () => loadGateFile($("#gateFile").value));
@@ -115,9 +125,30 @@ async function loadSpecs() {
 }
 
 function updateSpecHint() {
+  if (state.customSpec) {
+    $("#specHint").textContent = `自定义规格 · ${state.customSpec.spec_id || "未命名"} · ${state.customSpec.requirements.length} 条需求`;
+    return;
+  }
   const path = $("#spec").value;
   const spec = state.specs.find((item) => item.path === path);
   $("#specHint").textContent = spec ? `${spec.source} · ${spec.path}` : "—";
+}
+
+function useCustomSpec() {
+  try {
+    const data = JSON.parse($("#specJson").value);
+    if (!data || typeof data !== "object" || !Array.isArray(data.requirements) || !data.requirements.length) {
+      throw new Error("至少要有一个 requirements 数组");
+    }
+    state.customSpec = data;
+    $("#customSpecHint").textContent =
+      `已启用自定义规格：${data.spec_id || "未命名"}（${data.requirements.length} 条需求）`;
+    updateSpecHint();
+  } catch (error) {
+    state.customSpec = null;
+    $("#customSpecHint").textContent = `JSON 解析失败：${error.message}`;
+    updateSpecHint();
+  }
 }
 
 async function loadRuns() {
@@ -172,14 +203,17 @@ async function loadHistorySnapshot() {
 
 async function startRun() {
   const spec = $("#spec").value;
-  if (!spec) return;
+  const custom = state.customSpec;
+  if (!spec && !custom) return;
   $("#start").disabled = true;
   try {
     const data = await api("/api/run", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        spec, mode: state.mode, gates: $("#gates").value,
+        spec: custom ? "" : spec,
+        spec_json: custom || undefined,
+        mode: state.mode, gates: $("#gates").value,
         dry_run: $("#dryRun").checked,
       }),
     });

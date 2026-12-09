@@ -261,3 +261,11 @@ pre.code { max-height: 56vh; }
 .gate-artifact label { margin: 0 0 6px; display: block; }
 .gate-artifact select { margin-bottom: 8px; }
 .gate-artifact textarea { font-family: Consolas, "Cascadia Code", monospace; font-size: 12px; }
+
+/* 自定义设计规格 */
+.spec-custom { margin-top: 10px; }
+.spec-custom summary { cursor: pointer; font-size: 12px; color: #57606a; }
+.spec-custom textarea {
+  width: 100%; margin-top: 6px; box-sizing: border-box;
+  font-family: ui-monospace, Consolas, monospace; font-size: 11px;
+}

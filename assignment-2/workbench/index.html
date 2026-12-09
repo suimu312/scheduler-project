@@ -30,6 +30,16 @@
       <select id="spec"></select>
       <p class="hint" id="specHint">—</p>
 
+      <details class="spec-custom">
+        <summary>自定义设计规格（粘贴 / 上传 JSON）</summary>
+        <textarea id="specJson" rows="8" placeholder='{"spec_id":"CUSTOM-1","title":"我的项目","requirements":[{"id":"REQ-1","text":"……"}],"acceptance":["……"]}'></textarea>
+        <div class="row" style="margin-top:6px">
+          <input type="file" id="specFile" accept=".json,application/json" style="flex:1" />
+          <button id="useCustomSpec" class="ghost" style="width:auto;margin:0">使用这份规格</button>
+        </div>
+        <p class="hint" id="customSpecHint">支持任意设计规格 JSON；点「使用这份规格」后，本次运行会用它，不再用下拉框里的。</p>
+      </details>
+
       <label>模型模式</label>
       <div class="segmented" id="mode">
         <button data-mode="auto" class="active">auto</button>

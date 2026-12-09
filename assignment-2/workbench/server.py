@@ -600,20 +600,44 @@ class Handler(BaseHTTPRequestHandler):
             gates = str(data.get("gates") or "")
             raw_tasks = data.get("tasks")
             dry_run = bool(data.get("dry_run"))
-            spec_path = (ROOT / spec).resolve() if spec else None
-            if not spec_path or not spec_path.exists():
-                self._json({"error": f"规格文件不存在：{spec}"}, 400)
-                return
-            if ROOT not in spec_path.parents and spec_path != ROOT:
-                self._json({"error": "规格必须放在仓库目录内"}, 400)
-                return
+            run_id = time.strftime("%H%M%S") + "-" + uuid.uuid4().hex[:4]
+            run_dir = OUT_BASE / run_id
+
+            custom_spec = data.get("spec_json")
+            if custom_spec is not None:
+                # 自定义规格：先写进本次运行目录，再走和内置规格完全相同的 --spec 路径
+                if isinstance(custom_spec, str):
+                    try:
+                        custom_spec = json.loads(custom_spec)
+                    except json.JSONDecodeError as exc:
+                        self._json({"error": f"自定义规格不是合法 JSON：{exc}"}, 400)
+                        return
+                if not isinstance(custom_spec, dict):
+                    self._json({"error": "自定义规格必须是一个 JSON 对象"}, 400)
+                    return
+                requirements = custom_spec.get("requirements")
+                if not isinstance(requirements, list) or not requirements:
+                    self._json({"error": "自定义规格至少要有一条 requirements"}, 400)
+                    return
+                run_dir.mkdir(parents=True, exist_ok=True)
+                spec_path = run_dir / "custom-spec.json"
+                spec_path.write_text(
+                    json.dumps(custom_spec, ensure_ascii=False, indent=2), encoding="utf-8"
+                )
+            else:
+                spec_path = (ROOT / spec).resolve() if spec else None
+                if not spec_path or not spec_path.exists():
+                    self._json({"error": f"规格文件不存在：{spec}"}, 400)
+                    return
+                if ROOT not in spec_path.parents and spec_path != ROOT:
+                    self._json({"error": "规格必须放在仓库目录内"}, 400)
+                    return
             plan_payload = None
             if raw_tasks:
                 errors, plan_payload = _validate_plan_payload(spec_path, raw_tasks)
                 if errors:
                     self._json({"error": "调整后的计划没通过校验", "errors": errors}, 422)
                     return
-            run_id = time.strftime("%H%M%S") + "-" + uuid.uuid4().hex[:4]
             run = Run(run_id, spec_path, mode, gates, plan_payload=plan_payload, dry_run=dry_run)
             with RUNS_LOCK:
                 RUNS[run_id] = run
