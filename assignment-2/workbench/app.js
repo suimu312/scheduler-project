@@ -254,12 +254,21 @@ async function stopRun() {
   }
 }
 
+function isEditingField() {
+  const element = document.activeElement;
+  if (!element) return false;
+  if (!["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName)) return false;
+  return Boolean(element.closest("#tab-graph, #tab-decompose"));
+}
+
 async function poll() {
   const dot = $("#conn");
   dot.classList.add("on");
   dot.classList.remove("off");
   $("#connText").textContent = "已连接";
   if (!state.current) return;
+  // 正在拖动或正在编辑输入框时不要整页重绘，否则会打断操作、丢焦点
+  if (editor.dragging || isEditingField()) return;
   try {
     const snap = await api(`/api/run/${state.current}`);
     state.snap = snap;
@@ -454,6 +463,9 @@ const editor = {
   errors: [],
   dirty: false,
   layout: "wave",
+  dragging: false,
+  zoom: 1,
+  graphSize: null,
 };
 
 const cloneTasks = (tasks) => JSON.parse(JSON.stringify(tasks || []));
@@ -592,6 +604,7 @@ function drawGraph(snap, duringDrag) {
   const startX = 30, startY = 60;
   const width = Math.max(820, maxX + 200);
   const height = Math.max(360, maxY + 90);
+  editor.graphSize = { width, height };
 
   const colors = {
     done: ["#e8f5ec", "#2da44e"], failed: ["#ffebe9", "#cf222e"], blocked: ["#ffebe9", "#cf222e"],
@@ -684,6 +697,12 @@ function drawGraph(snap, duringDrag) {
       <button id="addTask">+ 添加任务</button>
       <button id="autoLayoutBtn">自动布局</button>
       <button id="roleLayoutBtn" class="ghost" style="width:auto;margin:0">排布：按波次</button>
+      <span class="zoom">
+        <button id="zoomOut" class="ghost" style="width:auto;margin:0">−</button>
+        <span id="zoomLabel" class="hint" style="margin:0 4px">100%</span>
+        <button id="zoomIn" class="ghost" style="width:auto;margin:0">+</button>
+        <button id="zoomFit" class="ghost" style="width:auto;margin:0">适应</button>
+      </span>
       <button id="validateBtn">校验计划</button>
       <button id="resetPlanBtn" class="ghost" style="width:auto;margin:0">恢复初始计划</button>
       <button id="runEditedBtn" class="primary" style="width:auto;margin:0">按此计划运行</button>
@@ -740,8 +759,11 @@ const ROLE_TEXT = {
 };
 
 function taskPanel(task) {
-  const roleOptions = ["dev", "qa", "reviewer"]
-    .map((role) => `<option value="${role}" ${task.role === role ? "selected" : ""}>${ROLE_TEXT[role]}</option>`)
+  const roleOptions = ["dev", "qa", "reviewer", "analyst", "architect", "coder", "test-engineer", "delivery"]
+    .map((role) => `<option value="${role}" ${task.role === role ? "selected" : ""}>${ROLE_TEXT[role] || role}</option>`)
+    .join("");
+  const phaseOptions = ["需求分析", "架构设计", "实现", "集成", "测试", "评审", "交付"]
+    .map((phase) => `<option value="${phase}" ${task.phase === phase ? "selected" : ""}>${phase}</option>`)
     .join("");
   const deps = editor.tasks
     .filter((item) => item.task_id !== task.task_id)
@@ -755,6 +777,8 @@ function taskPanel(task) {
     <div class="form-grid">
       <label>描述<textarea data-field="description" rows="2">${esc(task.description || "")}</textarea></label>
       <label>角色<select data-field="role">${roleOptions}</select></label>
+      <label>WBS 阶段<select data-field="phase">${phaseOptions}</select></label>
+      <label>子步骤（一行一条）<textarea data-field="subtasks" rows="2">${esc((task.subtasks || []).join("\n"))}</textarea></label>
       <label>产出文件（逗号分隔）<input data-field="outputs" value="${esc((task.outputs || []).join(", "))}"></label>
       <label>工作量（1~8）<input data-field="estimate" type="number" min="1" max="8" value="${esc(task.estimate || 1)}"></label>
       <label>验收标准（一行一条）<textarea data-field="acceptance" rows="2">${esc((task.acceptance || []).join("\n"))}</textarea></label>
@@ -763,9 +787,32 @@ function taskPanel(task) {
     <div class="dep-block"><span class="hint">依赖任务（勾选即改上下游）</span><div class="dep-list">${deps || '<span class="hint">没有其它任务</span>'}</div></div>`;
 }
 
+function applyGraphZoom() {
+  const svg = $("#graphSvg");
+  if (!svg || !editor.graphSize || typeof svg.setAttribute !== "function") return;
+  svg.setAttribute("width", Math.round(editor.graphSize.width * editor.zoom));
+  svg.setAttribute("height", Math.round(editor.graphSize.height * editor.zoom));
+  const label = $("#zoomLabel");
+  if (label) label.textContent = `${Math.round(editor.zoom * 100)}%`;
+}
+
+function setGraphZoom(value) {
+  editor.zoom = Math.max(0.4, Math.min(1.6, Math.round(value * 10) / 10));
+  applyGraphZoom();
+}
+
 function bindGraphEvents(snap) {
   const svg = $("#graphSvg");
   if (!svg) return;
+  applyGraphZoom();
+  $("#zoomIn").addEventListener("click", () => setGraphZoom(editor.zoom + 0.1));
+  $("#zoomOut").addEventListener("click", () => setGraphZoom(editor.zoom - 0.1));
+  $("#zoomFit").addEventListener("click", () => {
+    if (!editor.graphSize) return;
+    const wrap = svg.parentElement && svg.parentElement.parentElement;
+    const available = (wrap && wrap.clientWidth) || 900;
+    setGraphZoom(Math.max(0.4, Math.min(1, (available - 40) / editor.graphSize.width)));
+  });
 
   svg.querySelectorAll("[data-task]").forEach((node) => {
     node.addEventListener("pointerdown", (event) => startNodeDrag(event, node.dataset.task, snap));
@@ -824,6 +871,8 @@ function bindGraphEvents(snap) {
         task.outputs = input.value.split(",").map((item) => item.trim()).filter(Boolean);
       } else if (field === "acceptance") {
         task.acceptance = input.value.split("\n").map((item) => item.trim()).filter(Boolean);
+      } else if (field === "subtasks") {
+        task.subtasks = input.value.split("\n").map((item) => item.trim()).filter(Boolean);
       } else if (field === "estimate") {
         task.estimate = Math.max(1, Math.min(8, Number(input.value) || 1));
       } else {
@@ -859,6 +908,7 @@ function nextTaskId(tasks) {
 function startNodeDrag(event, taskId, snap) {
   if (event.button !== 0) return;
   event.preventDefault();
+  editor.dragging = true;
   const svg = $("#graphSvg");
   const point = svg.createSVGPoint();
   point.x = event.clientX;
@@ -868,20 +918,30 @@ function startNodeDrag(event, taskId, snap) {
   const offsetX = local.x - origin.x;
   const offsetY = local.y - origin.y;
   let moved = false;
+  let frame = 0;
+  let lastEvent = null;
   const onMove = (moveEvent) => {
     moved = true;
-    const live = $("#graphSvg");
-    if (!live) return;
-    const matrix = live.getScreenCTM();
-    if (!matrix) return;
-    const p = live.createSVGPoint();
-    p.x = moveEvent.clientX;
-    p.y = moveEvent.clientY;
-    const l = p.matrixTransform(matrix.inverse());
-    editor.positions[taskId] = { x: Math.max(10, l.x - offsetX), y: Math.max(30, l.y - offsetY) };
-    drawGraph(snap, true);
+    lastEvent = moveEvent;
+    if (frame) return;
+    // 一帧只重绘一次，避免 pointermove 每个像素都重建整张 SVG
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const live = $("#graphSvg");
+      if (!live || !lastEvent) return;
+      const matrix = live.getScreenCTM();
+      if (!matrix) return;
+      const p = live.createSVGPoint();
+      p.x = lastEvent.clientX;
+      p.y = lastEvent.clientY;
+      const l = p.matrixTransform(matrix.inverse());
+      editor.positions[taskId] = { x: Math.max(10, l.x - offsetX), y: Math.max(30, l.y - offsetY) };
+      drawGraph(snap, true);
+    });
   };
   const onUp = () => {
+    if (frame) cancelAnimationFrame(frame);
+    editor.dragging = false;
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onUp);
     if (moved) saveLayout();
