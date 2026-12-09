@@ -268,7 +268,7 @@ async function poll() {
   $("#connText").textContent = "已连接";
   if (!state.current) return;
   // 正在拖动或正在编辑输入框时不要整页重绘，否则会打断操作、丢焦点
-  if (editor.dragging || isEditingField()) return;
+  if (editor.dragging || editor.hoverGraph || isEditingField()) return;
   try {
     const snap = await api(`/api/run/${state.current}`);
     state.snap = snap;
@@ -466,6 +466,7 @@ const editor = {
   dragging: false,
   zoom: 1,
   graphSize: null,
+  hoverGraph: false,
 };
 
 const cloneTasks = (tasks) => JSON.parse(JSON.stringify(tasks || []));
@@ -689,6 +690,9 @@ function refreshFlowEdges(snap) {
 }
 
 function drawGraph(snap) {
+  const previousWrap = $("#flowWrap");
+  const scrollLeft = previousWrap ? previousWrap.scrollLeft : 0;
+  const scrollTop = previousWrap ? previousWrap.scrollTop : 0;
   const tasks = editor.tasks;
   const runtime = (snap.state && snap.state.tasks) || {};
   const plan = snap.plan || {};
@@ -778,6 +782,11 @@ function drawGraph(snap) {
 
   bindGraphEvents(snap);
   applyGraphZoom();
+  const wrap = $("#flowWrap");
+  if (wrap) {
+    wrap.scrollLeft = scrollLeft;
+    wrap.scrollTop = scrollTop;
+  }
 }
 
 function maxRetry(snap) {
@@ -849,6 +858,13 @@ function bindGraphEvents(snap) {
     const available = (wrap && wrap.clientWidth) || 900;
     setGraphZoom(Math.max(0.4, Math.min(1, (available - 40) / editor.graphSize.width)));
   });
+
+  const wrap = $("#flowWrap");
+  if (wrap) {
+    // 鼠标在流程图上时（含拖横向滚动条）暂停轮询重绘，避免滚动条被弹回
+    wrap.addEventListener("pointerenter", () => { editor.hoverGraph = true; });
+    wrap.addEventListener("pointerleave", () => { editor.hoverGraph = false; });
+  }
 
   canvas.querySelectorAll("[data-task]").forEach((node) => {
     node.addEventListener("pointerdown", (event) => startNodeDrag(event, node.dataset.task, snap));
