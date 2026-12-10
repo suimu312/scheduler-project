@@ -46,6 +46,8 @@ ARTIFACTS = (
     "discussion-history.json",
     "review-report.json",
     "run-summary.json",
+    "gates.json",
+    "gates.md",
     "events.jsonl",
 )
 

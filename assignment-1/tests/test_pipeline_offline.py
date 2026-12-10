@@ -14,7 +14,7 @@ from _support import SRC
 import config as config_mod
 import offline
 import pipeline
-from events import EventLog
+from events import STAGES, EventLog
 
 ASSIGNMENT = SRC.parent
 SAMPLES = ASSIGNMENT / "samples" / "inputs"
@@ -22,14 +22,14 @@ EVENT_KEYS = {"ts", "stage", "actor", "action", "result", "model_called", "mode"
 CONTRACT_KEYS = {"spec_id", "title", "goal", "requirements", "tasks", "acceptance"}
 
 
-def run_offline(sample: str, out_dir: pathlib.Path, **overrides):
+def run_offline(sample: str, out_dir: pathlib.Path, stop_at: str = "", **overrides):
     cfg = config_mod.load_config(None, dict({"run_mode": "offline"}, **overrides))
     out_dir.mkdir(parents=True, exist_ok=True)
     events = EventLog(out_dir / "events.jsonl", run_id="test-run",
                       mode="offline", model="offline-rule-engine", fresh=True)
     planner = offline.build(cfg)
     summary = pipeline.run(str(SAMPLES / sample), str(out_dir), cfg, planner, None,
-                           events, quiet=True)
+                           events, quiet=True, stop_at=stop_at)
     return summary, out_dir
 
 
@@ -74,7 +74,10 @@ class OfflinePipelineTest(unittest.TestCase):
                 self.assertFalse(event["model_called"], "离线模式不许声称调了模型")
                 self.assertEqual(event["mode"], "offline")
                 stages.add(event["stage"])
-            self.assertTrue({"solution-gen", "convergence", "requirement", "design", "review"} <= stages)
+            # 阶段名对齐 am-workflow 的 phase key：只差 execution / delivery（作业2 的活）
+            self.assertTrue({"idea", "proposal", "discussion", "requirement",
+                             "design", "tasks", "review"} <= stages)
+            self.assertLessEqual(stages, set(STAGES))
 
     def test_same_input_gives_same_design(self):
         """确定性：离线规则引擎不随机，两次跑出的任务与需求编号应完全一致。"""
@@ -115,6 +118,70 @@ class OfflinePipelineTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(pipeline.PipelineError):
                 pipeline.load_input(pathlib.Path(tmp) / "nope.json")
+
+
+class GateAndArtifactTest(unittest.TestCase):
+    """门记录与工件版本化：产物齐不齐、状态对不对、挂起能不能停在该停的地方。"""
+
+    def test_full_run_produces_gates_and_artifacts(self):
+        import artifacts as artifacts_mod
+        with tempfile.TemporaryDirectory() as tmp:
+            summary, out = run_offline("lab-equipment.json", pathlib.Path(tmp) / "o")
+            for name in ("gates.json", "gates.md"):
+                self.assertTrue((out / name).exists(), f"缺产物 {name}")
+
+            doc = json.loads((out / "gates.json").read_text(encoding="utf-8"))
+            self.assertEqual(doc["summary"]["total"], 4)
+            self.assertEqual(doc["summary"]["approved"], 4)
+            self.assertIsNone(doc["stopped_at"])
+            self.assertEqual([g["id"] for g in doc["gates"]],
+                             list(__import__("gates").GATE_IDS))
+            # 每道门的话都必须带程序事实，不能只有一句「通过」
+            for gate in doc["gates"]:
+                self.assertTrue(gate["facts"], gate["id"])
+                self.assertTrue(gate["note"], gate["id"])
+
+            index = json.loads((out / "artifacts" / "index.json").read_text(encoding="utf-8"))
+            self.assertEqual(set(index["kinds"]), set(artifacts_mod.KINDS))
+            self.assertEqual(index["kinds"]["requirement"]["inputs"],
+                             ["proposal.v1", "discussion.v1"])
+            for kind in artifacts_mod.KINDS:
+                body = (out / "artifacts" / f"{kind}.md").read_text(encoding="utf-8")
+                meta = artifacts_mod.parse_front_matter(body)
+                self.assertEqual(meta["kind"], kind)
+                self.assertEqual(meta["version"], "1")
+            self.assertEqual(summary["status"], "finished")
+            self.assertEqual(summary["gates"]["total"], 4)
+            self.assertEqual(set(summary["artifact_chain"]), set(artifacts_mod.KINDS))
+
+    def test_stop_at_design_halts_before_review(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            summary, out = run_offline("lab-equipment.json", pathlib.Path(tmp) / "o",
+                                       stop_at="gate_design")
+            self.assertEqual(summary["status"], "waiting_human")
+            self.assertEqual(summary["stopped_at"], "gate_design")
+            # 设计产物在，评审产物不在：停的位置就是这条线
+            self.assertTrue((out / "design-spec.json").exists())
+            self.assertFalse((out / "review-report.json").exists())
+            self.assertFalse((out / "artifacts" / "review.md").exists())
+
+            doc = json.loads((out / "gates.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(doc["gates"]), 3)
+            self.assertTrue(doc["gates"][-1]["stopped"])
+            self.assertEqual(doc["gates"][-1]["status"], "open")
+            self.assertIn("按 --stop-at 挂起", doc["gates"][-1]["note"])
+
+    def test_rerun_same_dir_bumps_version(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp) / "o"
+            run_offline("lab-equipment.json", out)
+            run_offline("lab-equipment.json", out)
+            self.assertTrue((out / "artifacts" / "design.v1.md").exists())
+            self.assertTrue((out / "artifacts" / "design.v2.md").exists())
+            old = (out / "artifacts" / "design.v1.md").read_text(encoding="utf-8")
+            self.assertIn("status: superseded", old)
+            index = json.loads((out / "artifacts" / "index.json").read_text(encoding="utf-8"))
+            self.assertEqual(index["kinds"]["design"]["version"], 2)
 
 
 if __name__ == "__main__":

@@ -87,6 +87,7 @@ Web 入口默认写 `runs/web/<run_id>/`；命令行不给 `--out` 且用 `offli
 | `--candidates` | `candidate_count` | 3 | 每轮候选方案数（=视角数） |
 | `--review-score` | `review_pass_score` | 7 | 评审通过分数线 |
 | `--mode` | `run_mode` | live | `live` / `offline` |
+| `--stop-at` | — | 不启用 | 跑到指定人工门就挂起等人确认：`gate_proposal` / `gate_requirement` / `gate_design` / `gate_review` |
 
 **独立运行判据**：清空 `outputs/` 后执行第 1 或第 2 条命令，能生成 `design-spec.json` 且字段通过契约自检（程序会当场比对 6 个字段，多一个少一个都报错退出）。
 
@@ -131,18 +132,54 @@ Web 入口默认写 `runs/web/<run_id>/`；命令行不给 `--out` 且用 `offli
 | `discussion-history.json` | 作业3 / 复盘 | 每轮方案全文、两两得分矩阵、分歧账本（D1…，谁支持、缺谁、第几轮提出、第几轮关闭） |
 | `review-report.json` | 作业3 / 复盘 | 每轮评审分数（五维）、blocker/major 清单、驳回与修正过程、覆盖矩阵 |
 | `run-summary.json` | 演示摘要 | 模式、模型、调用次数、token、耗时、收敛轮数与得分、评审结论 |
+| `gates.json` / `.md` | 演示 / 作业3 | 四道人工门的判定记录：`status`（`approved`/`open`/`rejected`）、`decided_by`、以及**能核对的程序事实**（分数、条数、覆盖数） |
 | `events.jsonl` | **作业3 的数据源** | 每行一条事件，字段按规范 7.2 |
+| `artifacts/` | 人看 / 作业3 | 工件版本链：`<kind>.vN.md` 带 YAML front-matter（`id/kind/status/version/inputs/created`），旧版置 `superseded`，`<kind>.md` 恒为当前版；`index.json` 记版本与依赖 |
+
+### 人工门（`gates.json`）
+
+四道门，位置与判据都固定；**默认由程序判定并记档，不打断一条命令跑通**：
+
+| 门 | 位置 | 通过条件 | 不通过 |
+|---|---|---|---|
+| `gate_proposal` 方案确认 | 收敛之后 | 一致性 ≥ 阈值 | 分数没到 → `open`（交人决定接受与否，不判「方案不行」） |
+| `gate_requirement` 需求确认 | 需求规格之后 | 无阻塞问题且原始需求全部落地 | 有阻塞 → `rejected`；有漏项 → `open` |
+| `gate_design` 设计审查 | 设计规格之后 | 无范围外任务且需求覆盖 100% | 有孤儿任务 → `rejected`；覆盖不全 → `open` |
+| `gate_review` 评审裁决 | 评审之后 | `passed` / `passed_with_warnings` | 未过线 → `open` |
+
+每条记录都带 `facts`（分数、条数、覆盖数），`note` 里的话必须能对上 `facts` —— 和评审 blocker 的事实核对同一条规矩。
+想让它真拦住人：`--stop-at gate_design` 跑到该门即停，产物与门记录落盘后退出，确认后重跑继续。
+
+### 工件版本化（`artifacts/`）
+
+同一输出目录重跑一次就是一次修订：`<kind>.v1.md` → `v2`，旧版 front-matter 自动置 `superseded`，`<kind>.md` 始终是当前版。
+`inputs` 记「这份工件用了谁」，构成工件链：
+
+```
+proposal.v1 → discussion.v1 → requirement.v1 → design.v1 → review.v1
+```
+
+评审砍过活（驳回后重写）才留初稿 `design.v1` + 终稿 `design.v2`，否则只有一版——版本号凭空涨没有意义。
+**根目录那 10 个文件一个字没动**：`design-spec.json` 是作业2 的冻结点、`events.jsonl` 是作业3 的数据源，
+`artifacts/` 只是同一次运行的人读视图，不多一份真相。
 
 事件流字段（额外多带 `run_id`、`seq`，方便作业3 分 run 回放）：
 
 ```json
-{"ts":"2026-12-10T10:36:29+08:00","stage":"convergence","actor":"round-1",
+{"ts":"2026-12-10T10:36:29+08:00","stage":"discussion","actor":"round-1",
  "action":"一致性比对","result":"均值 0.55（阈值 0.60）…","model_called":false,
  "mode":"offline","run_id":"a1-…","seq":5}
 ```
 
-> **stage 取值说明**：规范 7.2 的枚举里有 `solution-gen / convergence / review`，本组额外用了 `requirement`、`design` 两个内部阶段。
-> 作业3 按前缀过滤即可；只认那三个也不影响它展示主流程，请作业3 组按需登记这两个值。
+**stage 取值**：`idea / proposal / discussion / requirement / design / tasks / review`，共七个。
+
+这七个取的是参考实现 am-workflow 的 SDLC 模板（`templates/sdlc_workflow.json`）的 phase key，
+只差 `execution` / `delivery` —— 那两段是作业2 的活，本组交到设计规格为止。所以两边的事件流可以按同一套阶段名对齐，
+作业3 拿去画流程图不用再做映射。与总规范 7.2 枚举的对应：`proposal` / `discussion` / `review` 是对应项，
+其余四个是本作业的内部阶段（`idea` 读输入，`requirement` 出设计图，`design`+`tasks` 出施工图）。
+
+> 改名对照（2026-12-10 之前叫法 → 现在）：`solution-gen` → `proposal`、`convergence` → `discussion`。
+> `requirement` / `design` / `review` 没动。
 
 ## 五、模型接入
 
@@ -170,7 +207,7 @@ Web 入口默认写 `runs/web/<run_id>/`；命令行不给 `--out` 且用 `offli
 
 ```bash
 cd assignment-1
-python -m unittest discover -s tests -p "test_*.py"      # 95 条，约 4 秒，全程离线
+python -m unittest discover -s tests -p "test_*.py"      # 120 条，约 6 秒，全程离线
 ```
 
 | 用例文件 | 覆盖 |
@@ -179,38 +216,54 @@ python -m unittest discover -s tests -p "test_*.py"      # 95 条，约 4 秒，
 | `test_consistency.py` | 一致性三条路径：**达标提前收敛（1 轮）/ 多轮收敛（2 轮，分歧被关闭）/ 用完轮数不收敛交人**；阈值与权重可配；功能范围硬下限 |
 | `test_design.py` | DAG：环（带环路径报错）、缺依赖、覆盖不足、缺验证、无测试任务；契约字段恰好 6 个 |
 | `test_review.py` | 一轮通过 / 驳回后改好（确实重写了一次）/ 改不好标 `needs_human` / 分数够但有 blocker 仍驳回 |
-| `test_pipeline_offline.py` | 端到端：两份样例都能跑、产物齐全、事件字段齐全、同一输入两次结果一致、抬阈值必标 unconverged 且**不报假分歧**（未决项里不许出现「只有 Sk 支持」、账本不许混用 D/M 两套编号） |
+| `test_pipeline_offline.py` | 端到端：两份样例都能跑、产物齐全、事件字段齐全、同一输入两次结果一致、抬阈值必标 unconverged 且**不报假分歧**（未决项里不许出现「只有 Sk 支持」、账本不许混用 D/M 两套编号）；门与工件齐齐落地、`--stop-at gate_design` 停在评审前（有 design 无 review）、同目录重跑升到 v2 |
 | `test_requirement.py` | 验收可判定（缺 GIVEN/WHEN/THEN 或缺段→blocker、回指/空话→blocker、中文三段通过）与溯源标注（落点/未落地/md 表格） |
 | `test_llm.py` | 超时硬上限（连接挂住 5 秒、防火墙 0.3 秒，调用方 0.3 秒就返回并记账）、成功调用记账与事件回调 |
 | `test_offline_picking.py` | 功能点识别：单关键词不算命中、社团样例不掺设备类条目、实验室样例仍走纯目录、明确不做的进非目标、目录只认出一条时仍补齐到下限 |
 | `test_render.py` | md 渲染降级（字段缺一半不报错）、产出是表格不是列表 |
 | `test_convergence_core.py` | core 强制进每个方案、轮数用尽返回 unconverged、分歧编号接着账本 D 号、三个方案一致时不报单点分歧 |
 | `test_web.py` | Web 入口：首页可访问、空输入给 400+人话、跑一遍产物落 `runs/web/` 且四块取数字段齐、缺文件 404 不崩 |
+| `test_gates.py` | 四道门的判定：收敛→通过、未收敛→`open`（不是驳回）、有阻塞→驳回、覆盖不全→`open`；理由必须带程序事实；ctx 缺键不抛异常 |
+| `test_artifacts.py` | 版本链：首次 v1、重写 superseded 且正文不变、`<kind>.md` 等于当前版、index 与文件状态一致、换实例（进程重启）接着编码、index 坏掉能降级 |
 | `test_main.py` | 默认产物目录：不给 `--out` 时 live 写 `outputs/`、offline 写 `runs/offline-<时间>/`（不许覆盖 live 证据）；显式给 `--out` 一律照办 |
 | `test_runner.py` | 内存入口与文件入口产物一致、事件可订阅且与文件逐条相等、订阅方崩溃不影响流水线、Web 产物不写 `outputs/`、失败时落中断事件、overrides 子字典合并不吞 key、规则引擎兜底不丢需求也不掺无关功能 |
 
 ## 七、实测记录
 
-**live（qwen-max，百炼 compatible-mode；`outputs/` 里就是这一份，2026-12-10 17:05 跑，commit `aea386f`）**
+**live（qwen-max，百炼 compatible-mode；`outputs/` 里就是这一份，run_id `a1-20261210-172709-44e7f8`，2026-12-10 17:27 跑）**
 
 | 收敛 | 需求 | 设计 | 评审 | 调用 | 耗时 |
 |---|---|---|---|---|---|
-| 2 轮，0.39 → **0.98**，converged（未决分歧 2 条） | 5 条 / 5 条验收 / 未决项 3 条 / 原始需求 8 条落地 7 条 | 7 任务 / 4 并行波次 / 覆盖 **5-5** / 关键路径 T1→T4→T6→T7（10 点） | `passed_with_warnings` 8.0（1 major + 1 minor，无 blocker） | 10 次 / 20,438 tokens | 164s |
+| 2 轮，0.31 → **0.93**，converged（未决分歧 4 条） | 5 条 / 5 条验收 / 未决项 8 条 / 原始需求 8 条落地 7 条 | 8 任务 / 5 并行波次 / 覆盖 **5-5** / 关键路径 T1→T2→T4→T7→T8（10 点） | `passed_with_warnings` 8.0（1 major + 1 minor，无 blocker） | 10 次 / 21,437 tokens | 203s |
 
-> **为什么「收敛了」还有 2 条未决分歧**：收敛判据是「两两一致性均值 ≥ 0.6」，含义是**大方向谈拢了**，不是全票通过。
-> 这次留下的是同一条意思在两个方面各记了一笔：D7（`constraints`，S1+S3）说「应考虑未来可能增加的安全性要求，比如多因素认证」，
-> D13（`non_goals`，S2）说「现阶段不考虑过多的安全性扩展」。账本按方面分开记，所以是两条，如实列进 `open_items` 交人，
+**这一份的门记录**（`gates.json`，四道门 3 通过 1 待人确认）：
+
+| 门 | 状态 | 依据（程序事实） |
+|---|---|---|
+| 方案确认 | 通过 | 一致性 0.9285 ≥ 阈值 0.6，2 轮收敛 |
+| 需求确认 | **待人确认** | 1 条原始需求没有落地（「最好手机上也能用，大家都不带电脑」） |
+| 设计审查 | 通过 | 8 个任务 / 5 个并行波次 / 覆盖 5-5 |
+| 评审裁决 | 通过 | 评审 `passed_with_warnings`（8.0 ≥ 分数线 7.0） |
+
+> **第二道门为什么是「待人确认」而不是「驳回」**：需求规格本身没毛病（5 条需求 5 条验收，验收全部可判定），
+> 但有 1 条口语需求没被任何条目字面接住。「要不要为这句话补一条需求」是人的判断，程序不替人拍板——
+> 所以门停在 `open`，把事实写清楚交出去。这是门设计上的一个刻意选择：**分数没到、有漏项，都不判「不行」**。
+
+> **为什么「收敛了」还有 4 条未决分歧**：收敛判据是「两两一致性均值 ≥ 阈值」，含义是**大方向谈拢了**，不是全票通过。
+> 这次留下 D3（功能范围）、D11/D17（约束）、D18（非目标），都是三个视角里少数派坚持的点，如实列进 `open_items` 交人，
 > 不因为「分数过线」就把它们写成已达成共识。规范 3.3 要的是「不静默」，不是「不许有分歧」。
 
-> **原始需求 8 条落地 7 条**：没落地的第 8 条是「实验室那台电脑太老了，别搞太复杂」——需求书里对应的是「老旧计算机硬件」，
-> 字面打不通是**同义词缺口**，如实标 `null` 而不是硬塞给某条需求（阈值调低就能凑成 8/8，那是把表做给评委看的，不是真溯源）。
+> **原始需求 8 条落地 7 条**：没落地的是「最好手机上也能用」——需求书里对应的是非目标「不开发移动端 App」，
+> 一个是「想用」一个是「不做」，字面打不通是**同义词缺口**，如实标 `null` 而不是硬塞（阈值调低就能凑成 8/8，
+> 那是把表做给评委看的，不是真溯源）。
 
-历史两次 live（代码更早的版本，留作对照）：
+历史几次 live（代码更早的版本，留作对照）：
 
 | 代码版本 | 收敛 | 设计 | 调用 / 耗时 |
 |---|---|---|---|
 | 加主持人蒸馏合并稿之前 | 2 轮，0.14 → 0.98，未决 2 条 | 9 任务 / 4 波次 | 24,886 tokens / 200s |
 | 第一次真跑通（`7f5686c`） | 2 轮，0.38 → 0.93，未决 4 条 | 8 任务 / 3 波次 / 关键路径 7 点 | 23,196 tokens / 204s |
+| 验收校验上线后（`72bdae5`） | 2 轮，0.39 → 0.98，未决 2 条 | 7 任务 / 4 波次 / 覆盖 5-5 | 20,438 tokens / 164s |
 
 > 中间还有两次没跑完：一次单次调用 9 分钟后代理返回 `502 Bad Gateway`，一次在需求环节连接挂起 2 小时 10 分。
 > 两次都正确落下了 `运行中断` 事件、没写出半成品产物——这本身是错误处理的证据。后者也促成了「模型调用加墙钟硬上限」
@@ -248,7 +301,12 @@ python -m unittest discover -s tests -p "test_*.py"      # 95 条，约 4 秒，
 - **评审是启发式 + rubric**：没有 AST、覆盖率分析，只能判「规格是否可施工」，判不了「代码写得好不好」（那是作业2 的事）。
 - **真实模型有方差**：同一份输入两次 live 跑出的分数与任务数不会完全一致（实测首轮 0.04-0.39、收敛 0.93-0.99）。要可复现就用 `--mode offline`；答辩讲结论时以当次 `run-summary.json` 为准，不要背上一次的数字。
 - **范围外任务可能漏检**：设计里模型偶尔会加「操作日志」「二次确认」这类需求外任务，程序会以 `E-TASK-ORPHAN`(major) 点名；但「无前置 + 有人依赖」的根任务被当作基础设施放行，个别加戏仍可能漏标——作业2 可按 `requirement_refs` 为空过滤掉。
-- **原始需求溯源是标注、不是硬校验**：`requirement-spec.trace.json` 用「分句字面覆盖 + 整段相似度取大」给每条口语需求找落点（实测两份样例 14 条全部落地、无假阳性；纯整段相似度只有 0.11–0.22，区分度不够），落不上的记 `null` 并写进 md；它不影响需求条数判定——漏标一条就让整条流水线失败，代价比漏标本身大。
+- **门是记录，不是关卡**：默认四道门都由程序判定并记档（`decided_by=program`），只有 `--stop-at <gate>` 才真的停下等人。
+  参考实现 am-workflow 的人工门是「挂起不占资源、进程重启后原样保留、驳回级联重置下游」——我们做不到，因为没有运行状态库，
+  挂起后的「继续」是重跑一遍。这一条写在已知限制里，比假装有成体系的审批流诚实。
+- **工件版本化只覆盖 md 层**：`artifacts/` 里是版本链，根目录那 10 个 json 仍是覆盖写。json 是机器契约，
+  翻版本会让作业2、作业3 多一种情况要处理，收益不抵成本。
+- - **原始需求溯源是标注、不是硬校验**：`requirement-spec.trace.json` 用「分句字面覆盖 + 整段相似度取大」给每条口语需求找落点（实测两份样例 14 条全部落地、无假阳性；纯整段相似度只有 0.11–0.22，区分度不够），落不上的记 `null` 并写进 md；它不影响需求条数判定——漏标一条就让整条流水线失败，代价比漏标本身大。
 
 ## 十、变更记录
 
@@ -272,3 +330,12 @@ python -m unittest discover -s tests -p "test_*.py"      # 95 条，约 4 秒，
   现在只报「阈值没到」一条，账本编号也改成接着已有 D 号往下发（原来新增条目另发 M 号，同一张账本两套编号）。
   「轮数用尽」的判定改由 `convergence_core.converge` 负责（core 取本轮全体共有的功能点，对方案是无操作的，只借它的判定）。
   新增 `test_web.py`（4 条）与两条假分歧回归用例，测试 87 → 91 条。
+- 2026-12-10（对齐参考实现的形态）：stage 改名为 am-workflow SDLC 模板的 phase key
+  （`solution-gen → proposal`、`convergence → discussion`，其余不变，新增 `tasks`），
+  七个阶段是它九个 phase 的子集，只差 `execution` / `delivery`（作业2 的活）。
+  新增 `src/gates.py`（四道人工门：判定理由必须带可核对的程序事实，`--stop-at` 可挂起）
+  与 `src/artifacts.py`（工件版本链 `<kind>.vN.md` + front-matter + `superseded`，`inputs` 构成工件链），
+  配套三个渲染（方案 / 讨论记录 / 评审报告，此前这三份只有 json 没人读得懂的视图）。
+  **判据没动**：收敛仍是「五维加权 ≥ 阈值 且 功能范围 ≥ 0.6」的可复算打分 ——
+  am-workflow 用的是会议闭合规则（`no_objection` / `unanimous`），它没有这个数，而这正是作业规范要的那个数。
+  测试 95 → 120 条。

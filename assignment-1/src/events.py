@@ -5,9 +5,13 @@
     ts / stage / actor / action / result / model_called / model / mode
 额外多带 run_id 与 seq，便于作业3 分 run 回放、按序号排序。
 
-stage 取值：solution-gen | convergence | requirement | design | review
-（前三个在规范给的枚举里；requirement / design 是作业1 的内部阶段，
- 已在 assignment-1/README.md 里写明，作业3 按前缀过滤即可，不认也不影响。）
+stage 取值：idea | proposal | discussion | requirement | design | tasks | review
+
+这七个取的是 am-workflow SDLC 模板（`templates/sdlc_workflow.json`）的 phase key，
+只差 `execution` / `delivery` —— 那两段是作业2 的活，我们交到设计规格为止。
+和总规范 7.2 的枚举对照：proposal / discussion / review 是对应项，其余四个是本作业的
+内部阶段（idea 读输入、requirement 出设计图、design+tasks 出施工图），
+已在 assignment-1/README.md 写明，作业3 按前缀过滤即可，不认也不影响。
 """
 
 from __future__ import annotations
@@ -17,7 +21,7 @@ import json
 import pathlib
 from typing import Any, Callable, Dict, Optional
 
-STAGES = ("solution-gen", "convergence", "requirement", "design", "review")
+STAGES = ("idea", "proposal", "discussion", "requirement", "design", "tasks", "review")
 
 # 订阅者：每写一条事件就同步回调一次，参数是刚写下的那条事件字典。
 # Web / 作业3 用它做 SSE 实时推送，不必轮询文件。
@@ -40,6 +44,8 @@ class EventLog:
         self.mode = mode
         self.model = model
         self.seq = 0
+        # 最后一条事件停在哪个阶段：运行中断时用它标「断在哪一步」，比硬写一个阶段准
+        self.last_stage = STAGES[0]
         self.started_at = now_iso()
         self.sink = sink
         if fresh and self.path.exists():
@@ -52,6 +58,7 @@ class EventLog:
         if stage not in STAGES:
             raise ValueError(f"未知 stage: {stage}（允许 {STAGES}）")
         self.seq += 1
+        self.last_stage = stage
         called = bool(model_called) if model_called is not None else (self.mode == "live")
         event: Dict[str, Any] = {
             "ts": now_iso(),

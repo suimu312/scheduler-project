@@ -26,6 +26,7 @@ summary = runner.run_from_dict(
     on_event=None,      # 事件回调，见 §4（SSE 用）
     quiet=True,         # True=不打 stdout，界面自己渲染
     input_name="<界面输入>",   # 只影响产物里「输入来源」那一行
+    stop_at="",         # 一般不用给。给了就在该人工门处挂起（返回的 status 是 waiting_human）
 )
 ```
 
@@ -87,7 +88,7 @@ art = runner.load_artifacts(summary["out_dir"])
 ```json
 {
   "ts": "2026-12-10T11:52:31+08:00",
-  "stage": "convergence",
+  "stage": "discussion",
   "actor": "round-2",
   "action": "一致性比对",
   "result": "均值 0.89（阈值 0.60），最低一对 0.88，未决分歧 0 条",
@@ -98,7 +99,11 @@ art = runner.load_artifacts(summary["out_dir"])
 }
 ```
 
-- `stage` 只有五个值：`solution-gen` / `convergence` / `requirement` / `design` / `review`。
+- `stage` 七个值：`idea` / `proposal` / `discussion` / `requirement` / `design` / `tasks` / `review`。
+  取的是参考实现 am-workflow SDLC 模板的 phase key，只差 `execution` / `delivery`（作业2 的活），
+  作业3 画流程图不用再做映射。
+  **改名对照**（2026-12-10 之前）：`solution-gen` → `proposal`、`convergence` → `discussion`，其余没动。
+- `actor` 为 `gate` 时，`action` 是「方案确认：通过」这种，`result` 是判定理由（含分数/条数/覆盖数），可直接显示。
 - `seq` 从 1 连续递增，**前端按 seq 排序，不要按 ts**（同一秒内有多条）。
 - 文件 `events.jsonl` 与回调内容逐条相等（测试里钉住了）。
 - 回调抛异常不会中断流水线（已经 try/except 包住），SSE 断了不必停任务。
@@ -135,6 +140,9 @@ art = runner.load_artifacts(summary["out_dir"])
 | 用了什么模型、花了多少 | `mode` / `model` / `llm.calls` / `llm.total_tokens` / `llm.seconds` |
 | 耗时 | `duration_s` |
 | 生成了哪些文件 | `artifacts`（文件名数组） |
+| 这次是跑完还是停在门上 | `status`（`finished` / `waiting_human`）、`stopped_at`（门 id，跑完为 `null`） |
+| 四道门过了几道 | `gates.total` / `gates.approved` / `gates.open` / `gates.rejected` |
+| 工件链（谁用了谁） | `artifact_chain`（`{kind: [上游 kind.vN]}`） |
 | 产物绝对路径 | `out_dir` |
 
 **字段名和你原来那套不同，改名对应关系：**
@@ -164,6 +172,8 @@ art = runner.load_artifacts(summary["out_dir"])
 | `discussion-history.json` | 页面中间的「讨论过程」 | `rounds[{round, consistency{mean,min,pairs,matrix,facet_means}, solutions, open_disputes, closed_this_round, decision}]` `ledger` `final_solution` |
 | `review-report.json` | 页面右栏 | `verdict` `verdict_label` `final_score` `pass_score` `rounds[{round, score, passed, blockers, majors, minors}]` `coverage` `open_for_human` |
 | `run-summary.json` | 顶部数字条 | 见 §6 |
+| `gates.json` / `gates.md` | 页面「门记录」条 | `gates[{id,name,after,status,decided_by,note,facts}]`；`status` 为 `approved`/`open`/`rejected` |
+| `artifacts/` | 页面「工件版本」 | `<kind>.vN.md` 带 front-matter；`index.json` 的 `kinds[kind].{current,version,status,inputs,versions}` |
 | `events.jsonl` | 时间轴 / 作业3 | 见 §4 |
 
 **页面渲染建议**：
@@ -172,6 +182,9 @@ art = runner.load_artifacts(summary["out_dir"])
 - 任务 DAG = `design-spec.trace.json` 的 `tasks[].depends_on`
 - 评审轮次 = `review-report.json` 的 `rounds`
 - 原始需求溯源 = `requirement-spec.trace.json` 的 `traceability`（三列：原文 / `landed_on` / 得分，`null` 标红即可，别拦流程）
+- 门记录 = `gates.json` 的 `gates`（四行小表：门名 / 状态 / 判定方 / 依据）。`status=open` 的标黄，
+  它表示「程序判不了，该由人决定」，不是错误
+- 工件版本 = `artifacts/index.json`，`versions` 长度 > 1 说明这一版被改过，可以并列显示
 
 ---
 

@@ -130,7 +130,7 @@ class RunnerEventTests(unittest.TestCase):
             self.assertEqual(seqs, sorted(seqs))
             self.assertEqual(len(seqs), len(set(seqs)))
             stages = {e["stage"] for e in seen}
-            self.assertIn("convergence", stages)
+            self.assertIn("discussion", stages)
             self.assertIn("review", stages)
 
     def test_streamed_events_equal_file_events(self):

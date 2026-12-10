@@ -26,9 +26,10 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 import config as config_mod  # noqa: E402
+import gates as gates_mod  # noqa: E402
 import offline  # noqa: E402
 import pipeline  # noqa: E402
-from events import EventLog  # noqa: E402
+from events import STAGES, EventLog  # noqa: E402
 from llm import LlmClient, LlmError  # noqa: E402
 
 ASSIGNMENT_DIR = SRC_DIR.parent
@@ -51,6 +52,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-rounds", type=int, default=None, help="最大讨论轮数")
     parser.add_argument("--candidates", type=int, default=None, help="每轮候选方案数")
     parser.add_argument("--review-score", type=float, default=None, help="评审通过分数线")
+    parser.add_argument("--stop-at", choices=gates_mod.GATE_IDS, default=None,
+                        metavar="GATE",
+                        help="跑到指定人工门就挂起，等人确认后重跑（默认全自动，门只记档）")
     parser.add_argument("--keep-events", action="store_true",
                         help="保留已有 events.jsonl 追加写（默认本次运行重新开始）")
     parser.add_argument("--quiet", action="store_true", help="只输出最终摘要")
@@ -121,8 +125,7 @@ def main(argv: list[str] | None = None) -> int:
     if client is not None:
         def hook(info: dict) -> None:
             stage, _, actor = (info.get("tag") or "solution-gen|agent").partition("|")
-            events.log(stage if stage in ("solution-gen", "convergence", "requirement",
-                                          "design", "review") else "solution-gen",
+            events.log(stage if stage in STAGES else "proposal",
                        actor or "agent",
                        "调用模型" if info.get("ok") else "调用模型失败",
                        info.get("detail", ""),
@@ -139,17 +142,24 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         summary = pipeline.run(args.input, str(out_dir), cfg, planner, client, events,
-                               quiet=args.quiet)
+                               quiet=args.quiet, stop_at=args.stop_at or "")
     except LlmError as exc:
-        events.log("review", "pipeline", "运行中断", str(exc)[:200], model_called=True)
+        events.log(events.last_stage, "pipeline", "运行中断", str(exc)[:200], model_called=True)
         print(f"\n[错误] 模型调用失败，运行已中止（已写入 events.jsonl）\n{exc}", file=sys.stderr)
         return 2
     except (pipeline.PipelineError, RuntimeError, ValueError) as exc:
-        events.log("review", "pipeline", "运行中断", str(exc)[:200], model_called=False)
+        events.log(events.last_stage, "pipeline", "运行中断", str(exc)[:200], model_called=False)
         print(f"\n[错误] {exc}", file=sys.stderr)
         return 2
 
     print("=" * 72)
+    if summary.get("status") == "waiting_human":
+        where = summary.get("stopped_at")
+        gate = next((g for g in gates_mod.GATES if g["id"] == where), {})
+        print(f"结论：在「{gate.get('name', where)}」处挂起（--stop-at），等人确认")
+        print(f"      已产出的工件与门记录在 {out_dir}，确认后重跑即可继续")
+        print("=" * 72)
+        return 0
     print(f"结论：收敛={summary['convergence']['status']}，"
           f"需求 {summary['requirement']['count']} 条，"
           f"设计 {summary['design']['tasks']} 个任务、覆盖 "

@@ -184,3 +184,141 @@ def render_design(spec: Optional[Dict[str, Any]],
     if spec.get("acceptance"):
         lines += ["## 六、整体验收", ""] + [f"- {_text(a)}" for a in _list(spec["acceptance"])] + [""]
     return _finish(lines)
+
+
+def render_proposal(solution: Optional[Dict[str, Any]],
+                    meta: Optional[Dict[str, Any]] = None) -> str:
+    """收敛出的建设方案 → Markdown。meta 可带 status / rounds / threshold 等运行信息。"""
+    sol = _dict(solution)
+    meta = _dict(meta)
+    features = [_dict(f) for f in _list(sol.get("features"))]
+    lines = [
+        f"# 建设方案：{_text(meta.get('title', ''))}",
+        "",
+        f"- 方案编号：`{_text(sol.get('solution_id', ''))}`　"
+        f"视角：{_text(sol.get('persona', ''))}",
+        f"- 讨论状态：`{_text(meta.get('status', ''))}`　"
+        f"一致性：{_text(meta.get('final_score', ''))}（阈值 {_text(meta.get('threshold', ''))}）",
+        f"- 目标：{_text(sol.get('goal', ''))}",
+        "",
+        f"## 一、功能点（{len(features)} 个）",
+        "",
+        "| 编号 | 功能点 | 说明 |",
+        "|---|---|---|",
+    ]
+    for i, f in enumerate(features, start=1):
+        lines.append(f"| {_cell(f.get('id', f'F{i}'))} | {_cell(f.get('title', ''))} "
+                     f"| {_cell(f.get('detail', ''))} |")
+    if sol.get("constraints"):
+        lines += ["", "## 二、约束", ""] + [f"- {_text(c)}" for c in _list(sol["constraints"])]
+    if sol.get("non_goals"):
+        lines += ["", "## 三、非目标（这一期不做）", ""] + [
+            f"- {_text(c)}" for c in _list(sol["non_goals"])]
+    if sol.get("acceptance"):
+        lines += ["", "## 四、验收", ""] + [f"- {_text(a)}" for a in _list(sol["acceptance"])]
+    if sol.get("open_questions"):
+        lines += ["", "## 五、待确认问题", ""] + [
+            f"- {_text(q)}" for q in _list(sol["open_questions"])]
+    return _finish(lines)
+
+
+def render_discussion(history: Optional[Dict[str, Any]]) -> str:
+    """多轮讨论全过程 → Markdown：每轮得分、各视角主张对比、分歧账本。"""
+    data = _dict(history)
+    rounds = [_dict(r) for r in _list(data.get("rounds"))]
+    ledger = [_dict(d) for d in _list(data.get("ledger"))]
+    lines = ["# 讨论记录", ""]
+    status = _text(data.get("status", ""))
+    lines += [
+        f"- 结论：`{status}`" + ("（未达阈值，已交人工）" if status == "unconverged" else ""),
+        f"- 轮数：{len(rounds)}",
+    ]
+    if rounds:
+        last = _dict(rounds[-1].get("consistency"))
+        lines.append(f"- 最终一致性：{_text(last.get('mean', ''))}"
+                     f"（阈值 {_text(last.get('threshold', ''))}，"
+                     f"最低一对 {_text(last.get('min', ''))}）")
+    lines += ["", "## 一、每轮得分", "",
+              "| 轮次 | 一致性均值 | 最低一对 | 未决分歧 | 结论 |", "|---|---|---|---|---|"]
+    for r in rounds:
+        c = _dict(r.get("consistency"))
+        lines.append(f"| {r.get('round', '')} | {_text(c.get('mean', ''))} "
+                     f"| {_text(c.get('min', ''))} | {len(_list(r.get('open_disputes')))} "
+                     f"| {_cell(r.get('decision', ''))} |")
+
+    if rounds:
+        # 首轮各视角的主张最能说明「分歧从哪来」，也是后面收敛的对照基线
+        lines += ["", "## 二、首轮各视角的主张", "", "| 视角 | 目标 | 功能点 |", "|---|---|---|"]
+        for s in _list(rounds[0].get("solutions")):
+            item = _dict(s)
+            titles = "、".join(_text(_dict(f).get("title", ""))
+                              for f in _list(item.get("features")))
+            lines.append(f"| {_cell(item.get('persona', ''))} | "
+                         f"{_cell(item.get('goal', ''))} | {_cell(titles)} |")
+
+    if ledger:
+        lines += ["", "## 三、分歧账本", "",
+                  "| 编号 | 方面 | 议题 | 支持 | 未提 | 状态 | 首见轮 | 关闭轮 |",
+                  "|---|---|---|---|---|---|---|---|"]
+        for d in ledger:
+            lines.append(
+                f"| {_cell(d.get('id', ''))} | {_cell(d.get('facet_label', d.get('facet', '')))} "
+                f"| {_cell(d.get('topic', ''))} "
+                f"| {', '.join(_text(x) for x in _list(d.get('holders'))) or '—'} "
+                f"| {', '.join(_text(x) for x in _list(d.get('missing_in'))) or '—'} "
+                f"| {_cell(d.get('status', ''))} | {_text(d.get('first_round', ''))} "
+                f"| {_text(d.get('closed_round', '')) or '—'} |")
+        opened = [d for d in ledger if d.get("status") == "open"]
+        lines += ["", f"账本共 {len(ledger)} 条，其中 {len(opened)} 条未关闭"
+                      "（未关闭的会进需求规格的未决项，交人拍板）。"]
+    return _finish(lines)
+
+
+def render_review(report: Optional[Dict[str, Any]]) -> str:
+    """评审报告 → Markdown：结论、维度分、逐轮问题清单、需人工确认项。"""
+    data = _dict(report)
+    lines = [
+        "# 评审报告",
+        "",
+        f"- 结论：`{_text(data.get('verdict', ''))}`"
+        f"（{_text(data.get('verdict_label', ''))}）",
+        f"- 得分：{_text(data.get('final_score', ''))}"
+        f"（分数线 {_text(data.get('pass_score', ''))}）",
+    ]
+    dims = _dict(data.get("dimensions"))
+    if dims:
+        names = _dict(data.get("dimension_names"))
+        lines += ["", "## 一、维度得分", "", "| 维度 | 得分 |", "|---|---|"]
+        for key, value in dims.items():
+            lines.append(f"| {_cell(names.get(key, key))} | {_text(value)} |")
+
+    rounds = [_dict(r) for r in _list(data.get("rounds"))]
+    if rounds:
+        lines += ["", "## 二、逐轮评分", "",
+                  "| 轮次 | 得分 | 阻塞 | 重要 | 次要 | 结论 |", "|---|---|---|---|---|---|"]
+        for r in rounds:
+            lines.append(
+                f"| {r.get('round', '')} | {_text(r.get('score', ''))} "
+                f"| {len(_list(r.get('blockers')))} | {len(_list(r.get('majors')))} "
+                f"| {len(_list(r.get('minors')))} "
+                f"| {'通过' if r.get('passed') else '驳回'} |")
+
+    severity = (("blockers", "阻塞"), ("majors", "重要"), ("minors", "次要"))
+    rows: List[str] = []
+    for r in rounds:
+        for key, label in severity:
+            for f in _list(r.get(key)):
+                item = _dict(f)
+                rows.append(
+                    f"| {label} | {_cell(item.get('target', ''))} "
+                    f"| {_cell(item.get('message', ''))} "
+                    f"| {_cell(item.get('fix', '')) or '—'} |")
+    if rows:
+        lines += ["", "## 三、问题清单", "",
+                  "| 严重度 | 位置 | 问题 | 修正建议 |", "|---|---|---|---|"] + rows
+        lines += ["", f"共 {len(rows)} 条（同一问题在返工后仍出现的，按轮次重复列出）。"]
+
+    if data.get("open_for_human"):
+        lines += ["", "## 四、需人工确认", ""] + [
+            f"- {_text(x)}" for x in _list(data["open_for_human"])]
+    return _finish(lines)

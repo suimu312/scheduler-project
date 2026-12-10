@@ -142,7 +142,7 @@ def run_discussion(planner: Any, raw_input: Dict[str, Any], cfg: Dict[str, Any],
             if hasattr(planner, "moderate"):
                 draft = planner.moderate(previous or [], open_disputes(ledger), raw_input)
                 if draft:
-                    events.log("convergence", f"moderator-{round_no}", "蒸馏合并稿",
+                    events.log("discussion", f"moderator-{round_no}", "蒸馏合并稿",
                                f"{len(draft.get('features', []))} 个功能点，"
                                f"裁决 {len(draft.get('decisions', [])) or 0} 条分歧",
                                model_called=planner.is_live)
@@ -157,7 +157,7 @@ def run_discussion(planner: Any, raw_input: Dict[str, Any], cfg: Dict[str, Any],
         if not solutions:
             raise RuntimeError(f"第 {round_no} 轮没有产出任何候选方案")
         for sol in solutions:
-            events.log("solution-gen", f"{sol['solution_id']}({sol['persona']})",
+            events.log("proposal", f"{sol['solution_id']}({sol['persona']})",
                        "生成候选方案",
                        f"{len(sol['features'])} 个功能点，" +
                        "、".join(f["title"] for f in sol["features"]),
@@ -168,17 +168,17 @@ def run_discussion(planner: Any, raw_input: Dict[str, Any], cfg: Dict[str, Any],
         opened = [d["id"] for d in ledger if d.get("status") == "open"]
         closed = [d["id"] for d in ledger if d.get("status") == "closed" and d.get("round_seen") != round_no]
 
-        events.log("convergence", f"round-{round_no}", "一致性比对",
+        events.log("discussion", f"round-{round_no}", "一致性比对",
                    f"均值 {score['mean']:.2f}（阈值 {score['threshold']:.2f}），"
                    f"功能范围 {score['features_score']:.2f}（下限 {score['features_floor']:.2f}），"
                    f"最低一对 {score['min']:.2f}，未决分歧 {len(opened)} 条",
                    model_called=False)
         for dispute in ledger:
             if dispute.get("status") == "closed" and dispute.get("closed_round") == round_no:
-                events.log("convergence", dispute["id"], "分歧点关闭",
+                events.log("discussion", dispute["id"], "分歧点关闭",
                            f"「{dispute['topic']}」本轮全部方案已一致", model_called=False)
             elif dispute.get("status") == "open" and dispute.get("round_seen") == round_no:
-                events.log("convergence", dispute["id"], "分歧点提出",
+                events.log("discussion", dispute["id"], "分歧点提出",
                            f"「{dispute['topic']}」只有 {'/'.join(dispute['holders'])} 提到，"
                            f"缺 {'/'.join(dispute['missing_in'])}", model_called=False)
 
@@ -194,7 +194,7 @@ def run_discussion(planner: Any, raw_input: Dict[str, Any], cfg: Dict[str, Any],
         if score["consistent"]:
             status = "converged"
             chosen = solutions[consistency.centroid(solutions, cfg)]
-            events.log("convergence", "judge", "判定收敛",
+            events.log("discussion", "judge", "判定收敛",
                        f"第 {round_no} 轮一致性 {score['mean']:.2f} ≥ 阈值 "
                        f"{score['threshold']:.2f}，取最中间方案 {chosen['solution_id']}",
                        model_called=False)
@@ -220,7 +220,7 @@ def run_discussion(planner: Any, raw_input: Dict[str, Any], cfg: Dict[str, Any],
                     known.add(item["id"])
             opened = [d["id"] for d in ledger if d.get("status") == "open"]
             rounds[-1]["open_disputes"] = opened
-            events.log("convergence", "judge", "判定未收敛",
+            events.log("discussion", "judge", "判定未收敛",
                        f"已到最大轮数 {limit}，一致性仍只有 {score['mean']:.2f}；"
                        f"输出最中间方案 {chosen['solution_id']}，未决分歧 "
                        f"{len(opened)} 条交人工", model_called=False)
