@@ -1,36 +1,202 @@
-# 作业 1：需求收敛 → 设计规格
+# 作业 1：零散需求 → 多轮讨论收敛 → 需求规格 → 设计规格（评审可修正）
 
-## 流程（从零散需求跑到设计规格，可独立运行）
+> 本目录**自成一体**：不读作业2、作业3 的任何代码，一条命令从零散需求跑到 `design-spec.json`。
+> 详细边界见 [../docs/规范文档.md](../docs/规范文档.md) 第 3 节，交接字段见 [../docs/contract.md](../docs/contract.md)。
 
-1. 输入零散需求；
-2. 第一轮生成多个方案；
-3. 比对方案一致性：达到阈值（如 0.6）判定一致，直接输出；否则把这几个方案再作为需求输入，算一轮，继续讨论；
-4. 多轮讨论后收敛出最终方案，即需求规格（设计图）；
-5. 把需求规格转换成代码能执行的设计规格；
-6. 评审设计规格，最终产出设计规格。
+## 一、这组做的是什么
 
-## 本组分工（两人）
+把「群里七嘴八舌的一堆想法」变成一份**能直接拿去施工的设计规格**，中间不留人工补写的空档：
 
-| 成员 | 负责部分 | 是否本地接大模型 |
+```
+零散需求 ──► 第1轮 3 个方案 ──► 两两一致性比对
+                                   │  ≥0.6 → 收敛
+                                   │  <0.6 → 方案+分歧账本 作为下一轮输入（记一轮）
+                                   ▼
+                          多轮讨论（主持人蒸馏合并稿 + 三视角 review）
+                                   ▼
+                            需求规格（设计图，EARS + 验收）
+                                   ▼
+                            设计规格（施工图，任务/DAG/覆盖矩阵）
+                                   ▼
+                            评审（打分 + blocker）──驳回──► 带着意见重写
+                                   │通过
+                                   ▼
+                            outputs/design-spec.json
+```
+
+和上一版的区别（这次专门修的三点）：
+
+| 上一版的问题 | 这一版怎么改的 |
+|---|---|
+| 作业1 和作业2 做的是同一件事，作业2 的编排器没落地 | 作业1 止于设计规格：**不写业务代码、不排执行顺序、不做智能体分工**，产物只有需求规格 + 设计规格 + 评审记录 |
+| 分工互相依赖，谁不在就跑不了 | 两个人各自负责一条线（收敛线 / 规格线），对外只有一个入口；两人都用 `--mode offline` 也能跑通全链路，有 key 的人用 live 跑真结果 |
+| 没有真实模型产出 | `.env` 接 OpenAI 兼容接口（默认阿里百炼 qwen-max），每次调用进事件流，产物标 `live`/`offline` |
+
+## 二、本组分工（两人）
+
+| 成员 | 负责模块 | 是否本地接大模型 |
 |---|---|---|
-| （待填） | 方案生成、多轮讨论收敛 | （是 / 否） |
-| （待填） | 需求规格转设计规格、评审 | （是 / 否） |
+| 成员甲（填名字） | **收敛线**：多方案生成、一致性打分、分歧账本、多轮讨论、主持人蒸馏 —— `src/llm_planner.py` 的 `propose_solutions`/`moderate`、`src/offline.py` 的方案生成部分、`src/consistency.py`、`src/discuss.py`、`src/textsim.py` | 是（本机 `.env` 配 qwen-max） |
+| 成员乙（填名字） | **规格线**：需求规格（EARS）、设计规格（任务/依赖/覆盖）、评审与驳回重写、产物落盘与 CLI —— `src/requirement.py`、`src/design.py`、`src/review.py`、`src/pipeline.py`、`src/main.py` | 否（用离线模式即可跑通本线） |
 
-> 两人里至少一人本地接好大模型，保证这一组能真实调模型跑出结果。
+两人都能单跑各自的测试；合起来是 `tests/` 全绿。**谁不在，另一人用 `--mode offline` 也能把整条链路演示完。**
 
-## 怎么独立跑
+## 三、怎么独立跑
 
-- 入口文件：`src/main.py`（待建）
-- 运行命令：`python -m assignment-1.src.main`（路径确定后改这里）
-- 自带需求样例：`samples/inputs/`（不依赖其他组即可演示）
-- 产物输出：`outputs/`，最终设计规格写到 `outputs/design-spec.json`，字段按 `../docs/contract.md`
+入口只有一个：`assignment-1/src/main.py`。在**仓库根目录**执行：
 
-## 测试
+```bash
+# 1) 真实模型（先复制 .env.example 为 .env 填 LLM_API_KEY）
+python assignment-1/src/main.py \
+  --input assignment-1/samples/inputs/lab-equipment.json \
+  --out assignment-1/outputs
 
-- 测试目录：`tests/`
-- 运行命令：（待填）
+# 2) 不联网（规则引擎，产物标 mode=offline，不花 token）
+python assignment-1/src/main.py --mode offline
 
-## 说明
+# 3) 用第二份样例证明「换输入也能跑」
+python assignment-1/src/main.py --mode offline \
+  --input assignment-1/samples/inputs/club-signup.json --out runs/club
 
-- 本组不读作业 2、作业 3 的代码；产物只按契约文件交接。
-- 一致性阈值、最大轮数等参数放在 `src/` 内单独配置，不要写死在逻辑里。
+# 4) 抬阈值，看「多轮也收敛不了」时是怎么如实交人的
+python assignment-1/src/main.py --threshold 0.9 --max-rounds 4
+```
+
+常用参数（都可在 `config.json` 里改，命令行优先级更高）：
+
+| 参数 | 配置项 | 默认 | 说明 |
+|---|---|---|---|
+| `--threshold` | `consistency_threshold` | 0.6 | 一致性判定阈值 |
+| — | `features_floor` | 0.6 | 功能范围这一维的硬下限（见第四节） |
+| `--max-rounds` | `max_rounds` | 4 | 讨论轮数上限，到顶不收敛交人 |
+| `--candidates` | `candidate_count` | 3 | 每轮候选方案数（=视角数） |
+| `--review-score` | `review_pass_score` | 7 | 评审通过分数线 |
+| `--mode` | `run_mode` | live | `live` / `offline` |
+
+**独立运行判据**：清空 `outputs/` 后执行第 1 或第 2 条命令，能生成 `design-spec.json` 且字段通过契约自检（程序会当场比对 6 个字段，多一个少一个都报错退出）。
+
+## 四、判定口径（演示时会被问的两个数）
+
+**一致性得分怎么算**（`src/consistency.py`，纯确定性，可当面复算）：
+
+1. 每个维度单独算相似度：目标（句子相似度）、功能范围 / 约束 / 验收点 / 非目标（条目列表 Dice，逐条贪心匹配，低于 `match_threshold=0.45` 算没对上）；
+2. 单对方案得分 = 各维度按 `facet_weights` 加权（功能范围 0.35、约束 0.2、验收 0.2、目标 0.15、非目标 0.1）；
+3. 本轮得分 = 所有两两得分的算术平均，同时报「最低的一对」供人复核。
+
+**为什么要「双条件」**：约束、非目标、验收很容易写成一模一样的套话。三个方案功能范围完全不同、但都写着「优先最小可用版本」，加权分照样能到 0.65 —— 那不是谈拢，是套话对上了。所以判定是：
+
+> 总分 ≥ `consistency_threshold` **且** 功能范围这一维 ≥ `features_floor`
+
+功能范围谈不拢就不算收敛，这一条不能被平均分掩盖。两个数都写进 `run-summary.json` 与事件流，答辩时可以直接指着说。
+
+**没收敛怎么办**（规范 3.3 硬要求）：不静默成功。到 `max_rounds` 仍不达标时，输出一致性最高的那版方案、状态标 `unconverged`、把没关掉的分歧点写进需求规格的 `open_items`（若分歧已谈完只是分数不够，则写一条「未收敛：N 轮后仍为 X < 阈值」），交人工介入。
+
+**评审怎么才算「不过」**（`src/review.py`，这条也常被问）：两道闸，但**事实由程序判，意见由模型提**。
+
+- 程序闸（确定性，一票否决）：任务编号重复、依赖不存在、成环、需求无任务承接、任务无验收/无验证方式、无测试任务 —— 这些错了就是不能施工。
+- 模型闸：五维打分（完整性/可执行性/可测试性/一致性/风险控制），低于 `review_pass_score` 驳回。
+- 模型说「blocker」时**要核对事实**：它必须给出 `blocking_reason`，且只认两种能被程序核对的理由 ——
+  `uncovered_requirement`（它点到的需求编号确实没任务覆盖）、`untestable_acceptance`（它点到的任务确实没验收）。
+  核对不上的（「R3 没写清用短信还是邮件」这类）**降级为 major 并写进 `open_for_human`**，不拦施工、留档交人。
+  实测原因见第八节：不这么做，一份结构完全正确、覆盖 5/5 的设计会被评审刷成 `needs_human`。
+
+**多轮为什么能收敛**：第二轮起不是「再生成一遍」，而是先由**主持人**把上一轮方案 + 分歧账本蒸馏成一份合并稿并逐条裁决（`adopt/drop/compromise`），三个视角再对合并稿做 review（认可的部分 title 一字不改）。没有这一步，三个视角各写各的，分数会在 0.3-0.4 横盘——这是实测过的（见第八节）。
+
+## 五、产物（都在 `assignment-1/outputs/`）
+
+| 文件 | 给谁看 | 内容 |
+|---|---|---|
+| `design-spec.json` | **作业2 直接读** | 契约版，字段严格只有 `spec_id / title / goal / requirements / tasks / acceptance`，多一个都不写 |
+| `design-spec.trace.json` | 评审 / 作业3 | 完整版：任务带 `module / kind / requirement_refs / verification / effort` |
+| `design-spec.md` | 人看 | 施工图：任务表、并行波次、关键路径、mermaid 依赖图、需求覆盖矩阵、逐任务施工说明、里程碑 |
+| `requirement-spec.json` / `.md` | 评审 / 人看 | 需求规格（设计图）：EARS 条目 + GIVEN/WHEN/THEN 验收 + 约束 + 非目标 + 未决项 |
+| `discussion-history.json` | 作业3 / 复盘 | 每轮方案全文、两两得分矩阵、分歧账本（D1…，谁支持、缺谁、第几轮提出、第几轮关闭） |
+| `review-report.json` | 作业3 / 复盘 | 每轮评审分数（五维）、blocker/major 清单、驳回与修正过程、覆盖矩阵 |
+| `run-summary.json` | 演示摘要 | 模式、模型、调用次数、token、耗时、收敛轮数与得分、评审结论 |
+| `events.jsonl` | **作业3 的数据源** | 每行一条事件，字段按规范 7.2 |
+
+事件流字段（额外多带 `run_id`、`seq`，方便作业3 分 run 回放）：
+
+```json
+{"ts":"2026-12-10T10:36:29+08:00","stage":"convergence","actor":"round-1",
+ "action":"一致性比对","result":"均值 0.55（阈值 0.60）…","model_called":false,
+ "mode":"offline","run_id":"a1-…","seq":5}
+```
+
+> **stage 取值说明**：规范 7.2 的枚举里有 `solution-gen / convergence / review`，本组额外用了 `requirement`、`design` 两个内部阶段。
+> 作业3 按前缀过滤即可；只认那三个也不影响它展示主流程，请作业3 组按需登记这两个值。
+
+## 六、模型接入
+
+- 统一走 OpenAI 兼容的 `/chat/completions`（`src/llm.py`，纯标准库，无需装 SDK）。
+- `.env`（**不入库**，`.gitignore` 已排除）：
+  ```ini
+  LLM_API_KEY=sk-xxx
+  LLM_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+  LLM_MODEL=qwen-max
+  ```
+  换 DeepSeek 只改后两行：`https://api.deepseek.com/v1` / `deepseek-chat`。
+- `live` 模式下每次调用都进事件流（时间、模型、成功与否、字数），并汇总 token 用量到 `run-summary.json`。
+- key 缺失或网络不通时**直接报清楚**（哪个 URL、什么原因、怎么改），不会静默产出空结果：
+  ```
+  [错误] live 模式需要模型密钥，但没有读到 LLM_API_KEY。
+  做法二选一：1) 在 assignment-1/.env 里写 LLM_API_KEY=...；2) 加 --mode offline ...
+  ```
+- `offline` 模式是**规则引擎**（`src/offline.py`），不是假装调模型：产物 `mode=offline`、`model=offline-rule-engine`、事件 `model_called=false`，一眼能看出没花 token。
+
+## 七、测试
+
+```bash
+cd assignment-1
+python -m unittest discover -s tests -p "test_*.py"      # 43 条，约 1 秒，全程离线
+```
+
+| 用例文件 | 覆盖 |
+|---|---|
+| `test_textsim.py` | 相似度复算：同文=1、加词≥0.7、改写≥0.45、不相干≤0.25 |
+| `test_consistency.py` | 一致性三条路径：**达标提前收敛（1 轮）/ 多轮收敛（2 轮，分歧被关闭）/ 用完轮数不收敛交人**；阈值与权重可配；功能范围硬下限 |
+| `test_design.py` | DAG：环（带环路径报错）、缺依赖、覆盖不足、缺验证、无测试任务；契约字段恰好 6 个 |
+| `test_review.py` | 一轮通过 / 驳回后改好（确实重写了一次）/ 改不好标 `needs_human` / 分数够但有 blocker 仍驳回 |
+| `test_pipeline_offline.py` | 端到端：两份样例都能跑、产物齐全、事件字段齐全、同一输入两次结果一致、抬阈值必标 unconverged |
+
+## 八、实测记录
+
+**live（qwen-max，百炼 compatible-mode；`outputs/` 里就是这一份）**
+
+| 收敛 | 需求 | 设计 | 评审 | 调用 | 耗时 |
+|---|---|---|---|---|---|
+| 2 轮，0.14 → **0.98**，converged（未决分歧 2 条） | 5 条 / 5 条验收 | 9 任务 / 4 并行波次 / 覆盖 **5-5** / 关键路径 9 点 | `passed_with_warnings` 8.0（2 条 major：验收标准可更具体） | 10 次 / 24,886 tokens | 200s |
+
+**offline（规则引擎，纯确定性，同一输入两次跑结果完全一致）**
+
+| 样例 / 参数 | 收敛 | 需求 | 设计 | 评审 | 耗时 |
+|---|---|---|---|---|---|
+| `lab-equipment` | 2 轮，0.57 → 0.89，converged | 5 条 / 10 条验收 | 8 任务 / 5 波次 / 覆盖 5-5 | `passed` 8.8 | 0.13s |
+| `club-signup` | 2 轮，0.48 → 0.89，converged | 4 条 / 8 条验收 | 7 任务 / 5 波次 / 覆盖 4-4 | `passed` 8.8 | 0.10s |
+| `lab-equipment --threshold 0.99` | 3 轮，0.89 < 0.99，**unconverged** | 5 条，未决项 1 条 | 8 任务 | 照常产出并标注 | 0.1s |
+
+> 坑记录（实测踩到的，都已修）：
+> ① 第一版 live 4 轮不收敛、得分 0.04-0.40。原因一：相似度用纯二元组 Jaccard，模型把「月报导出」写成「月度借用报表导出」就判成两件事 → 改为单字层 + 二元组层各取 (Jaccard+包含度)/2 再平均；
+> ② 原因二：第二轮起仍让三个视角各写一份完整方案，没有共同底稿，永远对不上 → 加主持人蒸馏合并稿，三视角改为 review 合并稿（改完从 4 轮不收敛变成 2 轮 0.9x）；
+> ③ 评审模型把「R3 没写清用短信还是邮件」标成 blocker，把一份覆盖 5/5 的设计刷成 `needs_human` → 阻塞理由必须能被程序事实核对，核对不上就降级为 major 并写进 `open_for_human`；
+> ④ 收敛到 0.99 但需求只写 3 条（漏了审批与导出）→ 程序增加「需求条数不得少于收敛方案的功能点数」，并让主持人在合并时逐条对照原始需求自查。
+
+## 九、和作业2 怎么对接
+
+- 作业1 只负责把 `assignment-1/outputs/design-spec.json` 写对；
+- 作业2 读这个文件（或它自带的样例），**两边都不读对方源码**；
+- 字段变更流程：先改 `docs/contract.md` → 通知作业2 组 → 再改代码（本组已按此执行，`design-spec.json` 的 6 个字段与契约逐字一致）。
+
+## 十、已知限制（写在明面上）
+
+- **功能点提取依赖关键词**：`offline` 规则引擎的目录（`src/offline.py` 的 `FEATURE_CATALOG`）覆盖登记/查询/提醒/审批/导出/报名/签到，换到完全不同的业务主题需要加词条；`live` 模式没有这个限制（除了「标题要短」这条格式要求）。
+- **一致性靠文本相似度**：同义改写（「借还台账」vs「借用登记」）可能被判成不同条目，表现为分数偏低、多谈一轮；不把打分交给模型就是为了分可复算，宁严不宽。
+- **不生成业务代码**：设计规格里的 `verification` 是给作业2 执行智能体用的命令约定，本组不执行。
+- **评审是启发式 + rubric**：没有 AST、覆盖率分析，只能判「规格是否可施工」，判不了「代码写得好不好」（那是作业2 的事）。
+- **真实模型有方差**：同一份输入两次 live 跑出的分数与任务数不会完全一致（实测首轮 0.04-0.39、收敛 0.93-0.99）。要可复现就用 `--mode offline`；答辩讲结论时以当次 `run-summary.json` 为准，不要背上一次的数字。
+- **范围外任务可能漏检**：设计里模型偶尔会加「操作日志」「二次确认」这类需求外任务，程序会以 `E-TASK-ORPHAN`(major) 点名；但「无前置 + 有人依赖」的根任务被当作基础设施放行，个别加戏仍可能漏标——作业2 可按 `requirement_refs` 为空过滤掉。
+- **原始需求逐条溯源没做成硬校验**：试过用文本包含度把每条口语需求对上需求条目，实测区分度太差（该对的只有 0.27，漏掉的反而 0.54），会造假阻塞，因此只保留「需求条数 ≥ 功能点数」这条硬检查，逐条漏项靠评审的 `open_for_human` 与人看。
+
+## 十二、变更记录
+
+- 2026-12-10：按 v1.0 规范重建 `assignment-1/`。实现六步流程、双条件收敛判据、主持人蒸馏、设计规格结构校验与评审驳回重写；补齐 43 条离线测试与两份样例。

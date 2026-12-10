@@ -1,0 +1,216 @@
+# -*- coding: utf-8 -*-
+"""流水线：一条命令把「零散需求」跑到「设计规格」。
+
+顺序就是总规范 3.2 的六步，一步不省：
+  输入零散需求 → 多方案生成 → 一致性比对（≥阈值收敛，否则方案回炉再谈）
+  → 收敛出需求规格 → 转成设计规格 → 评审（可驳回重写）→ 落盘
+
+产物（全部落在 assignment-1/outputs/，字段见 assignment-1/README.md）：
+  design-spec.json        对外契约版，作业2 直接读这个
+  design-spec.trace.json  完整版（含 module/verification/覆盖），供评审与作业3 解释
+  design-spec.md          施工图（人看）
+  requirement-spec.json   需求规格（设计图）
+  requirement-spec.md     需求规格（人看）
+  discussion-history.json 多轮讨论全过程：每轮方案、两两得分、分歧账本
+  review-report.json      评审报告：每轮分数、问题清单、修正过程
+  run-summary.json        运行摘要：模式、模型、调用次数、token、耗时、结论
+  events.jsonl            运行事件流（作业3 的数据源）
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import hashlib
+import json
+import pathlib
+import time
+from typing import Any, Dict, List
+
+import design as design_mod
+import discuss
+import requirement as requirement_mod
+import review as review_mod
+
+
+class PipelineError(RuntimeError):
+    pass
+
+
+def load_input(path: str | pathlib.Path) -> Dict[str, Any]:
+    p = pathlib.Path(path)
+    if not p.exists():
+        raise PipelineError(f"输入文件不存在：{p}")
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise PipelineError(f"输入不是合法 JSON（{p}）：{exc}") from exc
+    raw = data.get("raw_requirements")
+    if not raw or not isinstance(raw, list):
+        raise PipelineError("输入缺少 raw_requirements（零散需求条目列表），格式参考 samples/inputs/*.json")
+    data["title"] = str(data.get("title") or "未命名项目")
+    return data
+
+
+def _write(path: pathlib.Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _write_json(path: pathlib.Path, payload: Any) -> None:
+    _write(path, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
+
+
+def run(input_path: str, out_dir: str, cfg: Dict[str, Any], planner: Any,
+        client: Any, events: Any, quiet: bool = False) -> Dict[str, Any]:
+    started = time.time()
+    out = pathlib.Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    raw_input = load_input(input_path)
+
+    say = (lambda *a: None) if quiet else (lambda msg: print(msg, flush=True))
+    say(f"[输入] {raw_input['title']}：{len(raw_input['raw_requirements'])} 条零散需求 ← {input_path}")
+    events.log("solution-gen", "input", "读入零散需求",
+               f"{len(raw_input['raw_requirements'])} 条", model_called=False)
+
+    # ---- 第一步~第三步：多方案生成 → 一致性比对 → 多轮讨论收敛
+    talk = discuss.run_discussion(planner, raw_input, cfg, events)
+    final_consistency = talk["final_consistency"] or {}
+    say(f"[讨论] {len(talk['rounds'])} 轮 → {talk['status']}，"
+        f"最终一致性 {final_consistency.get('mean', 0):.2f}"
+        f"（阈值 {cfg['consistency_threshold']}），选用 {talk['final_solution']['solution_id']}")
+    for rnd in talk["rounds"]:
+        say(f"        第 {rnd['round']} 轮：{rnd['consistency']['mean']:.2f}"
+            f"（最低对 {rnd['consistency']['min']:.2f}）"
+            f"，未决分歧 {len(rnd['open_disputes'])} 条 → {rnd['decision']}")
+
+    # ---- 第四步：收敛方案 → 需求规格（设计图）
+    req_spec = requirement_mod.build_requirement_spec(
+        planner, talk["final_solution"], raw_input, talk["ledger"],
+        talk["status"], cfg, events)
+    if talk["status"] == "unconverged" and not req_spec["open_items"]:
+        # 分歧都谈完了但分数仍没到阈值，也必须写清为什么交给人工
+        req_spec["open_items"].append(
+            f"未收敛：{len(talk['rounds'])} 轮后一致性 "
+            f"{(talk['final_consistency'] or {}).get('mean')} 仍未达到配置阈值 "
+            f"{cfg['consistency_threshold']}，分歧账本已关闭，差异在表述层面；"
+            f"需人工确认是否接受当前口径")
+    say(f"[需求] {len(req_spec['requirements'])} 条需求，"
+        f"{sum(len(r['acceptance']) for r in req_spec['requirements'])} 条验收，"
+        f"未决项 {len(req_spec['open_items'])} 条")
+
+    # ---- 第五步：需求规格 → 设计规格（施工图）
+    spec = design_mod.build_design_spec(planner, req_spec, cfg, events)
+    waves, _ = design_mod.topological_waves(spec["tasks"])
+    path, points = design_mod.critical_path(spec["tasks"])
+    say(f"[设计] {len(spec['tasks'])} 个任务，{len(waves)} 个并行波次，"
+        f"关键路径 {'→'.join(path)}（{points} 点）")
+
+    # ---- 第六步：评审（可修正）
+    result = review_mod.review_design(planner, spec, req_spec, cfg, events)
+    final_spec = result["design"]
+    say(f"[评审] {result['verdict']}，得分 {result['final_score']:.2f}"
+        f"（分数线 {result['pass_score']}），共 {len(result['rounds'])} 轮")
+    for rnd in result["rounds"]:
+        say(f"        第 {rnd['round']} 轮：{rnd['score']:.2f}，"
+            f"blocker {len(rnd['blockers'])} / major {len(rnd['majors'])} → "
+            f"{'通过' if rnd['passed'] else '驳回'}")
+
+    # ---- 落盘
+    contract = design_mod.to_contract(final_spec)
+    _write_json(out / "design-spec.json", contract)
+    _write_json(out / "design-spec.trace.json", final_spec)
+    _write(out / "design-spec.md", design_mod.to_markdown(final_spec, req_spec))
+    _write_json(out / "requirement-spec.json", req_spec)
+    _write(out / "requirement-spec.md", requirement_mod.to_markdown(req_spec))
+    _write_json(out / "discussion-history.json", {
+        "status": talk["status"],
+        "config": talk["config"],
+        "rounds": [
+            {
+                "round": r["round"],
+                "consistency": r["consistency"],
+                "open_disputes": r["open_disputes"],
+                "closed_this_round": r["closed_this_round"],
+                "decision": r["decision"],
+                "solutions": r["solutions"],
+            }
+            for r in talk["rounds"]
+        ],
+        "ledger": talk["ledger"],
+        "final_solution": talk["final_solution"],
+    })
+    _write_json(out / "review-report.json",
+                review_mod.to_report(result, req_spec, final_spec))
+
+    duration = round(time.time() - started, 2)
+    ledger = client.ledger() if client is not None else {
+        "mode": getattr(planner, "mode", "offline"),
+        "model": getattr(planner, "model", "offline-rule-engine"),
+        "calls": 0, "ok": 0, "fail": 0,
+        "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0,
+        "seconds": 0.0, "last_error": "",
+    }
+    summary = {
+        "run_id": events.run_id,
+        "mode": ledger.get("mode", cfg.get("run_mode")),
+        "model": ledger.get("model", "offline-rule-engine"),
+        "input": pathlib.Path(input_path).name,
+        "title": raw_input["title"],
+        "started": events.started_at,
+        "finished": _dt.datetime.now().astimezone().replace(microsecond=0).isoformat(),
+        "duration_s": duration,
+        "config": {k: cfg[k] for k in (
+            "consistency_threshold", "features_floor", "candidate_count", "max_rounds",
+            "max_review_rounds", "review_pass_score", "min_requirements",
+            "min_tasks", "max_tasks") if k in cfg} | {"facet_weights": cfg["facet_weights"]},
+        "convergence": {
+            "status": talk["status"],
+            "rounds_used": len(talk["rounds"]),
+            "final_score": final_consistency.get("mean"),
+            "threshold": final_consistency.get("threshold"),
+            "open_disputes": len(talk["open_disputes"]),
+        },
+        "requirement": {
+            "spec_id": req_spec["spec_id"],
+            "count": len(req_spec["requirements"]),
+            "acceptance_count": sum(len(r["acceptance"]) for r in req_spec["requirements"]),
+            "open_items": len(req_spec["open_items"]),
+        },
+        "design": {
+            "spec_id": final_spec["spec_id"],
+            "tasks": len(final_spec["tasks"]),
+            "waves": len(waves),
+            "critical_path": path,
+            "critical_path_points": points,
+            "coverage": sum(1 for row in design_mod.coverage_matrix(final_spec, req_spec)
+                            if row["covered"]),
+            "coverage_total": len(req_spec["requirements"]),
+        },
+        "review": {
+            "verdict": result["verdict"],
+            "score": result["final_score"],
+            "rounds": len(result["rounds"]),
+        },
+        "llm": ledger,
+        "artifacts": sorted(p.name for p in out.iterdir() if p.is_file()),
+    }
+    _write_json(out / "run-summary.json", summary)
+
+    # 契约自检：字段少一个都要当场报出来，别等作业2 读的时候才发现
+    expected = {"spec_id", "title", "goal", "requirements", "tasks", "acceptance"}
+    got = set(contract)
+    if got != expected:
+        raise PipelineError(f"design-spec.json 字段与契约不一致：多 {got - expected}，缺 {expected - got}")
+
+    say(f"[产物] {out.resolve()}")
+    say(f"        design-spec.json（{len(contract['tasks'])} 任务）· requirement-spec.json · "
+        f"discussion-history.json · review-report.json · events.jsonl")
+    say(f"[耗时] {duration}s　[模型] {ledger.get('calls', 0)} 次调用，"
+        f"{ledger.get('total_tokens', 0)} tokens，mode={ledger.get('mode')}")
+    return summary
+
+
+def new_run_id(title: str) -> str:
+    stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    digest = hashlib.sha1(f"{title}-{stamp}".encode("utf-8")).hexdigest()[:6]
+    return f"a1-{stamp}-{digest}"

@@ -1,0 +1,112 @@
+{
+  "verdict": "passed_with_warnings",
+  "verdict_label": "通过（有建议项）",
+  "final_score": 8.0,
+  "pass_score": 7.0,
+  "dimensions": {
+    "完整性": 8.0,
+    "可执行性": 8.0,
+    "可测试性": 7.0,
+    "一致性": 9.0,
+    "风险控制": 7.0
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "score": 8.0,
+      "dimensions": {
+        "完整性": 8.0,
+        "可执行性": 8.0,
+        "可测试性": 7.0,
+        "一致性": 9.0,
+        "风险控制": 7.0
+      },
+      "summary": "设计规格整体较为完善，但在某些任务的验收标准和描述上需要进一步细化以提高可测试性和可执行性。",
+      "blockers": [],
+      "majors": [
+        {
+          "code": "J-MAJOR",
+          "severity": "major",
+          "target": "T4",
+          "message": "任务 T4 中的验收标准描述不够具体，应明确提醒通知的方式（例如邮件、短信等）。",
+          "fix": "在任务 T4 的验收标准中明确提醒通知的具体方式。",
+          "blocking_reason": "other"
+        },
+        {
+          "code": "J-MAJOR",
+          "severity": "major",
+          "target": "T5",
+          "message": "任务 T5 中的验收标准只提到了指定教师未批准的情况，应补充教师批准后的情况。",
+          "fix": "在任务 T5 的验收标准中补充教师批准后的状态变化。",
+          "blocking_reason": "other"
+        }
+      ],
+      "minors": [
+        {
+          "code": "J-MINOR",
+          "severity": "minor",
+          "target": "T7",
+          "message": "任务 T7 中的日志记录功能描述较为简单，可以进一步细化日志内容和格式。",
+          "fix": "在任务 T7 的描述中进一步细化日志内容和格式。",
+          "blocking_reason": "other"
+        }
+      ],
+      "passed": true
+    }
+  ],
+  "requirement_id": "REQ-001",
+  "design_spec_id": "SPEC-001",
+  "coverage": [
+    {
+      "requirement": "R1",
+      "title": "借用登记",
+      "tasks": [
+        "T1",
+        "T2"
+      ],
+      "covered": true
+    },
+    {
+      "requirement": "R2",
+      "title": "设备状态查询",
+      "tasks": [
+        "T1",
+        "T3"
+      ],
+      "covered": true
+    },
+    {
+      "requirement": "R3",
+      "title": "超期提醒",
+      "tasks": [
+        "T4"
+      ],
+      "covered": true
+    },
+    {
+      "requirement": "R4",
+      "title": "审批机制",
+      "tasks": [
+        "T1",
+        "T5"
+      ],
+      "covered": true
+    },
+    {
+      "requirement": "R5",
+      "title": "使用统计导出",
+      "tasks": [
+        "T6"
+      ],
+      "covered": true
+    }
+  ],
+  "dimension_names": [
+    "完整性",
+    "可执行性",
+    "可测试性",
+    "一致性",
+    "风险控制"
+  ],
+  "open_for_human": []
+}

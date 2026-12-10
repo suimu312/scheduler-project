@@ -1,0 +1,29 @@
+{
+  "_comment": "作业1 全部可调参数。阈值、候选数、轮数、评审分数线都在这里改，src/ 里不写死。",
+  "consistency_threshold": 0.6,
+  "features_floor": 0.6,
+  "candidate_count": 3,
+  "max_rounds": 4,
+  "max_review_rounds": 2,
+  "review_pass_score": 7,
+  "min_requirements": 3,
+  "min_tasks": 4,
+  "max_tasks": 12,
+  "max_design_repair": 2,
+  "facet_weights": {
+    "goal": 0.15,
+    "features": 0.35,
+    "constraints": 0.2,
+    "acceptance": 0.2,
+    "non_goals": 0.1
+  },
+  "match_threshold": 0.45,
+  "llm": {
+    "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "model": "qwen-max",
+    "timeout_s": 120,
+    "max_tokens": 2600,
+    "temperature": 0.8,
+    "json_retries": 1
+  }
+}

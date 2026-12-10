@@ -1,0 +1,84 @@
+{
+  "run_id": "a1-20261210-110540-d5f36e",
+  "mode": "live",
+  "model": "qwen-max",
+  "input": "lab-equipment.json",
+  "title": "实验室设备借用登记",
+  "started": "2026-12-10T11:05:40+08:00",
+  "finished": "2026-12-10T11:09:00+08:00",
+  "duration_s": 200.04,
+  "config": {
+    "consistency_threshold": 0.6,
+    "features_floor": 0.6,
+    "candidate_count": 3,
+    "max_rounds": 4,
+    "max_review_rounds": 2,
+    "review_pass_score": 7,
+    "min_requirements": 3,
+    "min_tasks": 4,
+    "max_tasks": 12,
+    "facet_weights": {
+      "goal": 0.15,
+      "features": 0.35,
+      "constraints": 0.2,
+      "acceptance": 0.2,
+      "non_goals": 0.1
+    }
+  },
+  "convergence": {
+    "status": "converged",
+    "rounds_used": 2,
+    "final_score": 0.9778,
+    "threshold": 0.6,
+    "open_disputes": 2
+  },
+  "requirement": {
+    "spec_id": "REQ-001",
+    "count": 5,
+    "acceptance_count": 5,
+    "open_items": 4
+  },
+  "design": {
+    "spec_id": "SPEC-001",
+    "tasks": 9,
+    "waves": 4,
+    "critical_path": [
+      "T1",
+      "T5",
+      "T8",
+      "T9"
+    ],
+    "critical_path_points": 9,
+    "coverage": 5,
+    "coverage_total": 5
+  },
+  "review": {
+    "verdict": "passed_with_warnings",
+    "score": 8.0,
+    "rounds": 1
+  },
+  "llm": {
+    "mode": "live",
+    "model": "qwen-max",
+    "calls": 10,
+    "ok": 10,
+    "fail": 0,
+    "prompt_tokens": 16596,
+    "completion_tokens": 8290,
+    "total_tokens": 24886,
+    "seconds": 199.31,
+    "last_error": ""
+  },
+  "artifacts": [
+    ".gitkeep",
+    "design-spec.json",
+    "design-spec.md",
+    "design-spec.trace.json",
+    "discussion-history.json",
+    "events.jsonl",
+    "requirement-spec.json",
+    "requirement-spec.md",
+    "review-report.json",
+    "run-summary.json"
+  ]
+}

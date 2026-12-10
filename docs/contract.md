@@ -31,6 +31,12 @@
 
 - 事件流：每条记录一行 JSON，放到对应组的 `outputs/` 下，文件名组内定。
 - 至少记录：时间、阶段、任务/智能体、动作、结果、是否调用了模型。
+- 字段名以规范文档 7.2 为准：`ts / stage / actor / action / result / model_called / model / mode`；可另加 `run_id`、`seq` 等不冲突字段。
+- `stage` 取值（2026-12-10 增补）：
+  - 规范 7.2 已列：`solution-gen | convergence | review | decompose | orchestrate | execute | integrate | test`
+  - **作业1 新增两个内部阶段**：`requirement`（需求规格）、`design`（设计规格）。
+    作业3 只认原有取值时忽略这两类即可，不影响展示主流程；要完整回放作业1 请一并接收。
+  - 事件流由产生方追加写，消费方只读。
 
 ## 约定
 
