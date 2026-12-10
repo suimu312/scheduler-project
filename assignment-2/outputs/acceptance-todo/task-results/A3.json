@@ -1,0 +1,21 @@
+{
+  "task_id": "A3",
+  "status": "done",
+  "outputs": [
+    "todo.py"
+  ],
+  "model_called": true,
+  "model": "qwen-plus",
+  "mode": "live",
+  "feedback": "",
+  "summary": "coder 生成 1 个文件：todo.py；模型真实生成 1 个：todo.py；来源=大模型生成（todo.py:大模型生成）",
+  "attempts": 1,
+  "duration_s": 49.965,
+  "fatal": false,
+  "source": "llm",
+  "source_detail": "",
+  "functional_status": "implemented",
+  "file_sources": {
+    "todo.py": "llm"
+  }
+}

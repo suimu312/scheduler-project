@@ -22,7 +22,11 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from contracts import TaskEnvelope  # noqa: E402
-from decomposer import validate_tasks  # noqa: E402
+from decomposer import validate_tasks, _llm_tasks  # noqa: E402
+
+# 最近一次分解的真实来源，供页面/事件流如实标注；和 decompose_detail 的 source 语义一致
+LAST_SOURCE = "rule"
+LAST_REASON = ""
 
 # 按优先级匹配唯一角色：先命中者为该文件指定角色，避免一个需求被拆成多个错位任务
 ROLE_PRIORITY: tuple[tuple[str, tuple[str, ...], str], ...] = (
@@ -89,10 +93,26 @@ def decompose_extended(
     mode: str = "offline",
     client: Any = None,
 ) -> list[TaskEnvelope]:
-    """生成任务清单。显式 execution_plan 优先，否则按需求关键词推断。"""
+    """生成任务清单，三个入口共用同一套「模型候选 → 校验 → 回退」逻辑。
+
+    显式 execution_plan 优先（多角色演示用）；否则 live 模式走和命令行相同的
+    decomposer._llm_tasks 真实模型调用，失败才落规则推断。
+    """
+    global LAST_SOURCE, LAST_REASON
+    note = ""
     if spec.get("execution_plan"):
         tasks = _tasks_from_plan(spec)
         source = "execution_plan"
+    elif mode == "live" and client is not None:
+        tasks, note = _llm_tasks(spec, client)
+        tasks = tasks or []
+        source = "llm" if tasks else f"rule（{note}）"
+        if not tasks:
+            requirements = spec.get("requirements", [])
+            tasks = [
+                _infer_task(raw, str(spec.get("spec_id", "SPEC")), index)
+                for index, raw in enumerate(requirements)
+            ]
     else:
         requirements = spec.get("requirements", [])
         if not isinstance(requirements, list):
@@ -104,6 +124,8 @@ def decompose_extended(
         source = "inferred"
 
     errors = validate_tasks(tasks, spec)
+    LAST_SOURCE = source
+    LAST_REASON = note
     if errors:
         raise ValueError(f"{source} 任务分解校验未通过：\n- " + "\n- ".join(errors))
     return tasks

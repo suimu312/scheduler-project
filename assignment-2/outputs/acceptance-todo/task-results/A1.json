@@ -1,0 +1,21 @@
+{
+  "task_id": "A1",
+  "status": "done",
+  "outputs": [
+    "analysis.md"
+  ],
+  "model_called": true,
+  "model": "qwen-plus",
+  "mode": "live",
+  "feedback": "",
+  "summary": "analyst 生成 1 个文件：analysis.md；模型真实生成 1 个：analysis.md；来源=大模型生成（analysis.md:大模型生成）",
+  "attempts": 1,
+  "duration_s": 57.336,
+  "fatal": false,
+  "source": "llm",
+  "source_detail": "",
+  "functional_status": "implemented",
+  "file_sources": {
+    "analysis.md": "llm"
+  }
+}

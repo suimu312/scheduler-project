@@ -63,7 +63,9 @@ class Run:
         gates: str,
         plan_payload: dict | None = None,
         dry_run: bool = False,
+        resume: bool = False,
     ) -> None:
+        self.resume = resume
         self.id = run_id
         self.spec = spec
         self.mode = mode
@@ -92,6 +94,8 @@ class Run:
         else:
             cmd += ["--spec", str(self.spec)]
         cmd += ["--mode", self.mode, "--output-dir", str(self.output_dir), "--interactive"]
+        if self.resume:
+            cmd += ["--resume"]
         if self.dry_run:
             cmd += ["--dry-run"]
         if self.gates.strip():
@@ -166,8 +170,50 @@ class Run:
             return False, "内容太长"
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
-        self.logs.append(f"[人工门] 人工修改了 {relative}，随后通过")
+        self.logs.append(f"[人工修改] 已修改 {relative}，来源标记为人工修改")
         return True, "已保存"
+
+    def request_pause(self) -> None:
+        """默认自动跑；写控制文件后，当前任务完成即停，不再启动后续任务。"""
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+        (self.output_dir / "control.json").write_text(
+            json.dumps({"pause": True}, ensure_ascii=False), encoding="utf-8"
+        )
+        self.logs.append("[控制] 已请求暂停：当前任务完成后停止，后续任务不再启动")
+
+    def clear_pause(self) -> None:
+        control = self.output_dir / "control.json"
+        if control.exists():
+            control.unlink()
+
+    def affected_downstream(self, changed_path: str) -> list[str]:
+        """改了某个产物后，哪些已完成任务的下游必须重跑（按依赖传递）。"""
+        plan_file = self.output_dir / "orchestration-plan.json"
+        if not plan_file.exists() or not changed_path:
+            return []
+        try:
+            tasks = json.loads(plan_file.read_text(encoding="utf-8")).get("tasks") or []
+        except (OSError, ValueError):
+            return []
+        owner = next(
+            (str(t.get("task_id")) for t in tasks if changed_path in (t.get("outputs") or [])),
+            None,
+        )
+        if not owner:
+            return []
+        children: dict[str, list[str]] = {}
+        for task in tasks:
+            for dep in task.get("depends_on") or []:
+                children.setdefault(str(dep), []).append(str(task.get("task_id")))
+        seen: set[str] = set()
+        stack = children.get(owner, [])
+        while stack:
+            current = stack.pop()
+            if current in seen:
+                continue
+            seen.add(current)
+            stack.extend(children.get(current, []))
+        return sorted(seen)
 
     def stop(self) -> None:
         if self.proc and self.status == "running":
@@ -384,6 +430,10 @@ def _external_snapshot(relative: str) -> dict:
             "model_called": bool(result.get("model_called")),
             "model": result.get("model"),
             "mode": result.get("mode", ""),
+            "source": result.get("source", ""),
+            "source_detail": result.get("source_detail", ""),
+            "functional_status": result.get("functional_status", ""),
+            "file_sources": result.get("file_sources", {}),
             "duration_s": result.get("duration_s", 0),
             "gate_action": "",
         }
@@ -661,6 +711,53 @@ class Handler(BaseHTTPRequestHandler):
                     return
             ok, message = run.decide(str(data.get("action") or ""), str(data.get("feedback") or ""))
             self._json({"ok": ok, "message": message}, 200 if ok else 409)
+            return
+        if url.path.startswith("/api/run/") and url.path.endswith("/pause"):
+            run_id = url.path[len("/api/run/"): -len("/pause")]
+            run = RUNS.get(run_id)
+            if run is None:
+                self._json({"error": "运行不存在"}, 404)
+                return
+            run.request_pause()
+            self._json({"ok": True, "message": "已请求暂停：当前任务完成后停止，不再启动后续任务"})
+            return
+        if url.path.startswith("/api/run/") and url.path.endswith("/resume"):
+            run_id = url.path[len("/api/run/"): -len("/resume")]
+            run = RUNS.get(run_id)
+            if run is None:
+                self._json({"error": "运行不存在"}, 404)
+                return
+            data = self._body()
+            artifact = data.get("artifact") or {}
+            if artifact and artifact.get("path"):
+                saved, message = run.write_workspace_file(
+                    str(artifact.get("path")), str(artifact.get("content") or "")
+                )
+                if not saved:
+                    self._json({"ok": False, "message": message}, 400)
+                    return
+            run.clear_pause()
+            edited_path = str(artifact.get("path")) if artifact.get("path") else ""
+            affected = run.affected_downstream(edited_path) if edited_path else []
+            control = {"pause": False, "rerun": affected}
+            if edited_path:
+                control["human_edited"] = [edited_path]
+            (run.output_dir / "control.json").write_text(
+                json.dumps(control, ensure_ascii=False), encoding="utf-8"
+            )
+            resumed = Run(
+                run_id, run.spec, run.mode, run.gates,
+                plan_payload=run.plan_payload, dry_run=False, resume=True,
+            )
+            with RUNS_LOCK:
+                RUNS[run_id] = resumed
+            resumed.start()
+            self._json({
+                "ok": True,
+                "message": "已保存修改并从已完成任务继续",
+                "affected": affected,
+                "rerun": affected,
+            })
             return
         if url.path.startswith("/api/run/") and url.path.endswith("/stop"):
             run_id = url.path[len("/api/run/"): -len("/stop")]

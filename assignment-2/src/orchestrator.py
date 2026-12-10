@@ -483,6 +483,27 @@ def run_plan(
     results_dir = output_dir / "task-results"
     results_dir.mkdir(parents=True, exist_ok=True)
     state_path = output_dir / "run-state.json"
+    control_path = output_dir / "control.json"
+
+    def control_state() -> dict:
+        """外部（工作台暂停/续跑）通过 control.json 控制；默认自动跑。"""
+        try:
+            data = json.loads(control_path.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def pause_requested() -> bool:
+        return bool(control_state().get("pause"))
+
+    # 修改产物后，受影响的下游任务不能沿用旧结果，但人工改过的文件不能被重跑覆盖
+    forced_rerun = set(control_state().get("rerun") or [])
+    human_edits: dict[str, str] = {}
+    for relative in control_state().get("human_edited") or []:
+        edited = workspace / str(relative)
+        if edited.is_file() and edited.stat().st_size <= 400_000:
+            human_edits[str(relative)] = edited.read_text(encoding="utf-8")
+    paused = False
 
     policies = dict(DEFAULT_POLICIES)
     policies.update(plan.policies or {})
@@ -514,7 +535,7 @@ def run_plan(
         previous = (resume_state.get("tasks") or {}) if isinstance(resume_state, dict) else {}
         for task_id, runtime in runtimes.items():
             info = previous.get(task_id) or {}
-            if info.get("status") != "done":
+            if info.get("status") != "done" or task_id in forced_rerun:
                 continue
             runtime.status = "done"
             runtime.resumed = True
@@ -678,6 +699,10 @@ def run_plan(
         runtime.model_called = result.model_called
         runtime.model = result.model
         runtime.mode = result.mode
+        runtime.source = getattr(result, "source", "template")
+        runtime.source_detail = getattr(result, "source_detail", "")
+        runtime.functional_status = getattr(result, "functional_status", "unknown")
+        runtime.file_sources = getattr(result, "file_sources", {})
         runtime.fatal = bool(getattr(result, "fatal", False))
         if result.status == "needs_human":
             runtime.status = "needs_human"
@@ -685,6 +710,18 @@ def run_plan(
             runtime.status = "done"
         else:
             runtime.status = "failed"
+        # 人工修改过的文件即使任务被重跑也要保留，并把来源如实标成 human
+        kept = [rel for rel in human_edits if rel in (runtime.outputs or [])]
+        for relative in kept:
+            (workspace / relative).write_text(human_edits[relative], encoding="utf-8")
+            runtime.file_sources[relative] = "human"
+        if kept:
+            runtime.source = "human"
+            result.source = "human"
+            result.source_detail = "保留人工修改：" + ", ".join(kept)
+            result.summary += "；保留人工修改：" + ", ".join(kept)
+            runtime.summary = result.summary
+
         target = results_dir / f"{task_id}.json"
         payload = result.to_dict()
         payload["attempts"] = runtime.attempts
@@ -697,6 +734,9 @@ def run_plan(
             model_called=result.model_called,
             model=result.model,
             mode=result.mode,
+            source=getattr(result, "source", "template"),
+            source_detail=getattr(result, "source_detail", ""),
+            functional_status=getattr(result, "functional_status", "unknown"),
             task_id=task_id,
             wave=runtime.wave,
             attempt=runtime.attempts,
@@ -763,6 +803,15 @@ def run_plan(
 
     aborted = False
     for wave_index, wave in enumerate(plan.waves, start=1):
+        if pause_requested():
+            paused = True
+            for task_id in wave:
+                runtime = runtimes[task_id]
+                if runtime.status == "pending":
+                    runtime.status = "paused"
+                    runtime.summary = "用户请求暂停，未启动该任务；修改产物后可续跑"
+            flush()
+            continue
         if aborted:
             for task_id in wave:
                 if runtimes[task_id].status == "pending":
@@ -851,6 +900,20 @@ def run_plan(
                         if on_failure == "abort":
                             aborted = True
                         skip_downstream(task_id)
+            if pause_requested() and not paused:
+                # 当前批次已跑完才生效：不打断正在执行的任务，也不再启动后续任务
+                paused = True
+                emit(
+                    stage="orchestrate", actor="operator", action="用户请求暂停",
+                    result="当前任务已完成，后续任务不再启动；修改产物后可续跑",
+                    mode=mode, status="paused",
+                )
+                for task_id in retry_next:
+                    runtimes[task_id].status = "paused"
+                    runtimes[task_id].summary = "用户暂停，修改产物后可续跑"
+                pending = []
+                flush()
+                break
             pending = retry_next
             attempt_round += 1
 
@@ -976,10 +1039,14 @@ def run_plan(
     # 收口：还有 pending 的（理论上没有）统一标 skipped
     for runtime in runtimes.values():
         if runtime.status in ("pending", "ready"):
-            runtime.status = "skipped"
-            runtime.summary = runtime.summary or "未执行"
+            runtime.status = "paused" if paused else "skipped"
+            runtime.summary = runtime.summary or ("用户暂停，可修改产物后续跑" if paused else "未执行")
 
-    state["status"] = "failed" if aborted or any(r.status in ("failed", "blocked") for r in runtimes.values()) else "done"
+    state["status"] = (
+        "paused" if paused
+        else "failed" if aborted or any(r.status in ("failed", "blocked") for r in runtimes.values())
+        else "done"
+    )
     state["finished_at"] = _now()
     flush()
 

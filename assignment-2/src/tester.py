@@ -1,9 +1,10 @@
-"""成员 B · 步骤 3/4：测试、执行项目、干净环境复验。
+"""成员 B · 步骤 3/4：测试、业务验收、干净环境复验。
 
-只看退出码判定通过，不靠模型"声明完成"：
+不靠模型"声明完成"，也不靠"程序能启动就算完成"：
 1. 在 final-project 里跑自动化单元测试；
-2. 真实执行项目（todo.py list）；
-3. 复制项目到临时目录再做一次干净环境复验。
+2. 真实执行项目 CLI；
+3. 按设计规格做业务验收（已知输入 → 核对实际输出，骨架判「功能未完成」）；
+4. 复制项目到临时目录再做一次干净环境复验。
 """
 
 from __future__ import annotations
@@ -15,6 +16,8 @@ import sys
 import tempfile
 from pathlib import Path
 from typing import Any
+
+import acceptance
 
 
 def _run(cmd: list[str], cwd: Path, timeout: int = 120) -> dict[str, Any]:
@@ -89,7 +92,12 @@ def test_project(project_dir: Path, output_dir: Path) -> dict[str, Any]:
             }
         )
 
-    # 3. 干净环境复验：复制到临时目录再跑一遍
+    # 3. 业务验收：按规格用已知输入核对实际结果，骨架直接判「功能未完成」
+    spec = acceptance.load_spec(project_dir) or acceptance.load_spec(project_dir.parent)
+    business = acceptance.business_check(project_dir, spec)
+    checks.append(business)
+
+    # 4. 干净环境复验：复制到临时目录再跑一遍
     with tempfile.TemporaryDirectory(prefix="a2-verify-") as tmp:
         clean = Path(tmp) / "project"
         shutil.copytree(project_dir, clean)
@@ -105,10 +113,13 @@ def test_project(project_dir: Path, output_dir: Path) -> dict[str, Any]:
     report = {
         "passed": passed,
         "checks": checks,
+        "functional_status": business.get("status", "未验收"),
+        "business_evidence": business.get("evidence", ""),
         "summary": (
-            f"{len(checks)} 项检查全部通过"
+            f"{len(checks)} 项检查全部通过（业务验收：{business.get('status')}）"
             if passed
             else f"失败 {len(failed_names)} 项：{', '.join(failed_names)}"
+            + (f"；{business.get('status')}：{business.get('evidence', '')}" if not business.get("passed") else "")
         ),
     }
     target = output_dir / "test-report.json"

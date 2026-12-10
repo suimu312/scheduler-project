@@ -1,0 +1,53 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "name": "unit-test",
+      "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "...\n----------------------------------------------------------------------\nRan 3 tests in 0.030s\n\nOK\n"
+    },
+    {
+      "name": "run-project",
+      "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\acceptance-todo\\final-project\\todo.py list",
+      "exit_code": 0,
+      "stdout": "No todos.\n",
+      "stderr": ""
+    },
+    {
+      "name": "business-acceptance",
+      "passed": true,
+      "kind": "todo",
+      "status": "功能已完成",
+      "exit_code": 0,
+      "evidence": "CLI 真跑 add → list，列表必须出现新增任务",
+      "checks": [
+        {
+          "name": "todo-cli-add-list",
+          "passed": true,
+          "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe C:\\Users\\suimu\\AppData\\Local\\Temp\\a2-accept-segbtw9d\\todo.py add 验收任务",
+          "exit_code": 0,
+          "stdout": "Added: 1. 验收任务 [normal]\n",
+          "stderr": ""
+        },
+        {
+          "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe C:\\Users\\suimu\\AppData\\Local\\Temp\\a2-accept-segbtw9d\\todo.py list",
+          "exit_code": 0,
+          "stdout": "[ ] 1. 验收任务 [normal]\n",
+          "stderr": ""
+        }
+      ]
+    },
+    {
+      "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "...\n----------------------------------------------------------------------\nRan 3 tests in 0.031s\n\nOK\n",
+      "name": "clean-env-verify"
+    }
+  ],
+  "functional_status": "功能已完成",
+  "business_evidence": "CLI 真跑 add → list，列表必须出现新增任务",
+  "summary": "4 项检查全部通过（业务验收：功能已完成）"
+}

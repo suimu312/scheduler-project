@@ -890,6 +890,7 @@ function renderWaves(){
       html+='<div class="meta">'+esc(t.desc.slice(0,50))+(t.desc.length>50?'…':'')+crit+'</div>';
       html+='<div class="out">产出 '+esc(t.outputs.join(', '))+'</div>';
       html+='<div class="meta">'+esc(t.status)+(t.ms?(' · '+(t.ms/1000).toFixed(1)+'s'):'')+'</div>';
+      html+='<div class="meta" style="color:#ffd18a">来源：'+(t.source==='human'?'人工修改':(t.source==='llm'?'大模型生成':'浏览器规则生成（非真实模型）'))+'</div>';
       html+='<div class="view">▸ 点击查看产物'+(made?'（'+made+' 个已生成）':'（待生成）')+'</div>';
       html+='<div class="bar"></div></div>';
     });
@@ -1036,7 +1037,8 @@ function openAgentModal(id){
       ['任务编号',t.id],['角色',t.role],['所属波次','W'+(wi+1)],
       ['状态',t.status],['耗时',t.ms?(t.ms/1000).toFixed(1)+'s':'—'],['关键路径',S.critical.indexOf(id)>=0?'是':'否'],
       ['依赖',t.depends.join(', ')||'无'],['规格引用',t.ref||'—'],['验收标准',t.acceptance.join(' / ')||'—'],
-      ['任务描述',t.desc],['产出文件',t.outputs.join(', ')],['尝试次数',String(t.attempts)]
+      ['任务描述',t.desc],['产出文件',t.outputs.join(', ')],['尝试次数',String(t.attempts)],
+      ['产物来源',t.source==='human'?'人工修改':(t.source==='llm'?'大模型生成':'浏览器规则生成（非真实模型）')]
     ],
     files:files,
     onRerun:function(){rerunAgent(id);}
@@ -1084,6 +1086,8 @@ async function executeAgent(id,announce){
   const d=(260+Math.random()*380)*S.speed;
   await sleep(d);
   t.ms=Math.round(d);t.attempts=(t.attempts||0)+1;
+  // 本页是浏览器内的规则引擎，不调真实模型；来源如实标注，避免把演示当成模型生成
+  t.source=(t.role==='test-engineer'&&S.testScript!==S.artifacts.test)?'human':'rule';
   t.outputs.forEach(function(f){
     let content;
     if(t.role==='test-engineer')content=S.testScript;

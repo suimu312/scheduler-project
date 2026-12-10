@@ -1,0 +1,21 @@
+{
+  "task_id": "A4",
+  "status": "done",
+  "outputs": [
+    "test_T4.py"
+  ],
+  "model_called": true,
+  "model": "qwen-plus",
+  "mode": "live",
+  "feedback": "",
+  "summary": "test-engineer 生成 1 个文件：test_T4.py；来源=模板骨架（test_T4.py:模板骨架）；回退原因：test_T4.py: 模型生成未通过校验（测试跑不通：---------------------------------------------------------------------- / Ran 1 test in 0.000s /  / FAILED (errors=1)），已回退模板",
+  "attempts": 1,
+  "duration_s": 26.832,
+  "fatal": false,
+  "source": "template",
+  "source_detail": "test_T4.py: 模型生成未通过校验（测试跑不通：---------------------------------------------------------------------- / Ran 1 test in 0.000s /  / FAILED (errors=1)），已回退模板",
+  "functional_status": "implemented",
+  "file_sources": {
+    "test_T4.py": "template"
+  }
+}

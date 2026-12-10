@@ -86,6 +86,12 @@ class TaskResult:
     duration_s: float = 0.0
     # 致命失败：重试也没用（如预算耗尽、鉴权失败），编排器不再重试
     fatal: bool = False
+    # 产物真实来源：llm（大模型生成）/ rule（规则模板真实实现）/
+    # template（仅骨架）/ human（人工修改）。不能只看 mode=live 就当模型生成。
+    source: str = "template"
+    source_detail: str = ""
+    functional_status: str = "unknown"  # implemented / skeleton
+    file_sources: dict[str, str] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -100,6 +106,10 @@ class TaskResult:
             "attempts": self.attempts,
             "duration_s": round(self.duration_s, 3),
             "fatal": self.fatal,
+            "source": self.source,
+            "source_detail": self.source_detail,
+            "functional_status": self.functional_status,
+            "file_sources": dict(self.file_sources),
         }
 
     @classmethod
@@ -116,6 +126,10 @@ class TaskResult:
             attempts=int(data.get("attempts") or 1),
             duration_s=float(data.get("duration_s") or 0.0),
             fatal=bool(data.get("fatal") or False),
+            source=data.get("source", "template"),
+            source_detail=data.get("source_detail", ""),
+            functional_status=data.get("functional_status", "unknown"),
+            file_sources=dict(data.get("file_sources") or {}),
         )
 
 

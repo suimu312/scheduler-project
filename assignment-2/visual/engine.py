@@ -42,7 +42,7 @@ from main import _resolve_modes  # noqa: E402
 from contracts import TaskEnvelope  # noqa: E402
 from agents import specialists  # noqa: F401,E402  导入即注册扩展角色
 from agents.registry import dispatch, registered_roles  # noqa: E402
-from decompose_extended import decompose_extended  # noqa: E402
+import decompose_extended  # noqa: E402  模块级 LAST_SOURCE 用于如实标注分解来源
 
 DEFAULT_SPEC = SRC.parent / "samples" / "design-specs" / "todo-cli-full.json"
 DEFAULT_OUTPUT = SRC.parent / "outputs" / "web"
@@ -162,10 +162,13 @@ class VisualEngine:
         model_called: bool = False,
         model: Optional[str] = None,
         mode: str = "offline",
+        source: Optional[str] = None,
+        source_detail: Optional[str] = None,
     ) -> None:
         self._event_log.emit(
             stage, actor, action, result,
             model_called=model_called, model=model, mode=mode,
+            source=source, source_detail=source_detail,
         )
         self._refresh_events()
 
@@ -483,7 +486,10 @@ class VisualEngine:
         mode = ctx["planning_mode"]
         client = get_client(mode) if mode == "live" else None
         spec = ctx["spec"] if ctx.get("spec") else load_spec(ctx["spec_path"])
-        tasks = decompose_extended(spec, mode=mode, client=client)
+        tasks = decompose_extended.decompose_extended(spec, mode=mode, client=client)
+        source = decompose_extended.LAST_SOURCE
+        reason = decompose_extended.LAST_REASON
+        model_called = source.startswith("llm")
         with self._lock:
             self._state["tasks"] = [
                 {
@@ -496,8 +502,10 @@ class VisualEngine:
                     "spec_ref": t.spec_ref,
                     "status": "pending",
                     "wave": 0,
-                    "model_called": False,
-                    "model": None,
+                    "model_called": model_called,
+                    "model": (getattr(client, "model", None) if model_called else None),
+                    "source": source,
+                    "source_detail": reason,
                     "summary": "",
                     "duration_s": 0.0,
                 }
@@ -506,9 +514,10 @@ class VisualEngine:
         roles = [f"{t.task_id}:{t.role}" for t in tasks]
         return {
             "status": "done",
-            "summary": f"拆出 {len(tasks)} 个任务 → " + ", ".join(roles),
+            "summary": f"拆出 {len(tasks)} 个任务（来源={source}）→ " + ", ".join(roles)
+                + (f"；{reason}" if reason else ""),
             "artifacts": ["task-list.json（见 state.json）"],
-            "detail": {"roles": roles, "count": len(tasks)},
+            "detail": {"roles": roles, "count": len(tasks), "source": source, "reason": reason},
         }
 
     def _stage_orchestrate(self, ctx: dict[str, Any]) -> dict[str, Any]:
@@ -583,14 +592,18 @@ class VisualEngine:
                 (results_dir / f"{task_id}.json").write_text(
                     json.dumps(result.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8"
                 )
+                source = getattr(result, "source", "template")
+                source_detail = getattr(result, "source_detail", "")
                 self._set_task(
                     task_id, status=result.status, model_called=result.model_called,
                     model=result.model, summary=result.summary, duration_s=duration,
+                    source=source, source_detail=source_detail,
                 )
                 self._emit(
                     "execute", task_id, f"{env.role} 执行任务",
                     f"{result.status}：{result.summary}",
                     model_called=result.model_called, model=result.model, mode=result.mode,
+                    source=source, source_detail=source_detail,
                 )
                 collected.append(result)
 
@@ -659,6 +672,8 @@ class VisualEngine:
         model: Optional[str] = None,
         summary: Optional[str] = None,
         duration_s: Optional[float] = None,
+        source: Optional[str] = None,
+        source_detail: Optional[str] = None,
     ) -> None:
         with self._lock:
             for task in self._state["tasks"]:
@@ -672,6 +687,10 @@ class VisualEngine:
                         task["summary"] = summary
                     if duration_s is not None:
                         task["duration_s"] = duration_s
+                    if source is not None:
+                        task["source"] = source
+                    if source_detail is not None:
+                        task["source_detail"] = source_detail
                     break
             self._persist()
 

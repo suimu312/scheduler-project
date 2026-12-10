@@ -1,0 +1,269 @@
+{
+  "run_id": "20261210-160419-todo-cli-full",
+  "spec_id": "A2-FLOW-TODO",
+  "plan_version": 1,
+  "status": "done",
+  "started_at": "2026-12-10T16:04:19+08:00",
+  "finished_at": "2026-12-10T16:07:19+08:00",
+  "mode": "live",
+  "waves": [
+    [
+      "A1"
+    ],
+    [
+      "A2"
+    ],
+    [
+      "A3"
+    ],
+    [
+      "A4",
+      "A5"
+    ],
+    [
+      "A6"
+    ]
+  ],
+  "critical_path": [
+    "A1",
+    "A2",
+    "A3",
+    "A4",
+    "A6"
+  ],
+  "policies": {
+    "max_retry": 1,
+    "retry_backoff_s": 0.0,
+    "retry_backoff_max_s": 60,
+    "timeout_s": 900,
+    "max_parallel": 4,
+    "on_failure": "continue",
+    "human_gates": [],
+    "final_gate": false
+  },
+  "resumed_tasks": [],
+  "tasks": {
+    "A1": {
+      "task_id": "A1",
+      "role": "analyst",
+      "status": "done",
+      "wave": 1,
+      "depends_on": [],
+      "outputs": [
+        "analysis.md"
+      ],
+      "attempts": 1,
+      "summary": "analyst 生成 1 个文件：analysis.md；模型真实生成 1 个：analysis.md；来源=大模型生成（analysis.md:大模型生成）",
+      "model_called": true,
+      "model": "qwen-plus",
+      "mode": "live",
+      "feedback": "",
+      "gate_action": "",
+      "fatal": false,
+      "resumed": false,
+      "verify": {
+        "passed": true,
+        "skipped": false,
+        "checks": [
+          {
+            "name": "产出存在：analysis.md",
+            "passed": true
+          }
+        ],
+        "detail": "全部产出存在",
+        "checked_at": "2026-12-10T16:05:16+08:00"
+      },
+      "started_at": "2026-12-10T16:04:19+08:00",
+      "ended_at": "2026-12-10T16:05:16+08:00",
+      "duration_s": 57.336
+    },
+    "A2": {
+      "task_id": "A2",
+      "role": "architect",
+      "status": "done",
+      "wave": 2,
+      "depends_on": [
+        "A1"
+      ],
+      "outputs": [
+        "architecture.md"
+      ],
+      "attempts": 1,
+      "summary": "architect 生成 1 个文件：architecture.md；模型真实生成 1 个：architecture.md；来源=大模型生成（architecture.md:大模型生成）",
+      "model_called": true,
+      "model": "qwen-plus",
+      "mode": "live",
+      "feedback": "",
+      "gate_action": "",
+      "fatal": false,
+      "resumed": false,
+      "verify": {
+        "passed": true,
+        "skipped": false,
+        "checks": [
+          {
+            "name": "产出存在：architecture.md",
+            "passed": true
+          }
+        ],
+        "detail": "全部产出存在",
+        "checked_at": "2026-12-10T16:05:33+08:00"
+      },
+      "started_at": "2026-12-10T16:05:16+08:00",
+      "ended_at": "2026-12-10T16:05:33+08:00",
+      "duration_s": 16.516
+    },
+    "A3": {
+      "task_id": "A3",
+      "role": "coder",
+      "status": "done",
+      "wave": 3,
+      "depends_on": [
+        "A2"
+      ],
+      "outputs": [
+        "todo.py"
+      ],
+      "attempts": 1,
+      "summary": "coder 生成 1 个文件：todo.py；模型真实生成 1 个：todo.py；来源=大模型生成（todo.py:大模型生成）",
+      "model_called": true,
+      "model": "qwen-plus",
+      "mode": "live",
+      "feedback": "",
+      "gate_action": "",
+      "fatal": false,
+      "resumed": false,
+      "verify": {
+        "passed": true,
+        "skipped": false,
+        "checks": [
+          {
+            "name": "产出存在：todo.py",
+            "passed": true
+          }
+        ],
+        "detail": "全部产出存在",
+        "checked_at": "2026-12-10T16:06:23+08:00"
+      },
+      "started_at": "2026-12-10T16:05:33+08:00",
+      "ended_at": "2026-12-10T16:06:23+08:00",
+      "duration_s": 49.965
+    },
+    "A4": {
+      "task_id": "A4",
+      "role": "test-engineer",
+      "status": "done",
+      "wave": 4,
+      "depends_on": [
+        "A3"
+      ],
+      "outputs": [
+        "test_T4.py"
+      ],
+      "attempts": 1,
+      "summary": "test-engineer 生成 1 个文件：test_T4.py；来源=模板骨架（test_T4.py:模板骨架）；回退原因：test_T4.py: 模型生成未通过校验（测试跑不通：---------------------------------------------------------------------- / Ran 1 test in 0.000s /  / FAILED (errors=1)），已回退模板",
+      "model_called": true,
+      "model": "qwen-plus",
+      "mode": "live",
+      "feedback": "",
+      "gate_action": "",
+      "fatal": false,
+      "resumed": false,
+      "verify": {
+        "passed": true,
+        "skipped": false,
+        "checks": [
+          {
+            "name": "产出存在：test_T4.py",
+            "passed": true
+          }
+        ],
+        "detail": "全部产出存在",
+        "checked_at": "2026-12-10T16:06:50+08:00"
+      },
+      "started_at": "2026-12-10T16:06:23+08:00",
+      "ended_at": "2026-12-10T16:06:50+08:00",
+      "duration_s": 26.832
+    },
+    "A5": {
+      "task_id": "A5",
+      "role": "reviewer",
+      "status": "done",
+      "wave": 4,
+      "depends_on": [
+        "A3"
+      ],
+      "outputs": [
+        "README.md"
+      ],
+      "attempts": 1,
+      "summary": "reviewer 生成 1 个文件：README.md；模型真实生成 1 个：README.md；来源=大模型生成（README.md:大模型生成）",
+      "model_called": true,
+      "model": "qwen-plus",
+      "mode": "live",
+      "feedback": "",
+      "gate_action": "",
+      "fatal": false,
+      "resumed": false,
+      "verify": {
+        "passed": true,
+        "skipped": false,
+        "checks": [
+          {
+            "name": "产出存在：README.md",
+            "passed": true
+          }
+        ],
+        "detail": "全部产出存在",
+        "checked_at": "2026-12-10T16:06:50+08:00"
+      },
+      "started_at": "2026-12-10T16:06:23+08:00",
+      "ended_at": "2026-12-10T16:06:50+08:00",
+      "duration_s": 22.201
+    },
+    "A6": {
+      "task_id": "A6",
+      "role": "delivery",
+      "status": "done",
+      "wave": 5,
+      "depends_on": [
+        "A4",
+        "A5"
+      ],
+      "outputs": [
+        "DELIVERY.md"
+      ],
+      "attempts": 1,
+      "summary": "delivery 生成 1 个文件：DELIVERY.md；模型真实生成 1 个：DELIVERY.md；来源=大模型生成（DELIVERY.md:大模型生成）",
+      "model_called": true,
+      "model": "qwen-plus",
+      "mode": "live",
+      "feedback": "",
+      "gate_action": "",
+      "fatal": false,
+      "resumed": false,
+      "verify": {
+        "passed": true,
+        "skipped": false,
+        "checks": [
+          {
+            "name": "产出存在：DELIVERY.md",
+            "passed": true
+          }
+        ],
+        "detail": "全部产出存在",
+        "checked_at": "2026-12-10T16:07:19+08:00"
+      },
+      "started_at": "2026-12-10T16:06:50+08:00",
+      "ended_at": "2026-12-10T16:07:19+08:00",
+      "duration_s": 29.034
+    }
+  },
+  "counters": {
+    "done": 6,
+    "failed": 0,
+    "skipped": 0,
+    "retried": 0,
+    "gated": 0
+  }
+}

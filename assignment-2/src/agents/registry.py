@@ -24,8 +24,13 @@ _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..",
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
+_SRC_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if _SRC_ROOT not in sys.path:
+    sys.path.insert(0, _SRC_ROOT)
+
 from contracts import TaskEnvelope, TaskResult  # noqa: E402
 from shared.llm import get_client, load_dotenv  # noqa: E402
+import acceptance  # noqa: E402
 
 Handler = Callable[[TaskEnvelope, Path, str], TaskResult]
 _REGISTRY: dict[str, Handler] = {}
@@ -317,13 +322,19 @@ def _module_of_test(filename: str) -> str:
 
 
 def _content_for(filename: str, env: TaskEnvelope, workspace: Path | None = None) -> str:
+    # 先按本轮设计规格找真实业务模板；识别不出才落到下面的骨架，且必须显式标记
+    real = acceptance.template_for(filename, acceptance.load_spec(workspace), env)
+    if real is not None:
+        return real
     name = filename.lower()
     is_todo = _is_todo_project(workspace, env)
     if name == "todo.py":
         return TODO_PY
     if name.startswith("test_") and name.endswith(".py"):
         # 待办示例的测试写死了 todo 的接口，只有工作区里真有 todo.py 时才用
-        return TEST_PY if is_todo else GENERIC_TEST.format(module=_module_of_test(filename))
+        if is_todo:
+            return TEST_PY
+        return acceptance.SKELETON_NOTICE + GENERIC_TEST.format(module=_module_of_test(filename))
     if name == "readme.md":
         if is_todo:
             return README_MD
@@ -346,7 +357,7 @@ def _content_for(filename: str, env: TaskEnvelope, workspace: Path | None = None
             acceptance=(env.description or "（待补）").replace('"', "'"),
             checklist=checklist,
         )
-    return GENERIC_MODULE.format(
+    return acceptance.SKELETON_NOTICE + GENERIC_MODULE.format(
         description=(env.description or "模块骨架").replace('"', "'")[:120],
         spec_ref=env.spec_ref,
         task_id=env.task_id,
@@ -816,9 +827,12 @@ def _execute(env: TaskEnvelope, workspace: Path, mode: str, role: str) -> TaskRe
     written: list[str] = []
     model_generated: list[str] = []
     reasons: list[str] = []
+    file_sources: dict[str, str] = {}
     model_called = False
     model: Optional[str] = None
     filenames = env.outputs or [f"module_{env.task_id.lower()}.py"]
+    spec = acceptance.load_spec(workspace)
+    func_status = acceptance.functional_status(spec)
 
     for filename in filenames:
         content, called, used_model, error = _generate_content(filename, env, mode, workspace)
@@ -826,22 +840,35 @@ def _execute(env: TaskEnvelope, workspace: Path, mode: str, role: str) -> TaskRe
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
         written.append(filename)
+        if called and error is None:
+            file_sources[filename] = "llm"
+            model_generated.append(filename)
+        elif error:
+            file_sources[filename] = "template"
+            reasons.append(f"{filename}: {error}")
+        else:
+            # 没调模型：区分「规则生成的真实实现」和「只有骨架的模板」
+            is_skeleton = content.lstrip().startswith("# ⚠️ 功能未完成")
+            file_sources[filename] = "template" if is_skeleton else "rule"
         if called:
             model_called = True
             model = used_model
-            if error is None:
-                model_generated.append(filename)
-        if error:
-            reasons.append(f"{filename}: {error}")
 
+    order = {"template": 0, "rule": 1, "human": 2, "llm": 3}
+    source = max(file_sources.values(), key=lambda s: order.get(s, 0)) if file_sources else "template"
+    source_label = {"llm": "大模型生成", "rule": "规则生成", "template": "模板骨架", "human": "人工修改"}
     summary = f"{role} 生成 {len(written)} 个文件：" + ", ".join(written)
-    if mode == "live":
-        if model_generated:
-            summary += f"；模型真实生成 {len(model_generated)} 个：" + ", ".join(model_generated)
-        if reasons:
-            summary += "；" + "；".join(reasons[:3])
-        elif not model_called:
-            summary += "；模型未返回响应，已用模板"
+    if model_generated:
+        summary += f"；模型真实生成 {len(model_generated)} 个：" + ", ".join(model_generated)
+    summary += f"；来源={source_label.get(source, source)}（" + ", ".join(
+        f"{name}:{source_label.get(src, src)}" for name, src in file_sources.items()
+    ) + "）"
+    if func_status == "skeleton":
+        summary += "；⚠️ 功能未完成：规格业务无法识别，离线只产出骨架"
+    if reasons:
+        summary += "；回退原因：" + "；".join(reasons[:3])
+    elif mode == "live" and not model_called:
+        summary += "；模型未返回响应，已用模板"
 
     return TaskResult(
         task_id=env.task_id,
@@ -851,6 +878,10 @@ def _execute(env: TaskEnvelope, workspace: Path, mode: str, role: str) -> TaskRe
         model=model,
         mode=mode,
         summary=summary,
+        source=source,
+        source_detail="；".join(reasons[:5]),
+        functional_status=func_status,
+        file_sources=file_sources,
     )
 
 

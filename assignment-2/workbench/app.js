@@ -94,8 +94,13 @@ function bindActions() {
   });
   $("#useCustomSpec").addEventListener("click", useCustomSpec);
   $("#gateSaveApprove").addEventListener("click", saveAndApprove);
+  $("#pause").addEventListener("click", requestPause);
+  $("#resume").addEventListener("click", openResumeModal);
   $("#loadHistory").addEventListener("click", loadHistorySnapshot);
-  $("#gateFile").addEventListener("change", () => loadGateFile($("#gateFile").value));
+  $("#gateFile").addEventListener("change", () => {
+    loadGateFile($("#gateFile").value);
+    if (state.resumeMode) showResumeImpact();
+  });
   $("#runs").addEventListener("click", (event) => {
     const row = event.target.closest("[data-run]");
     if (!row) return;
@@ -1077,15 +1082,19 @@ function renderExecute(snap) {
   const gate = snap.gate && snap.gate.ready
     ? `<div class="alert warn">人工门等待中：任务 <b>${esc(snap.gate.task_id)}</b> 已完成，请选择 通过 / 驳回返工 / 重跑。</div>`
     : "";
+  const SOURCE_LABEL = { llm: "大模型生成", rule: "规则生成", template: "模板骨架", human: "人工修改" };
   const waveRows = waves.map((wave, index) => {
     const cards = wave.map((taskId) => {
       const info = runtime[taskId] || {};
       const status = info.status || "pending";
+      const src = info.source || (info.model_called ? "llm" : "template");
+      const srcTag = `<span class="badge neutral" title="${esc(info.source_detail || "")}">${esc(SOURCE_LABEL[src] || src)}</span>`;
       return `<div class="task-card ${esc(status)}">
-        <div class="head"><b>${esc(taskId)}</b>${statusChip(status)}</div>
+        <div class="head"><b>${esc(taskId)}</b>${srcTag}${statusChip(status)}</div>`
         <div class="role">尝试 ${esc(info.attempts || 0)} 次 · ${esc(Math.round((info.duration_s || 0) * 100) / 100)}s${info.model ? ` · 模型 ${esc(info.model)}` : ""}${info.gate_action ? ` · 人工门 ${esc(info.gate_action)}` : ""}</div>
         <div class="files code">${esc((info.outputs || []).join(", ") || "—")}</div>
         <div class="summary">${esc(info.summary || "")}</div>
+        ${info.source_detail ? `<div class="summary" style="color:var(--warn)">回退原因：${esc(info.source_detail)}</div>` : ""}
       </div>`;
     }).join("");
     return `<div class="wave-col"><h5>W${index + 1}</h5>${cards}</div>`;
@@ -1124,6 +1133,10 @@ function renderResult(snap) {
       <div class="card"><h4>测试</h4><div class="kpi" style="font-size:15px;color:${test.passed ? "var(--ok)" : "var(--bad)"}">${esc(test.summary || "未执行")}</div></div>
       <div class="card"><h4>成果文件</h4><div class="kpi">${files.length}</div></div>
     </div>
+    <div class="alert ${test.functional_status === "功能未完成" ? "warn" : ""}" style="margin-top:10px">
+      <b>业务功能验收：${esc(test.functional_status || "未验收")}</b>
+      ${test.business_evidence ? `　${esc(test.business_evidence)}` : ""}
+    </div>
     <div class="grid cols-2" style="margin-top:14px">
       <div class="card">
         <h4>最终成果 final-project/</h4>
@@ -1154,6 +1167,7 @@ function renderLogs(snap) {
 
 function renderGate(snap) {
   const modal = $("#gateModal");
+  if (state.resumeMode) return; // 「保存并继续」复用同一个弹窗，别被人工门渲染覆盖
   if (!snap.gate || !snap.gate.ready) {
     modal.classList.add("hidden");
     return;
@@ -1185,7 +1199,92 @@ async function loadGateFile(path) {
   }
 }
 
+async function requestPause() {
+  if (!state.current) return;
+  try {
+    const data = await api(`/api/run/${state.current}/pause`, { method: "POST" });
+    $("#gateText").textContent = data.message || "已请求暂停";
+    poll();
+  } catch (error) {
+    $("#gateText").textContent = `暂停失败：${error.message}`;
+  }
+}
+
+function downstreamOf(path, tasks) {
+  const owner = (tasks || []).find((task) => (task.outputs || []).includes(path));
+  if (!owner) return [];
+  const children = {};
+  (tasks || []).forEach((task) =>
+    (task.depends_on || []).forEach((dep) => {
+      (children[dep] || (children[dep] = [])).push(task.task_id);
+    })
+  );
+  const seen = new Set();
+  const stack = children[owner.task_id] || [];
+  while (stack.length) {
+    const current = stack.pop();
+    if (seen.has(current)) continue;
+    seen.add(current);
+    (children[current] || []).forEach((next) => stack.push(next));
+  }
+  return [...seen].sort();
+}
+
+function showResumeImpact() {
+  const snap = state.resumeSnap || {};
+  const tasks = (snap.plan || {}).tasks || [];
+  const affected = downstreamOf($("#gateFile").value, tasks);
+  $("#gateFeedback").value = affected.length
+    ? `改这个文件会影响已完成任务的下游：${affected.join("、")}；续跑时这些任务会自动重跑。`
+    : "改这个文件没有下游依赖任务；续跑会沿用其余已完成任务的结果。";
+}
+
+async function openResumeModal() {
+  if (!state.current) return;
+  try {
+    const snap = await api(`/api/run/${state.current}`);
+    state.resumeMode = true;
+    state.resumeSnap = snap;
+    const tasks = (snap.plan || {}).tasks || [];
+    const files = [...new Set(tasks.flatMap((task) => task.outputs || []))];
+    const select = $("#gateFile");
+    select.innerHTML = files.length
+      ? files.map((file) => `<option value="${esc(file)}">${esc(file)}</option>`).join("")
+      : '<option value="">（没有可编辑产物）</option>';
+    $("#gateText").textContent = "暂停中：选一个已生成的产物查看并修改，保存后从暂停处继续。改过的文件其下游任务会自动重跑。";
+    $("#gateSaveApprove").textContent = "保存并继续";
+    showResumeImpact();
+    if (files.length) await loadGateFile(files[0]);
+    $("#gateModal").classList.remove("hidden");
+  } catch (error) {
+    $("#gateText").textContent = `读取产物失败：${error.message}`;
+  }
+}
+
+async function saveAndResume() {
+  if (!state.current) return;
+  const path = $("#gateFile").value;
+  const content = $("#gateArtifact").value;
+  try {
+    const data = await api(`/api/run/${state.current}/resume`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ artifact: path ? { path, content } : null }),
+    });
+    const affected = data.affected || [];
+    $("#gateText").textContent = affected.length
+      ? `已保存并继续；将重跑下游任务：${affected.join("、")}`
+      : "已保存并继续；其余已完成任务沿用旧结果。";
+    state.resumeMode = false;
+    $("#gateModal").classList.add("hidden");
+    poll();
+  } catch (error) {
+    $("#gateText").textContent = `保存并继续失败：${error.message}`;
+  }
+}
+
 async function saveAndApprove() {
+  if (state.resumeMode) return saveAndResume();
   if (!state.current) return;
   const path = $("#gateFile").value;
   const content = $("#gateArtifact").value;

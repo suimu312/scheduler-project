@@ -313,6 +313,10 @@ def _execute_and_deliver(
     if status in ("failed", "blocked"):
         print("[5/6] 有任务失败/被驳回，停止在集成之前；先修任务或调大重试再跑。")
         return 4
+    if status == "paused":
+        print("[5/6] 已暂停：当前任务完成后停止，未启动后续任务。")
+        print(f"      修改 {workspace} 里的产物后，用工作台「保存并继续」或 --resume 续跑。")
+        return 5
 
     integration = integrate(results, workspace, output_dir)
     event_log.emit("integrate", "integrator", "集成产出", integration["summary"], mode=exec_mode)
@@ -439,13 +443,18 @@ def main(argv: list[str] | None = None) -> int:
             task_id for task_id, info in (resume_state.get("tasks") or {}).items()
             if isinstance(info, dict) and info.get("status") == "done"
         ]
-        print(f"[resume] 续跑：跳过 {len(done_ids)} 个已完成任务（{', '.join(done_ids) or '无'}）")
+        print(f"[resume] 上次已完成 {len(done_ids)} 个：{', '.join(done_ids) or '无'}")
+        print("        control.json 里 rerun 列出的任务会重新执行，human_edited 列出的文件会被保留")
 
     if args.plan:
         return _run_from_plan(args, output_dir, event_log, exec_mode, run_id, resume_state)
 
     # A1：读入并校验规格
     spec = load_spec(spec_path)
+    # 统一入口：把本轮规格落到产物目录，执行器/业务验收/页面都读同一份，避免各入口理解不一致
+    (output_dir / "input-spec.json").write_text(
+        json.dumps(spec, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     event_log.emit("review", str(spec.get("spec_id", "")), "规格读入", str(spec.get("title", "")), mode=planning_mode)
     print("[1/6] 规格读入完成")
 

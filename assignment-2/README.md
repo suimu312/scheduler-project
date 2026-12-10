@@ -1,6 +1,7 @@
 # 作业 2：设计规格 → 编排执行 → 项目成果
 
 > 组内分工定稿：[分工文档.md](./分工文档.md)　｜　跨组字段：[../docs/contract.md](../docs/contract.md)
+> **验收反馈逐条回应**：[验收反馈回应.md](./验收反馈回应.md)　｜　真实模型证据：[真实模型验收报告.md](./真实模型验收报告.md)
 >
 > 本组重点：**编排器真实实现**（DAG / 波次 / 关键路径 / 状态机 / 重试 / 超时 / 人工门），
 > 模型只提候选，调度决策全部由代码做。
@@ -350,7 +351,7 @@ python assignment-2/tools/check_llm.py --json   # 顺带测 JSON 模式（评审
 python -m unittest discover -s assignment-2/tests -p "test_*.py" -v
 ```
 
-78 个用例，覆盖：
+86 个用例，覆盖：
 
 - 契约结构往返；
 - 评审：go / go-with-risks / no-go、REQ 编号缺失 / 重复、模型意见默认只记风险、`--strict-review` 时才拦、
@@ -363,6 +364,8 @@ python -m unittest discover -s assignment-2/tests -p "test_*.py" -v
 - B 侧：真实生成 / 代码块清洗 / 契约函数校验 / import 校验 / 配置独立 /
   行为探针（delete 只标记不删除会被拦下）/ 探针失败后带反馈重生成 / 两版都坏才回退模板 /
   缺 `__main__` 守卫被拦下 / 生成的测试当场跑不通会被退回；
+- 功能验收：wordcount 真实模板用已知文本核对行数/词数/字符数、回显桩被判「功能未完成」、无法识别规格只给骨架；
+- 暂停续跑：暂停后不启动后续任务、`rerun` 重跑指定任务、`human_edited` 文件不被覆盖且来源标 human；
 - 三条端到端路径：自带样例、换规格、作业 1 产物。
 
 ---
