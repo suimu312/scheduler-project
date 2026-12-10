@@ -1,50 +1,48 @@
 {
   "spec_id": "SPEC-001",
-  "title": "设备借用管理系统设计规格说明书",
-  "goal": "实现设备借用流程的数字化管理，提高效率和透明度。",
+  "title": "设备借用管理系统需求规格",
+  "goal": "实现设备借用流程的数字化管理，提高管理效率和用户体验",
   "requirements": [
-    "R1 WHEN 用户尝试借用设备, THE SYSTEM SHALL 提供一个表单让用户填写借用人、设备编号、借用时间和预计归还时间。",
-    "R2 WHEN 用户查询某台设备的状态, THE SYSTEM SHALL 显示该设备当前是否被借用以及借用详情。",
-    "R3 WHEN 设备归还时间超过预计时间, THE SYSTEM SHALL 自动向借用人发送提醒通知。",
-    "R4 WHEN 用户申请借用贵重设备, THE SYSTEM SHALL 要求指定教师在线批准后才能完成借用流程。",
-    "R5 WHEN 管理员请求生成使用情况报告, THE SYSTEM SHALL 自动生成包含每台设备被使用的次数及使用者列表的报告。"
+    "R1 WHEN 用户提交借用申请, THE SYSTEM SHALL 记录申请人、设备名称、借用与预计归还时间，并自动记录实际操作时间戳",
+    "R2 WHEN 用户查询某台设备的状态, THE SYSTEM SHALL 显示该设备当前是否空闲",
+    "R3 WHEN 设备借用超过预定归还日期, THE SYSTEM SHALL 自动向借用人及管理员发送通知",
+    "R4 WHEN 用户提交贵重设备借用请求, THE SYSTEM SHALL 要求老师审批后更新借用状态",
+    "R5 WHEN 月末管理员请求导出报表, THE SYSTEM SHALL 生成并提供包含使用频率和使用者信息的汇总表单"
   ],
   "tasks": [
     {
       "task_id": "T1",
-      "name": "设计并实现用户界面",
+      "name": "设计并实现存储层",
       "depends_on": [],
-      "description": "开发一个简洁明了的用户界面，确保新用户能快速掌握操作方法，并考虑旧版浏览器的支持。",
-      "module": "borrow|query|approve|notify|report",
+      "description": "创建数据库表结构以支持用户信息、设备信息及借用记录等数据存储。",
+      "module": "store",
       "kind": "code",
       "requirement_refs": [
-        "R1",
-        "R2",
-        "R4"
+        "R1"
       ],
       "acceptance": [
-        "GIVEN 用户访问系统 WHEN 请求借用设备 THEN 看到填写借用人、设备编号、借用时间和预计归还时间的表单"
+        "GIVEN 系统启动 WHEN 查询数据库 THEN 应存在正确的表结构"
       ],
-      "verification": "手动测试UI是否符合预期",
+      "verification": "运行数据库迁移脚本后检查表结构",
       "effort": "M"
     },
     {
       "task_id": "T2",
-      "name": "实现设备借用功能",
+      "name": "实现借用申请功能",
       "depends_on": [
         "T1"
       ],
-      "description": "提供一个表单让用户填写借用人、设备编号、借用时间和预计归还时间。",
+      "description": "开发前端界面与后端逻辑，允许用户提交借用申请，并自动记录操作时间戳。",
       "module": "borrow",
       "kind": "code",
       "requirement_refs": [
         "R1"
       ],
       "acceptance": [
-        "GIVEN 用户提交借用请求 WHEN 填写完整信息 THEN 系统记录借用请求"
+        "GIVEN 用户登录系统 WHEN 提交借用申请 THEN 系统应正确记录所有必要信息"
       ],
-      "verification": "模拟用户提交数据并检查数据库记录",
-      "effort": "S"
+      "verification": "通过前端界面提交借用请求并验证数据库记录",
+      "effort": "M"
     },
     {
       "task_id": "T3",
@@ -52,132 +50,126 @@
       "depends_on": [
         "T1"
       ],
-      "description": "显示某台设备当前是否被借用以及借用详情。",
+      "description": "开发前端页面显示设备当前状态（空闲/借用中），以及后端查询逻辑。",
       "module": "query",
       "kind": "code",
       "requirement_refs": [
         "R2"
       ],
       "acceptance": [
-        "GIVEN 用户查询某台设备的状态 WHEN 设备被借用 THEN 显示借用详情"
+        "GIVEN 设备被借出或归还 WHEN 用户查询该设备状态 THEN 应准确反馈其状态"
       ],
-      "verification": "模拟查询请求并验证返回的数据",
+      "verification": "在不同状态下访问查询接口并检查返回结果",
       "effort": "S"
     },
     {
       "task_id": "T4",
-      "name": "实现超时提醒通知功能",
+      "name": "超期通知机制实现",
       "depends_on": [
         "T1"
       ],
-      "description": "当设备归还时间超过预计时间时，自动向借用人发送提醒通知。",
+      "description": "设定规则当借用超过预定日期时自动向借用人和管理员发送提醒消息。",
       "module": "notify",
       "kind": "code",
       "requirement_refs": [
         "R3"
       ],
       "acceptance": [
-        "GIVEN 设备归还时间超过预计时间 WHEN 系统检测到 THEN 向借用人发送提醒通知"
+        "GIVEN 借用已过期 WHEN 系统检测到此情况 THEN 自动发送通知给相关方"
       ],
-      "verification": "设置时间戳模拟超时情况并验证通知发送",
+      "verification": "模拟过期情形查看是否触发了预期的通知",
       "effort": "S"
     },
     {
       "task_id": "T5",
-      "name": "实现贵重设备审批机制",
+      "name": "贵重物品审批流实现",
       "depends_on": [
         "T1"
       ],
-      "description": "对于贵重设备的借用申请，要求指定教师在线批准后才能完成借用流程。",
+      "description": "为特定类型的设备添加额外步骤，在借出前需经过教师审核。",
       "module": "approve",
       "kind": "code",
       "requirement_refs": [
         "R4"
       ],
       "acceptance": [
-        "GIVEN 用户申请借用贵重设备 WHEN 指定教师未批准 THEN 借用请求处于待审核状态"
+        "GIVEN 用户申请借用贵重设备 WHEN 教师批准 THEN 更新借用状态"
       ],
-      "verification": "模拟审批流程并检查状态变化",
-      "effort": "M"
+      "verification": "测试审批流程从开始到结束的所有环节",
+      "effort": "S"
     },
     {
       "task_id": "T6",
-      "name": "生成使用情况报告",
+      "name": "报表生成功能",
       "depends_on": [
         "T1"
       ],
-      "description": "管理员可以请求生成包含每台设备被使用的次数及使用者列表的报告。",
+      "description": "根据要求生成包含使用频率及使用者信息的月度汇总报告。",
       "module": "report",
       "kind": "code",
       "requirement_refs": [
         "R5"
       ],
       "acceptance": [
-        "GIVEN 管理员请求生成报告 WHEN 数据存在 THEN 自动生成使用情况报告"
+        "GIVEN 月末管理员请求导出报表 WHEN 执行相应命令 THEN 生成符合条件的汇总表单"
       ],
-      "verification": "请求生成报告并检查输出内容",
-      "effort": "S"
+      "verification": "手动触发报表生成过程并审查输出内容",
+      "effort": "M"
     },
     {
       "task_id": "T7",
-      "name": "集成基本的日志记录功能",
-      "depends_on": [],
-      "description": "为系统添加基本的日志记录功能以追踪所有用户行为和系统异常。",
-      "module": "store",
-      "kind": "code",
-      "requirement_refs": [],
-      "acceptance": [
-        "GIVEN 任何用户行为或系统异常 WHEN 发生 THEN 记录日志"
-      ],
-      "verification": "执行一系列操作并检查日志文件",
-      "effort": "S"
-    },
-    {
-      "task_id": "T8",
-      "name": "编写测试用例并进行自动化测试",
+      "name": "编写单元测试",
       "depends_on": [
         "T2",
         "T3",
         "T4",
         "T5",
-        "T6",
-        "T7"
+        "T6"
       ],
-      "description": "针对每个模块编写相应的测试用例，并进行自动化测试以保证系统的稳定性。",
+      "description": "为上述各模块编写相应的单元测试用例。",
       "module": "test",
       "kind": "test",
-      "requirement_refs": [],
-      "acceptance": [
-        "GIVEN 测试用例 WHEN 执行 THEN 全部通过"
+      "requirement_refs": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5"
       ],
-      "verification": "运行自动化测试脚本",
-      "effort": "M"
+      "acceptance": [
+        "GIVEN 测试套件执行 WHEN 运行全部测试 THEN 所有测试均应通过"
+      ],
+      "verification": "运行pytest -v命令",
+      "effort": "L"
     },
     {
-      "task_id": "T9",
-      "name": "编写用户手册和技术文档",
+      "task_id": "T8",
+      "name": "准备交付文档",
       "depends_on": [
-        "T8"
+        "T2",
+        "T3",
+        "T4",
+        "T5",
+        "T6"
       ],
-      "description": "编写详细的用户手册和技术文档，帮助用户和开发者理解如何使用和维护该系统。",
+      "description": "编写用户手册、部署指南等必要的项目文档。",
       "module": "docs",
       "kind": "docs",
-      "requirement_refs": [],
-      "acceptance": [
-        "GIVEN 文档 WHEN 阅读 THEN 清楚了解系统使用方法和维护指南"
+      "requirement_refs": [
+        "R1"
       ],
-      "verification": "审阅文档完整性",
-      "effort": "L"
+      "acceptance": [
+        "GIVEN 文档完成 WHEN 审核者阅读 THEN 内容完整且清晰易懂"
+      ],
+      "verification": "组织一次文档评审会议",
+      "effort": "M"
     }
   ],
   "acceptance": [
-    "所有任务都已完成并通过验收标准。",
-    "系统在实验室现有老旧电脑上可稳定运行。"
+    "所有任务按计划完成并通过验收；系统能够稳定运行于目标环境中。"
   ],
   "requirement_id": "REQ-001",
   "milestones": [
-    "M1: 完成用户界面设计与实现",
-    "M2: 实现核心功能（借用、查询、通知、审批、报告）",
-    "M3: 完成测试与文档"
+    "M1: 核心功能实现完毕；M2: 测试阶段结束；M3: 正式上线"
   ]
 }

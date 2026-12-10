@@ -1,12 +1,12 @@
 {
-  "run_id": "a1-20261210-110540-d5f36e",
+  "run_id": "a1-20261210-115738-1352a3",
   "mode": "live",
   "model": "qwen-max",
   "input": "lab-equipment.json",
   "title": "实验室设备借用登记",
-  "started": "2026-12-10T11:05:40+08:00",
-  "finished": "2026-12-10T11:09:00+08:00",
-  "duration_s": 200.04,
+  "started": "2026-12-10T11:57:38+08:00",
+  "finished": "2026-12-10T12:01:02+08:00",
+  "duration_s": 203.84,
   "config": {
     "consistency_threshold": 0.6,
     "features_floor": 0.6,
@@ -28,27 +28,26 @@
   "convergence": {
     "status": "converged",
     "rounds_used": 2,
-    "final_score": 0.9778,
+    "final_score": 0.9297,
     "threshold": 0.6,
-    "open_disputes": 2
+    "open_disputes": 4
   },
   "requirement": {
     "spec_id": "REQ-001",
     "count": 5,
     "acceptance_count": 5,
-    "open_items": 4
+    "open_items": 7
   },
   "design": {
     "spec_id": "SPEC-001",
-    "tasks": 9,
-    "waves": 4,
+    "tasks": 8,
+    "waves": 3,
     "critical_path": [
       "T1",
-      "T5",
-      "T8",
-      "T9"
+      "T2",
+      "T7"
     ],
-    "critical_path_points": 9,
+    "critical_path_points": 7,
     "coverage": 5,
     "coverage_total": 5
   },
@@ -63,10 +62,10 @@
     "calls": 10,
     "ok": 10,
     "fail": 0,
-    "prompt_tokens": 16596,
-    "completion_tokens": 8290,
-    "total_tokens": 24886,
-    "seconds": 199.31,
+    "prompt_tokens": 15455,
+    "completion_tokens": 7741,
+    "total_tokens": 23196,
+    "seconds": 203.36,
     "last_error": ""
   },
   "artifacts": [
