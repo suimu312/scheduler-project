@@ -41,6 +41,7 @@ ARTIFACTS = (
     "design-spec.trace.json",
     "design-spec.md",
     "requirement-spec.json",
+    "requirement-spec.trace.json",
     "requirement-spec.md",
     "discussion-history.json",
     "review-report.json",

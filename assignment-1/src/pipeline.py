@@ -141,6 +141,14 @@ def _execute(raw_input: Dict[str, Any], input_name: str, out_dir: str,
         f"{sum(len(r['acceptance']) for r in req_spec['requirements'])} 条验收，"
         f"未决项 {len(req_spec['open_items'])} 条")
 
+    # 原始需求 → 需求条目的溯源（只标注不拦截：漏一条不该让整条流水线失败）
+    trace = requirement_mod.trace_requirements(req_spec, raw_input)
+    uncovered = [row["line"] for row in trace if not row["landed_on"]]
+    events.log("requirement", "checker", "原始需求溯源",
+               f"{len(trace)} 条原始需求，{len(uncovered)} 条未落地", model_called=False)
+    for line in uncovered:
+        say(f"        ⚠ 未落地：{line[:40]}")
+
     # ---- 第五步：需求规格 → 设计规格（施工图）
     spec = design_mod.build_design_spec(planner, req_spec, cfg, events)
     waves, _ = design_mod.topological_waves(spec["tasks"])
@@ -164,7 +172,14 @@ def _execute(raw_input: Dict[str, Any], input_name: str, out_dir: str,
     _write_json(out / "design-spec.trace.json", final_spec)
     _write(out / "design-spec.md", design_mod.to_markdown(final_spec, req_spec))
     _write_json(out / "requirement-spec.json", req_spec)
-    _write(out / "requirement-spec.md", requirement_mod.to_markdown(req_spec))
+    _write_json(out / "requirement-spec.trace.json", {
+        "spec_id": req_spec["spec_id"],
+        "title": req_spec["title"],
+        "threshold": requirement_mod.TRACE_THRESHOLD,
+        "traceability": trace,
+        "uncovered": uncovered,
+    })
+    _write(out / "requirement-spec.md", requirement_mod.to_markdown(req_spec, trace))
     _write_json(out / "discussion-history.json", {
         "status": talk["status"],
         "config": talk["config"],
@@ -218,6 +233,7 @@ def _execute(raw_input: Dict[str, Any], input_name: str, out_dir: str,
             "count": len(req_spec["requirements"]),
             "acceptance_count": sum(len(r["acceptance"]) for r in req_spec["requirements"]),
             "open_items": len(req_spec["open_items"]),
+            "uncovered": len(uncovered),
         },
         "design": {
             "spec_id": final_spec["spec_id"],

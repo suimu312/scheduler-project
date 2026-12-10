@@ -127,6 +127,7 @@ art = runner.load_artifacts(summary["out_dir"])
 | 最终一致性分数 | `convergence.final_score` / `convergence.threshold` |
 | 还剩几条分歧 | `convergence.open_disputes` |
 | 需求条数 / 验收条数 / 未决项 | `requirement.count` / `requirement.acceptance_count` / `requirement.open_items` |
+| 原始需求漏了几条 | `requirement.uncovered`（溯源表里落不上的条数） |
 | 任务数 / 并行波次 | `design.tasks` / `design.waves` |
 | 关键路径 | `design.critical_path`（任务号数组）、`design.critical_path_points` |
 | 需求覆盖率 | `design.coverage` / `design.coverage_total` |
@@ -158,6 +159,7 @@ art = runner.load_artifacts(summary["out_dir"])
 | `design-spec.trace.json` | 评审、页面详情 | 完整版：含 `module` `kind` `requirement_refs` `verification` `effort` |
 | `design-spec.md` | 人读 | 施工图 |
 | `requirement-spec.json` | 页面左栏 | `requirements[{id,title,ears,priority,source,acceptance}]` `constraints` `non_goals` `open_items` `status` |
+| `requirement-spec.trace.json` | 页面左栏（溯源小表） | `traceability[{line,landed_on,score,by}]` `uncovered[]`；`landed_on` 为 `null` = 这条原始需求没落地 |
 | `requirement-spec.md` | 人读 | 需求规格 |
 | `discussion-history.json` | 页面中间的「讨论过程」 | `rounds[{round, consistency{mean,min,pairs,matrix,facet_means}, solutions, open_disputes, closed_this_round, decision}]` `ledger` `final_solution` |
 | `review-report.json` | 页面右栏 | `verdict` `verdict_label` `final_score` `pass_score` `rounds[{round, score, passed, blockers, majors, minors}]` `coverage` `open_for_human` |
@@ -169,6 +171,7 @@ art = runner.load_artifacts(summary["out_dir"])
 - 分歧账本 = 同文件的 `ledger`，每条有 `id` `topic` `holders` `status`（`open`/`closed`）
 - 任务 DAG = `design-spec.trace.json` 的 `tasks[].depends_on`
 - 评审轮次 = `review-report.json` 的 `rounds`
+- 原始需求溯源 = `requirement-spec.trace.json` 的 `traceability`（三列：原文 / `landed_on` / 得分，`null` 标红即可，别拦流程）
 
 ---
 

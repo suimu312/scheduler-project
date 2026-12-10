@@ -131,7 +131,8 @@ Web 入口默认写 `runs/web/<run_id>/`，不会覆盖 `outputs/`。
 | `design-spec.json` | **作业2 直接读** | 契约版，字段严格只有 `spec_id / title / goal / requirements / tasks / acceptance`，多一个都不写 |
 | `design-spec.trace.json` | 评审 / 作业3 | 完整版：任务带 `module / kind / requirement_refs / verification / effort` |
 | `design-spec.md` | 人看 | 施工图：任务表、并行波次、关键路径、mermaid 依赖图、需求覆盖矩阵、逐任务施工说明、里程碑 |
-| `requirement-spec.json` / `.md` | 评审 / 人看 | 需求规格（设计图）：EARS 条目 + GIVEN/WHEN/THEN 验收 + 约束 + 非目标 + 未决项 |
+| `requirement-spec.json` / `.md` | 评审 / 人看 | 需求规格（设计图）：EARS 条目 + GIVEN/WHEN/THEN 验收 + 约束 + 非目标 + 未决项；`.md` 末尾附原始需求溯源表 |
+| `requirement-spec.trace.json` | 评审 / 作业3 | 每条原始需求落到哪条需求/约束/非目标、得分与依据（`字面`/`相似度`），落不上的记 `null` |
 | `discussion-history.json` | 作业3 / 复盘 | 每轮方案全文、两两得分矩阵、分歧账本（D1…，谁支持、缺谁、第几轮提出、第几轮关闭） |
 | `review-report.json` | 作业3 / 复盘 | 每轮评审分数（五维）、blocker/major 清单、驳回与修正过程、覆盖矩阵 |
 | `run-summary.json` | 演示摘要 | 模式、模型、调用次数、token、耗时、收敛轮数与得分、评审结论 |
@@ -174,7 +175,7 @@ Web 入口默认写 `runs/web/<run_id>/`，不会覆盖 `outputs/`。
 
 ```bash
 cd assignment-1
-python -m unittest discover -s tests -p "test_*.py"      # 65 条，约 5 秒，全程离线
+python -m unittest discover -s tests -p "test_*.py"      # 73 条，约 5 秒，全程离线
 ```
 
 | 用例文件 | 覆盖 |
@@ -184,6 +185,7 @@ python -m unittest discover -s tests -p "test_*.py"      # 65 条，约 5 秒，
 | `test_design.py` | DAG：环（带环路径报错）、缺依赖、覆盖不足、缺验证、无测试任务；契约字段恰好 6 个 |
 | `test_review.py` | 一轮通过 / 驳回后改好（确实重写了一次）/ 改不好标 `needs_human` / 分数够但有 blocker 仍驳回 |
 | `test_pipeline_offline.py` | 端到端：两份样例都能跑、产物齐全、事件字段齐全、同一输入两次结果一致、抬阈值必标 unconverged |
+| `test_requirement.py` | 验收可判定（缺 GIVEN/WHEN/THEN 或缺段→blocker、回指/空话→blocker、中文三段通过）与溯源标注（落点/未落地/md 表格） |
 | `test_runner.py` | 内存入口与文件入口产物一致、事件可订阅且与文件逐条相等、订阅方崩溃不影响流水线、Web 产物不写 `outputs/`、失败时落中断事件、overrides 子字典合并不吞 key、规则引擎兜底不丢需求也不掺无关功能 |
 
 ## 八、实测记录
@@ -232,7 +234,7 @@ python -m unittest discover -s tests -p "test_*.py"      # 65 条，约 5 秒，
 - **评审是启发式 + rubric**：没有 AST、覆盖率分析，只能判「规格是否可施工」，判不了「代码写得好不好」（那是作业2 的事）。
 - **真实模型有方差**：同一份输入两次 live 跑出的分数与任务数不会完全一致（实测首轮 0.04-0.39、收敛 0.93-0.99）。要可复现就用 `--mode offline`；答辩讲结论时以当次 `run-summary.json` 为准，不要背上一次的数字。
 - **范围外任务可能漏检**：设计里模型偶尔会加「操作日志」「二次确认」这类需求外任务，程序会以 `E-TASK-ORPHAN`(major) 点名；但「无前置 + 有人依赖」的根任务被当作基础设施放行，个别加戏仍可能漏标——作业2 可按 `requirement_refs` 为空过滤掉。
-- **原始需求逐条溯源没做成硬校验**：试过用文本包含度把每条口语需求对上需求条目，实测区分度太差（该对的只有 0.27，漏掉的反而 0.54），会造假阻塞，因此只保留「需求条数 ≥ 功能点数」这条硬检查，逐条漏项靠评审的 `open_for_human` 与人看。
+- **原始需求溯源是标注、不是硬校验**：`requirement-spec.trace.json` 用「分句字面覆盖 + 整段相似度取大」给每条口语需求找落点（实测两份样例 14 条全部落地、无假阳性；纯整段相似度只有 0.11–0.22，区分度不够），落不上的记 `null` 并写进 md；它不影响需求条数判定——漏标一条就让整条流水线失败，代价比漏标本身大。
 
 ## 十二、变更记录
 
@@ -241,3 +243,6 @@ python -m unittest discover -s tests -p "test_*.py"      # 65 条，约 5 秒，
   `pipeline` 拆出 `_execute` 让文件入口与内存入口共用一条流水线；`events` 支持订阅回调（SSE 用，订阅方出错不影响流水线）；
   `config` 的 overrides 对子字典改为合并（原来传 `{"llm": {...}}` 会把 `api_key` 冲掉）；Web 入口失败时也落中断事件；
   规则引擎补通用兜底（主题不在目录内也能跑，不丢需求、不掺无关功能），需求条数下限随输入条数自适应。测试 43 → 65 条。
+- 2026-12-10（验收与溯源）：需求验收加程序校验（必须含 GIVEN/WHEN/THEN 三段、不许「该需求/上述行为/已实现」这类回指空话，blocker 触发一次返工），
+  提示词同步写明规则，规则引擎兜底验收改成可判定的两条；新增 `requirement-spec.trace.json`（每条原始需求落到哪条需求/约束/非目标，
+  md 末尾附溯源表，`run-summary.requirement.uncovered` 计数）。测试 65 → 73 条。

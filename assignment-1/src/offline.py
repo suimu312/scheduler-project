@@ -179,8 +179,10 @@ def _fallback_features(raw_input: Dict[str, Any], limit: int = 8) -> List[Dict[s
             "source_line": str(line),
             "ears": f"WHEN 用户触发「{title}」, THE SYSTEM SHALL {str(line).strip().rstrip('。')}",
             "acceptance": [
-                f"GIVEN 「{title}」已实现, WHEN 按原始需求「{str(line).strip()}」给出的场景操作, "
-                f"THEN 系统返回明确成功或失败结果，且该结果能在查询中复核",
+                f"GIVEN 「{title}」入口可访问, WHEN 按原始需求「{str(line).strip()}」走一遍主路径, "
+                f"THEN 返回成功结果且能在列表中查到这一次记录",
+                f"GIVEN 必填项缺失或输入非法, WHEN 再次提交「{title}」, "
+                f"THEN 拒绝保存并指出具体缺哪一项",
             ],
             "task": (f"实现「{title}」",
                      f"按原始需求「{str(line).strip()}」实现该功能，含正常路径与非法输入处理",

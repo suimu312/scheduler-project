@@ -180,7 +180,9 @@ class LlmPlanner:
               "4. requirements 不少于 3 条，按 R1、R2… 编号；\n"
               "5. 一条功能点写一条需求，需求条数与功能点数对齐；约束（如「旧电脑能跑」）写进 "
               "constraints，不要包装成需求条目；\n"
-              "6. 每条需求的 acceptance 写 1-2 条即可，必须能被执行或检验。\n\n"
+              "6. 每条需求的 acceptance 写 1-2 条即可，必须能被执行或检验；**验收会被程序校验**：\n"
+              "   每条必须同时含 GIVEN / WHEN / THEN 三段，且不能出现「该需求」「上述行为」「相关操作」"
+              "「该功能」「已实现」这类回指或空话——写不具体就等着返工；\n\n"
             "【输出 JSON】\n"
             '{"spec_id": "REQ-001", "title": "...", "goal": "...", "background": "两句话说明怎么来的",\n'
             ' "requirements": [{"id": "R1", "title": "短名", "ears": "WHEN ..., THE SYSTEM SHALL ...",\n'
