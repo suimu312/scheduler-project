@@ -1,12 +1,14 @@
 {
-  "run_id": "a1-20261210-170503-873a00",
+  "run_id": "a1-20261210-172709-44e7f8",
   "mode": "live",
   "model": "qwen-max",
   "input": "lab-equipment.json",
   "title": "实验室设备借用登记",
-  "started": "2026-12-10T17:05:03+08:00",
-  "finished": "2026-12-10T17:07:47+08:00",
-  "duration_s": 163.97,
+  "started": "2026-12-10T17:27:09+08:00",
+  "finished": "2026-12-10T17:30:31+08:00",
+  "duration_s": 202.71,
+  "status": "finished",
+  "stopped_at": null,
   "config": {
     "consistency_threshold": 0.6,
     "features_floor": 0.6,
@@ -28,26 +30,27 @@
   "convergence": {
     "status": "converged",
     "rounds_used": 2,
-    "final_score": 0.9791,
+    "final_score": 0.9285,
     "threshold": 0.6,
-    "open_disputes": 2
+    "open_disputes": 4
   },
   "requirement": {
     "spec_id": "REQ-001",
     "count": 5,
     "acceptance_count": 5,
-    "open_items": 3,
+    "open_items": 8,
     "uncovered": 1
   },
   "design": {
     "spec_id": "SPEC-001",
-    "tasks": 7,
-    "waves": 4,
+    "tasks": 8,
+    "waves": 5,
     "critical_path": [
       "T1",
+      "T2",
       "T4",
-      "T6",
-      "T7"
+      "T7",
+      "T8"
     ],
     "critical_path_points": 10,
     "coverage": 5,
@@ -58,16 +61,39 @@
     "score": 8.0,
     "rounds": 1
   },
+  "gates": {
+    "total": 4,
+    "approved": 3,
+    "open": 1,
+    "rejected": 0,
+    "by_human": 0
+  },
+  "artifact_chain": {
+    "proposal": [],
+    "discussion": [
+      "proposal.v1"
+    ],
+    "requirement": [
+      "proposal.v1",
+      "discussion.v1"
+    ],
+    "design": [
+      "requirement.v1"
+    ],
+    "review": [
+      "design.v1"
+    ]
+  },
   "llm": {
     "mode": "live",
     "model": "qwen-max",
     "calls": 10,
     "ok": 10,
     "fail": 0,
-    "prompt_tokens": 13306,
-    "completion_tokens": 7132,
-    "total_tokens": 20438,
-    "seconds": 163.7,
+    "prompt_tokens": 14206,
+    "completion_tokens": 7231,
+    "total_tokens": 21437,
+    "seconds": 202.31,
     "last_error": ""
   },
   "artifacts": [
@@ -76,6 +102,8 @@
     "design-spec.trace.json",
     "discussion-history.json",
     "events.jsonl",
+    "gates.json",
+    "gates.md",
     "requirement-spec.json",
     "requirement-spec.md",
     "requirement-spec.trace.json",
