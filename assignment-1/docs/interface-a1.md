@@ -185,6 +185,10 @@ art = runner.load_artifacts(summary["out_dir"])
 
 `run_mode="live"` 且失败时，`events.jsonl` 里已有一条 `action="运行中断"`，页面可以据此标红。
 
+**超时是硬上限，不会无限等**：单次调用最多 `llm.timeout_s`（默认 120 秒，可在 `overrides` 或 `config.json` 里改），
+到点抛 `LlmError`（消息里带「超时」和环节名）。所以页面最长等 `调用次数 × timeout_s`，不会出现挂几小时的情况；
+真要更快，把 `timeout_s` 调到 60 之类，或在演示时用 `run_mode="offline"`。
+
 ---
 
 ## 九、自证「只有一条流水线」的命令

@@ -202,13 +202,20 @@ class OfflineFallbackTests(unittest.TestCase):
         self.assertTrue(all(item.get("fallback") for item in picked))
 
     def test_unknown_theme_does_not_mix_catalog_noise(self):
-        """「社团活动报名」里出现「提醒」二字，不该掺进「超期提醒」这种设备功能。"""
+        """「社团」这类输入里出现「提醒」「统计」字样，不该掺进设备类的目录条目。"""
         data = {"title": "社团", "raw_requirements":
                 ["社团能发布活动", "学生能报名", "名额满了自动候补", "活动前一天发提醒邮件"]}
-        titles = [item["title"] for item in offline._picked_features(data, 3)]
-        self.assertEqual(titles, data["raw_requirements"])
+        picked = offline._picked_features(data, 3)
+        titles = [item["title"] for item in picked]
         self.assertNotIn("超期提醒", titles)
         self.assertNotIn("借用登记", titles)
+        self.assertNotIn("月度借用报表导出", titles)
+        # 每条原始需求都要有落点：要么被某个功能点的关键词覆盖，要么补成通用功能点
+        keywords = [kw for item in picked for kw in item.get("keywords", [])]
+        sources = [item.get("source_line", "") for item in picked if item.get("fallback")]
+        for line in data["raw_requirements"]:
+            self.assertTrue(any(kw in line for kw in keywords) or line in sources,
+                            f"「{line}」没有任何落点")
 
     def test_known_theme_still_uses_catalog(self):
         """标准主题必须继续走目录条目，不能被兜底顶掉（否则 EARS 与验收质量下降）。"""

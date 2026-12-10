@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -138,6 +139,34 @@ class LlmClient:
             except Exception:  # 记账失败不能影响主流程
                 pass
 
+    def _post(self, req: urllib.request.Request) -> Dict[str, Any]:
+        with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+    def _post_with_deadline(self, req: urllib.request.Request, tag: str) -> Dict[str, Any]:
+        """把请求放进守护线程里跑，到点就返回，不再被挂住的连接拖住。
+
+        `urlopen(timeout=...)` 只管「单次 socket 操作」：代理隧道不断开、零星回点时，
+        一个请求可以挂几小时（实测挂了 2h10m 才报超时）。这里加一道墙钟硬上限：
+        到点直接抛 TimeoutError，线程自己在后台烂掉，主流程照常往下走。
+        """
+        box: Dict[str, Any] = {}
+
+        def work() -> None:
+            try:
+                box["data"] = self._post(req)
+            except BaseException as exc:  # noqa: BLE001 - 原样回传给调用线程
+                box["error"] = exc
+
+        worker = threading.Thread(target=work, name=f"llm-{tag or 'chat'}", daemon=True)
+        worker.start()
+        worker.join(self.timeout_s)
+        if worker.is_alive():
+            raise TimeoutError(f"超过 {self.timeout_s}s 未返回")
+        if "error" in box:
+            raise box["error"]
+        return box["data"]
+
     def chat_text(self, system: str, user: str, tag: str = "", attempt: int = 0) -> str:
         if not self.is_live:
             raise LlmError("offline 模式下不调用模型，请走 offline.py 的规则引擎")
@@ -164,8 +193,7 @@ class LlmClient:
         started = time.time()
         self.calls += 1
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
+            data = self._post_with_deadline(req, tag)
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", "ignore")[:400]
             self.fail += 1

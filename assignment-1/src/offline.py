@@ -105,6 +105,20 @@ FEATURE_CATALOG: List[Dict[str, Any]] = [
         ],
         "task": ("现场签到", "实现签到标记与签到时间记录，覆盖未报名拦截", "checkin"),
     },
+    {
+        # 通用条目：任何「有名单、要统计人数」的场景都成立，不绑定具体主题。
+        # 加它是为了让「报名 + 签到 + 统计人数」这类输入能凑齐 3 条精确功能点，
+        # 不必靠「把背景叙述抬成功能点」硬凑。
+        "key": "roster",
+        "title": "名单与人数统计",
+        "keywords": ["统计", "汇总", "名单", "人数", "明细"],
+        "ears": "WHEN 组织者查看名单或按条件统计人数, THE SYSTEM SHALL 逐条列出关键字段并给出总数，支持导出",
+        "acceptance": [
+            "GIVEN 已有若干条记录, WHEN 打开名单视图, THEN 逐条列出关键字段且总数与记录条数一致",
+            "GIVEN 一条记录都没有, WHEN 统计人数, THEN 返回 0 而不是报错或空白页",
+        ],
+        "task": ("名单与人数统计", "实现名单列表与人数汇总（总数 + 明细），空数据返回 0", "roster"),
+    },
 ]
 
 # 视角附加项：这些不是原始需求里有的，第一轮会变成分歧点
@@ -117,19 +131,39 @@ EXTRA_FEATURES: Dict[str, Dict[str, str]] = {
 }
 
 
+# 「这条不做」的口吻：这类原始需求不进功能点，进非目标（明说不做，比悄悄丢掉好）
+_EXCLUDED_HINTS = ("不用管", "不做", "别做", "暂不", "先不", "不考虑", "别管", "无需", "不必")
+# 「这条是真要求」的口吻：补足功能点下限时优先把它们抬成功能点，背景叙述往后排
+_NEED_MARKERS = ("要能", "能不能", "最好", "希望", "需要", "应该", "别让", "得能")
+
+
 def _raw_text(raw_input: Dict[str, Any]) -> str:
     parts = [str(raw_input.get("title") or "")]
     parts += [str(x) for x in raw_input.get("raw_requirements") or []]
     return "\n".join(parts)
 
 
+def _is_excluded(line: str) -> bool:
+    return any(hint in line for hint in _EXCLUDED_HINTS)
+
+
+def _lines(raw_input: Dict[str, Any]) -> List[str]:
+    return [str(x).strip() for x in raw_input.get("raw_requirements") or [] if str(x).strip()]
+
+
 def _pick_features(raw_input: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """按目录识别功能点，要求**至少两个不同关键词**同时命中。
+
+    单个通用词命中不能算数：社团报名里「提前提醒我一下」（说的是场地）会命中
+    「提醒」，于是掺进一条「超期提醒（设备未归还）」；「统计人数」会命中「统计」，
+    掺进「月度借用报表导出」。两条假功能一眼就看出是硬凑。
+    """
     text = _raw_text(raw_input)
     picked: List[Dict[str, Any]] = []
     for item in FEATURE_CATALOG:
-        hit = next((kw for kw in item["keywords"] if kw in text), None)
-        if hit:
-            picked.append({**item, "keyword": hit})
+        hits = [kw for kw in item["keywords"] if kw in text]
+        if len(hits) >= 2:
+            picked.append({**item, "keyword": hits[0], "hits": hits})
     return picked
 
 
@@ -154,7 +188,8 @@ def _generic_title(line: str) -> str:
     return (text[:14] or str(line).strip()[:14] or "未命名功能")
 
 
-def _fallback_features(raw_input: Dict[str, Any], limit: int = 8) -> List[Dict[str, Any]]:
+def _fallback_features(raw_input: Dict[str, Any], limit: int = 8,
+                       lines: Optional[Sequence[str]] = None) -> List[Dict[str, Any]]:
     """目录里认不出来时的通用兜底：一条原始需求 → 一个功能点。
 
     产出会被 _pick_features 的调用方合并使用，并在需求规格里标成
@@ -163,10 +198,15 @@ def _fallback_features(raw_input: Dict[str, Any], limit: int = 8) -> List[Dict[s
 
     不按条数截断到刚够用：丢需求比任务多更难解释，上限只防御性设 8 条
     （再多作业2 的 12 任务上限也装不下，多出来的会列进未决项）。
+
+    lines 给了就只处理这几条（用于「目录已覆盖一部分、剩下几条要兜底」）。
     """
     out: List[Dict[str, Any]] = []
     seen: set[str] = set()
-    for i, line in enumerate(raw_input.get("raw_requirements") or [], start=1):
+    pool = [str(x).strip() for x in lines] if lines is not None else _lines(raw_input)
+    for i, line in enumerate(pool, start=1):
+        if not line or _is_excluded(line):
+            continue
         title = _generic_title(line)
         if title in seen:
             continue
@@ -194,28 +234,49 @@ def _fallback_features(raw_input: Dict[str, Any], limit: int = 8) -> List[Dict[s
 
 
 def _picked_features(raw_input: Dict[str, Any], min_need: int) -> List[Dict[str, Any]]:
-    """先按目录识别；不够 min_need 条就说明目录没覆盖住这个主题，改用原始需求兜底。
+    """目录识别为主干，剩下的原始需求用通用兜底补上，明确不做的进非目标。
 
-    两个要点：
+    三个要点：
     1. 兜底时**不**在凑够 min_need 就停——那样后面的原始需求会静默消失
        （曾把「打烊后能看当天卖了多少」整条丢掉）。
-    2. 目录覆盖不足时，那些零散命中的目录条目也一并放弃。否则「社团活动报名」
-       因为句子里出现「提醒」二字，会掺进一条「超期提醒」——主题对不上，
-       演示时一眼就看出是硬凑的。
+    2. 目录只认出一部分时，不再整块放弃：目录命中留下，没被关键词覆盖到的原始需求
+       补成通用功能点。以前是「不足 min_need 就全退回兜底」，结果社团报名这类
+       明明有「报名/签到」两条精确条目的输入，被换成一堆口语标题。
+    3. 目录已覆盖住主题、只是条数不到 min_need 时（社团报名只剩报名+签到），
+       按「要求口吻优先、句子更长优先」把被覆盖的行抬成通用功能点补到下限——
+       宁可多一条粗糙的功能点，也不要因为只有 2 条把整条链卡在结构校验上。
     """
-    picked = _pick_features(raw_input)
-    if len(picked) >= min_need:
-        return picked
+    lines = _lines(raw_input)
+    usable = [l for l in lines if not _is_excluded(l)]
     # 输入条数本身就少于下限时，别要求「至少 3 条」——那只能靠编
-    min_need = min(min_need, max(1, len(raw_input.get("raw_requirements") or [])))
-    if len(picked) >= min_need:
+    need = min(min_need, max(1, len(usable)))
+
+    picked = _pick_features(raw_input)
+    if len(picked) >= need:
         return picked
-    fallback = _fallback_features(raw_input)
-    if len(fallback) >= min_need:
-        return fallback
-    # 原始需求本身就不足 min_need 条（病态输入）：兜底 + 目录命中混着用，别空着
-    have = {item["title"] for item in fallback}
-    return fallback + [item for item in picked if item["title"] not in have]
+
+    keywords = [kw for item in picked for kw in item["keywords"]]
+    uncovered = [l for l in usable if not any(kw in l for kw in keywords)]
+    feats = picked + _fallback_features(raw_input, lines=uncovered)
+    if len(feats) >= need:
+        return feats
+
+    # 还不够：把已被目录覆盖的行按「像不像一条真要求」排序，逐条抬成通用功能点
+    have = {item["title"] for item in feats}
+    ordered = sorted(usable, key=lambda l: (0 if any(m in l for m in _NEED_MARKERS) else 1, -len(l)))
+    for line in ordered:
+        if len(feats) >= need:
+            break
+        one = _fallback_features(raw_input, lines=[line])
+        if one and one[0]["title"] not in have:
+            feats.append(one[0])
+            have.add(one[0]["title"])
+    return feats
+
+
+def _excluded_lines(raw_input: Dict[str, Any]) -> List[str]:
+    """原始需求里明确说「不做」的那几条——它们要进非目标，不能当功能点。"""
+    return [line for line in _lines(raw_input) if _is_excluded(line)]
 
 
 
@@ -263,6 +324,8 @@ class OfflinePlanner:
                           ctx: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
         picked = _picked_features(raw_input, int(self.cfg.get("min_requirements", 3)))
         constraints = _constraints(raw_input)
+        # 原始需求里明说「不用管/先不做」的，进非目标——这样溯源表上它也有交代
+        blocked = [f"原始需求明确不做：{line}" for line in _excluded_lines(raw_input)]
         title = str(raw_input.get("title") or "未命名项目")
         round_no = int((ctx or {}).get("round") or 1)
 
@@ -287,7 +350,7 @@ class OfflinePlanner:
                 "goal": goal,
                 "features": features,
                 "constraints": constraints + [c for c in extra_constraints],
-                "non_goals": list(extra_non_goals),
+                "non_goals": list(extra_non_goals) + blocked,
                 "acceptance": _acceptance_for(feats, extra_acceptance),
                 "open_questions": [],
             }
