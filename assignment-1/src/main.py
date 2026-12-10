@@ -6,7 +6,7 @@
     # 真实模型（.env 里配 LLM_API_KEY）
     python assignment-1/src/main.py --input assignment-1/samples/inputs/lab-equipment.json
 
-    # 不联网（规则引擎，产物标 mode=offline）
+    # 不联网（规则引擎，产物标 mode=offline；不带 --out 时自动写 runs/offline-<时间>）
     python assignment-1/src/main.py --mode offline
 
     # 换阈值 / 换轮数，验证「达标提前收敛」和「多轮才收敛」两种路径
@@ -19,6 +19,7 @@ import argparse
 import json
 import pathlib
 import sys
+import time
 
 SRC_DIR = pathlib.Path(__file__).resolve().parent
 if str(SRC_DIR) not in sys.path:
@@ -41,7 +42,8 @@ def build_parser() -> argparse.ArgumentParser:
         description="作业1：零散需求 → 多轮讨论收敛 → 需求规格 → 设计规格 → 评审")
     parser.add_argument("--input", default=str(DEFAULT_INPUT),
                         help="零散需求 JSON（默认 samples/inputs/lab-equipment.json）")
-    parser.add_argument("--out", default=str(DEFAULT_OUT), help="产物目录（默认 assignment-1/outputs）")
+    parser.add_argument("--out", default=None,
+                        help="产物目录（默认 live 写 assignment-1/outputs，offline 写 assignment-1/runs/offline-<时间>）")
     parser.add_argument("--config", default=None, help="配置文件，默认 assignment-1/config.json")
     parser.add_argument("--mode", choices=("live", "offline"), default=None,
                         help="live=真实调模型，offline=规则引擎（不联网）")
@@ -53,6 +55,22 @@ def build_parser() -> argparse.ArgumentParser:
                         help="保留已有 events.jsonl 追加写（默认本次运行重新开始）")
     parser.add_argument("--quiet", action="store_true", help="只输出最终摘要")
     return parser
+
+
+def resolve_out_dir(raw_out: str | None, mode: str) -> tuple[pathlib.Path, str]:
+    """`--out` 没给时该写哪儿：live 写 outputs/，offline 另开 runs/offline-<时间>。
+
+    outputs/ 是入库的那一次真实 live 运行（答辩看的就是它）。以前 --out 默认就是
+    outputs/，谁顺手跑一条 `--mode offline` 就把证据覆盖成 offline 产物，且不可逆。
+    所以没显式指定时，offline 一律另开目录，不碰 outputs/。
+    """
+    if raw_out:
+        return pathlib.Path(raw_out), ""
+    if mode == "live":
+        return DEFAULT_OUT, ""
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    out = ASSIGNMENT_DIR / "runs" / f"offline-{stamp}"
+    return out, f"offline 且未指定 --out，产物写到 {out}（不动 outputs/ 里的 live 证据）"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -72,7 +90,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[错误] 读取配置失败：{exc}", file=sys.stderr)
         return 2
 
-    out_dir = pathlib.Path(args.out)
+    out_dir, out_note = resolve_out_dir(args.out, cfg["run_mode"])
     out_dir.mkdir(parents=True, exist_ok=True)
 
     title = ""
@@ -115,6 +133,8 @@ def main(argv: list[str] | None = None) -> int:
     print("作业1  零散需求 → 需求规格 → 设计规格")
     print(f"运行编号：{run_id}")
     print(f"参数：{config_mod.describe(cfg)}")
+    if out_note:
+        print(f"提示：{out_note}")
     print("=" * 72)
 
     try:

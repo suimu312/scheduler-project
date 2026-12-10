@@ -3,6 +3,7 @@
 > 本目录**自成一体**：不读作业2、作业3 的任何代码，一条命令从零散需求跑到 `design-spec.json`。
 > 详细边界见 [../docs/规范文档.md](../docs/规范文档.md) 第 3 节，交接字段见 [../docs/contract.md](../docs/contract.md)。
 > Web 接线看 [`docs/interface-a1.md`](docs/interface-a1.md)（函数签名、事件字段、产物取数表都在这）。
+> 答辩演示照着 [`docs/demo.md`](docs/demo.md) 走：每个场景敲哪条命令、说什么、被问什么、断网怎么救。
 
 ## 一、这组做的是什么
 
@@ -52,14 +53,14 @@ python assignment-1/src/main.py \
   --out assignment-1/outputs
 
 # 2) 不联网（规则引擎，产物标 mode=offline，不花 token）
-python assignment-1/src/main.py --mode offline
+python assignment-1/src/main.py --mode offline --out assignment-1/runs/offline
 
 # 3) 用第二份样例证明「换输入也能跑」
 python assignment-1/src/main.py --mode offline \
   --input assignment-1/samples/inputs/club-signup.json --out runs/club
 
 # 4) 抬阈值，看「多轮也收敛不了」时是怎么如实交人的
-python assignment-1/src/main.py --threshold 0.9 --max-rounds 4
+python assignment-1/src/main.py --threshold 0.9 --max-rounds 4 --out assignment-1/runs/strict
 
 # 5) 内存入口（等于 Web 点「开始运行」，产物默认写 runs/web/<run_id>/）
 python -c "
@@ -73,7 +74,8 @@ python assignment-1/run_web.py --no-open
 ```
 
 **产物目录的规矩**：`outputs/` 只放入库的 live 运行（评的时候看这个），`runs/` 放演示与试验（已在 `.gitignore`）。
-Web 入口默认写 `runs/web/<run_id>/`，不会覆盖 `outputs/`。
+Web 入口默认写 `runs/web/<run_id>/`；命令行不给 `--out` 且用 `offline` 时自动写 `runs/offline-<时间>/`——
+两者都不会覆盖 `outputs/`。这条是硬约束：一份 20 秒的 offline 产物把唯一一次 live 证据冲掉，是不可逆的。
 
 常用参数（都可在 `config.json` 里改，命令行优先级更高）：
 
@@ -168,7 +170,7 @@ Web 入口默认写 `runs/web/<run_id>/`，不会覆盖 `outputs/`。
 
 ```bash
 cd assignment-1
-python -m unittest discover -s tests -p "test_*.py"      # 91 条，约 3 秒，全程离线
+python -m unittest discover -s tests -p "test_*.py"      # 95 条，约 4 秒，全程离线
 ```
 
 | 用例文件 | 覆盖 |
@@ -184,6 +186,7 @@ python -m unittest discover -s tests -p "test_*.py"      # 91 条，约 3 秒，
 | `test_render.py` | md 渲染降级（字段缺一半不报错）、产出是表格不是列表 |
 | `test_convergence_core.py` | core 强制进每个方案、轮数用尽返回 unconverged、分歧编号接着账本 D 号、三个方案一致时不报单点分歧 |
 | `test_web.py` | Web 入口：首页可访问、空输入给 400+人话、跑一遍产物落 `runs/web/` 且四块取数字段齐、缺文件 404 不崩 |
+| `test_main.py` | 默认产物目录：不给 `--out` 时 live 写 `outputs/`、offline 写 `runs/offline-<时间>/`（不许覆盖 live 证据）；显式给 `--out` 一律照办 |
 | `test_runner.py` | 内存入口与文件入口产物一致、事件可订阅且与文件逐条相等、订阅方崩溃不影响流水线、Web 产物不写 `outputs/`、失败时落中断事件、overrides 子字典合并不吞 key、规则引擎兜底不丢需求也不掺无关功能 |
 
 ## 七、实测记录
@@ -192,7 +195,7 @@ python -m unittest discover -s tests -p "test_*.py"      # 91 条，约 3 秒，
 
 | 收敛 | 需求 | 设计 | 评审 | 调用 | 耗时 |
 |---|---|---|---|---|---|
-| 2 轮，0.39 → **0.98**，converged（未决分歧 2 条） | 5 条 / 5 条验收 / 未决项 3 条 / 原始需求 8 条落地 7 条 | 7 任务 / 4 并行波次 / 覆盖 **5-5** / 关键路径 T1→T4→T6→T7（10 点） | `passed_with_warnings` 8.0（2 条 major） | 10 次 / 20,438 tokens | 164s |
+| 2 轮，0.39 → **0.98**，converged（未决分歧 2 条） | 5 条 / 5 条验收 / 未决项 3 条 / 原始需求 8 条落地 7 条 | 7 任务 / 4 并行波次 / 覆盖 **5-5** / 关键路径 T1→T4→T6→T7（10 点） | `passed_with_warnings` 8.0（1 major + 1 minor，无 blocker） | 10 次 / 20,438 tokens | 164s |
 
 > **为什么「收敛了」还有 2 条未决分歧**：收敛判据是「两两一致性均值 ≥ 0.6」，含义是**大方向谈拢了**，不是全票通过。
 > 这次留下的是同一条意思在两个方面各记了一笔：D7（`constraints`，S1+S3）说「应考虑未来可能增加的安全性要求，比如多因素认证」，
@@ -226,7 +229,7 @@ python -m unittest discover -s tests -p "test_*.py"      # 91 条，约 3 秒，
 > 坑记录（实测踩到的，都已修）：
 > ① 第一版 live 4 轮不收敛、得分 0.04-0.40。原因一：相似度用纯二元组 Jaccard，模型把「月报导出」写成「月度借用报表导出」就判成两件事 → 改为单字层 + 二元组层各取 (Jaccard+包含度)/2 再平均；
 > ② 原因二：第二轮起仍让三个视角各写一份完整方案，没有共同底稿，永远对不上 → 加主持人蒸馏合并稿，三视角改为 review 合并稿（改完从 4 轮不收敛变成 2 轮 0.9x）；
-> ③ 评审模型把「R3 没写清用短信还是邮件」标成 blocker，把一份覆盖 5/5 的设计刷成 `needs_human` → 阻塞理由必须能被程序事实核对，核对不上就降级为 major 并写进 `open_for_human`（本次 live 就复现了一次：R3 被标 blocker，核对后降级，最终 `passed_with_warnings`）；
+> ③ 评审模型把「R3 没写清用短信还是邮件」标成 blocker，把一份覆盖 5/5 的设计刷成 `needs_human` → 阻塞理由必须能被程序事实核对，核对不上就降级为 major 并写进 `open_for_human`（`7f5686c` 那次 live 就复现过：R3 被标 blocker，核对后降级为 major 并进了 `open_for_human`；当前这一份没有 blocker）；
 > ④ 收敛到 0.99 但需求只写 3 条（漏了审批与导出）→ 程序增加「需求条数不得少于收敛方案的功能点数」，并让主持人在合并时逐条对照原始需求自查。
 > ⑤ live 复跑时一次模型调用挂了 **2 小时 10 分**才报超时：`urlopen(timeout=120)` 只管单次 socket 操作，代理隧道不断开就一直拖着。改成把请求放进守护线程、按墙钟到点返回（`src/llm.py` 的 `_post_with_deadline`），并加一条「连接挂 5 秒、防火墙 0.3 秒」的回归测试。教训：**「配置了超时」不等于「会按时返回」**。
 > ⑥ 社团样例的需求里冒出「超期提醒（设备未归还）」「月度借用报表导出」：`_pick_features` 单关键词命中即采纳，「提前提醒我一下」（场地）撞上「提醒」、「统计人数」撞上「统计」。改为至少两个不同关键词命中，并补一条通用目录条目「名单与人数统计」，社团样例才不用靠背景叙述硬凑功能点。
