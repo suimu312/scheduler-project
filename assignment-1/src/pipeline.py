@@ -28,6 +28,7 @@ from typing import Any, Dict, List
 
 import design as design_mod
 import discuss
+import render
 import requirement as requirement_mod
 import review as review_mod
 
@@ -170,7 +171,7 @@ def _execute(raw_input: Dict[str, Any], input_name: str, out_dir: str,
     contract = design_mod.to_contract(final_spec)
     _write_json(out / "design-spec.json", contract)
     _write_json(out / "design-spec.trace.json", final_spec)
-    _write(out / "design-spec.md", design_mod.to_markdown(final_spec, req_spec))
+    _write(out / "design-spec.md", render.render_design(final_spec, req_spec))
     _write_json(out / "requirement-spec.json", req_spec)
     _write_json(out / "requirement-spec.trace.json", {
         "spec_id": req_spec["spec_id"],
@@ -179,7 +180,7 @@ def _execute(raw_input: Dict[str, Any], input_name: str, out_dir: str,
         "traceability": trace,
         "uncovered": uncovered,
     })
-    _write(out / "requirement-spec.md", requirement_mod.to_markdown(req_spec, trace))
+    _write(out / "requirement-spec.md", render.render_requirement(req_spec, trace))
     _write_json(out / "discussion-history.json", {
         "status": talk["status"],
         "config": talk["config"],
