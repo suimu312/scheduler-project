@@ -249,7 +249,13 @@ function renderConsistency(history, convergence) {
     </div>`).join('');
   const ledger = arr(obj(state).ledger);
   html += `<div class="round-card"><div class="round-head"><h4>分歧账本</h4><span class="badge info">${ledger.length} 条</span></div>
-    ${ledger.length ? '<ul class="goal-list">' + ledger.map((item) => `<li>${esc(obj(item).description || obj(item).detail || JSON.stringify(item))}</li>`).join('') + '</ul>' : '<div class="subtle">无未决分歧。</div>'}</div>`;
+    ${ledger.length ? '<ul class="goal-list">' + ledger.map((item) => {
+      const row = obj(item);
+      const owners = arr(row.holders).join('、') || '—';
+      const missing = arr(row.missing_in).join('、') || '—';
+      return `<li>${esc(row.topic || row.description || row.detail || '（无标题）')}
+        <span class="subtle">（提出：${esc(owners)}；缺失：${esc(missing)}；状态：${esc(row.status || '—')}）</span></li>`;
+    }).join('') + '</ul>' : '<div class="subtle">无未决分歧。</div>'}</div>`;
   $('panel-consistency').innerHTML = html;
 }
 
