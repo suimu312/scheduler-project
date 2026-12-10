@@ -19,6 +19,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional, Sequence
 
 import consistency
+import convergence_core
 from schemas import FACET_LABEL, FACETS, facet_lists
 from textsim import cluster_items, similarity
 
@@ -178,6 +179,16 @@ def run_discussion(planner: Any, raw_input: Dict[str, Any], cfg: Dict[str, Any],
         if round_no >= limit:
             status = "unconverged"
             chosen = solutions[consistency.centroid(solutions, cfg)]
+            # 轮数用尽不静默成功：只被 1 个方案选中的功能点也要留成未决分歧。
+            minority = convergence_core.minority_features(
+                [s for entry in rounds for s in entry["solutions"]])
+            known = {d["id"] for d in ledger}
+            for item in minority:
+                if item["id"] not in known:
+                    ledger.append(item)
+                    known.add(item["id"])
+            opened = [d["id"] for d in ledger if d.get("status") == "open"]
+            rounds[-1]["open_disputes"] = opened
             events.log("convergence", "judge", "判定未收敛",
                        f"已到最大轮数 {limit}，一致性仍只有 {score['mean']:.2f}；"
                        f"输出最中间方案 {chosen['solution_id']}，未决分歧 "

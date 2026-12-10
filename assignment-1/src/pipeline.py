@@ -131,13 +131,15 @@ def _execute(raw_input: Dict[str, Any], input_name: str, out_dir: str,
     req_spec = requirement_mod.build_requirement_spec(
         planner, talk["final_solution"], raw_input, talk["ledger"],
         talk["status"], cfg, events)
-    if talk["status"] == "unconverged" and not req_spec["open_items"]:
-        # 分歧都谈完了但分数仍没到阈值，也必须写清为什么交给人工
-        req_spec["open_items"].append(
+    if talk["status"] == "unconverged":
+        # 分数没到阈值就必须写清为什么交给人工，且放在未决项第一条；
+        # 后面即使还有单点功能点分歧，也不能把这条结论埋掉。
+        note = (
             f"未收敛：{len(talk['rounds'])} 轮后一致性 "
             f"{(talk['final_consistency'] or {}).get('mean')} 仍未达到配置阈值 "
-            f"{cfg['consistency_threshold']}，分歧账本已关闭，差异在表述层面；"
-            f"需人工确认是否接受当前口径")
+            f"{cfg['consistency_threshold']}，需人工确认是否接受当前口径")
+        req_spec["open_items"] = [note] + [
+            item for item in req_spec["open_items"] if not str(item).startswith("未收敛：")]
     say(f"[需求] {len(req_spec['requirements'])} 条需求，"
         f"{sum(len(r['acceptance']) for r in req_spec['requirements'])} 条验收，"
         f"未决项 {len(req_spec['open_items'])} 条")
