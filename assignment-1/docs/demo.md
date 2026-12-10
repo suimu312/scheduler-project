@@ -1,11 +1,11 @@
 # 作业1 答辩 demo 脚本
 
-> 用法：照着念、照着敲。所有数字都来自 `assignment-1/outputs/`（当前 `72bdae5` 那次 live 运行），
-> 换代码重跑过就先执行下面这段刷新，**别背旧数字**。
+> 用法：照着念、照着敲。所有数字都来自 `assignment-1/outputs/`（入库的那次 live 运行，
+> `run-summary.json` 的 run_id 是 `a1-20261210-170503-873a00`）。重跑过 live 就先执行下面这段刷新，**别背旧数字**。
 
 ```bash
 cd <仓库根目录>
-python assignment-1/src/main.py --mode offline --out /tmp/refresh >/dev/null 2>&1  # 只为确认代码能跑，产物丢 /tmp
+python assignment-1/src/main.py --mode offline --out assignment-1/runs/refresh >/dev/null 2>&1  # 只为确认代码能跑
 python -c "
 import json; s=json.load(open('assignment-1/outputs/run-summary.json')); r=json.load(open('assignment-1/outputs/review-report.json'))
 print(s['convergence'], s['requirement'], s['design'], r['verdict'], r['final_score'], s['llm']['calls'], s['duration_s'])
@@ -63,7 +63,7 @@ python assignment-1/src/main.py --mode offline --out assignment-1/runs/demo
 **说这三句**：
 
 1. 「输入是 8 条大白话，比如『现在借设备全靠群里喊一声，谁借走了根本查不到』。」
-2. 「输出 10 个文件：四份给人看（两份 md）、四份给作业2 和作业3 用，外加事件流和运行摘要。」
+2. 「输出 10 个文件：两份 md 给人看，`design-spec.json` / `requirement-spec.json` / trace 版给作业2 和作业3，其余是账本、评审、事件流、运行摘要。」
 3. 「这是不联网的规则引擎跑的，0.24 秒、0 token——**同一套校验、同一套产物格式**，只是不调模型。」
 
 > 为什么先跑 offline：① 快，② 万一现场网络不行，观众已经看过「能跑」，
@@ -144,8 +144,8 @@ python assignment-1/src/main.py --mode offline \
   --input assignment-1/samples/inputs/club-signup.json --out assignment-1/runs/club
 ```
 
-**说**：「换成『社团活动报名』，规则引擎没有这个主题的模板，走通用兜底：
-3 条需求（活动报名 / 现场签到 / 名单人数统计）、6 个任务、覆盖 3/3。」
+**说**：「换成『社团活动报名』，规则引擎的功能目录只认出 3 条（活动报名 / 现场签到 / 名单人数统计），
+全部对题；6 个任务、覆盖 3/3。**换个主题不用改代码**。」
 
 > 补一句（诚实且显专业）：「这条也修过一个 bug——早期版本只要撞上一个关键词就算命中，
 > 『提前**提醒**我一下』（说的是场地）被认成『超期提醒』，需求书里冒出借还设备的条目。
