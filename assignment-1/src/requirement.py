@@ -67,24 +67,34 @@ def _clauses(text: str) -> List[str]:
     return out
 
 
-def _coverage(needle: str, haystack: str) -> float:
-    """needle 里的字有多大比例在 haystack 里出现过（0-1，可复算）。"""
+def _coverage(needle: str, haystack: str, min_overlap: int) -> float:
+    """needle 里的字有多大比例在 haystack 里出现过（0-1，可复算）。
+
+    min_overlap 是绝对重叠下限：不设它，「设备」两字就能对上任何句子，
+    标题级 1.0 全落在同一条需求上（实测 5 条原始需求全被划给 R1）。
+    """
     chars = {c for c in needle if c.strip() and c not in _TRACE_PUNCT}
-    if len(chars) < 3:
+    if len(chars) < min_overlap:
         return 0.0
-    return sum(1 for c in chars if c in haystack) / len(chars)
+    overlap = sum(1 for c in chars if c in haystack)
+    if overlap < min_overlap:
+        return 0.0
+    return overlap / len(chars)
 
 
-def _trace_score(target: str, line: str) -> tuple:
+def _trace_score(title: str, target: str, line: str) -> tuple:
     """字面命中为主、整段相似度为辅，返回 (得分, 依据)。
 
     零散需求是口语长句、需求条目是书面短句，纯相似度会被长度稀释
     （实测 8 条原始需求全部落在 0.11–0.22，全都判成「未落地」）。
-    所以先按分句比字面，再退回整段相似度。
+    所以：标题按 2 字重叠算（标题短，允许更松），需求正文与约束/非目标按分句 3 字重叠算
+    （分句短，不设门槛就会被「设备名称」这种四字短语骗到）。
     """
     best_clause = 0.0
+    if title:
+        best_clause = max(best_clause, _coverage(title, line, 2))
     for clause in _clauses(target):
-        best_clause = max(best_clause, _coverage(clause, line))
+        best_clause = max(best_clause, _coverage(clause, line, 3))
     sim = similarity(line, target)
     if best_clause >= sim:
         return round(best_clause, 3), "字面"
@@ -100,19 +110,19 @@ def trace_requirements(spec: Dict[str, Any], raw_input: Dict[str, Any],
     """
     targets: List[tuple] = []
     for item in spec.get("requirements", []):
-        targets.append((item.get("id", "?"),
+        targets.append((item.get("id", "?"), str(item.get("title", "")),
                         f"{item.get('title', '')} {item.get('ears', '')}"))
     for i, text in enumerate(spec.get("constraints") or []):
-        targets.append((f"constraints[{i}]", str(text)))
+        targets.append((f"constraints[{i}]", "", str(text)))
     for i, text in enumerate(spec.get("non_goals") or []):
-        targets.append((f"non_goals[{i}]", str(text)))
+        targets.append((f"non_goals[{i}]", "", str(text)))
 
     trace: List[Dict[str, Any]] = []
     for line in raw_input.get("raw_requirements") or []:
         text = str(line)
         best_id, best_score, best_by = None, 0.0, ""
-        for tid, target in targets:
-            score, by = _trace_score(target, text)
+        for tid, title, target in targets:
+            score, by = _trace_score(title, target, text)
             if score > best_score:
                 best_id, best_score, best_by = tid, score, by
         landed = best_id if best_score >= threshold else None

@@ -190,7 +190,10 @@ python -m unittest discover -s tests -p "test_*.py"      # 73 条，约 5 秒，
 
 ## 八、实测记录
 
-**live（qwen-max，百炼 compatible-mode；`outputs/` 里就是这一份，2026-12-10 11:57 跑，代码即当前 HEAD）**
+**live（qwen-max，百炼 compatible-mode；`outputs/` 里就是这一份，2026-12-10 11:57 跑，对应 commit `7f5686c`）**
+
+> 之后补的「验收可判定」与「原始需求溯源」不改变已有字段：`requirement-spec.trace.json` 在两份 offline 实测里都已产出（见下），
+> live 复跑因本机网络（代理 502 / 连接挂起）两次中断，联网后重跑即补上——中断本身也落了 `运行中断` 事件，能当错误处理的例子。
 
 | 收敛 | 需求 | 设计 | 评审 | 调用 | 耗时 |
 |---|---|---|---|---|---|
