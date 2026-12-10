@@ -77,6 +77,9 @@ import sys; sys.path.insert(0,'assignment-1/src'); import runner
 print(runner.run_from_dict({'title':'点单','raw_requirements':['扫码点单','后厨看单']},
                            overrides={'run_mode':'offline'})['review'])
 "
+
+# 6) 可视化界面（端口被占用自动顺延；--no-open 不弹浏览器）
+python assignment-1/run_web.py --no-open
 ```
 
 **产物目录的规矩**：`outputs/` 只放入库的 live 运行（评的时候看这个），`runs/` 放演示与试验（已在 `.gitignore`）。
@@ -175,7 +178,7 @@ Web 入口默认写 `runs/web/<run_id>/`，不会覆盖 `outputs/`。
 
 ```bash
 cd assignment-1
-python -m unittest discover -s tests -p "test_*.py"      # 81 条，约 5 秒，全程离线
+python -m unittest discover -s tests -p "test_*.py"      # 91 条，约 3 秒，全程离线
 ```
 
 | 用例文件 | 覆盖 |
@@ -184,10 +187,13 @@ python -m unittest discover -s tests -p "test_*.py"      # 81 条，约 5 秒，
 | `test_consistency.py` | 一致性三条路径：**达标提前收敛（1 轮）/ 多轮收敛（2 轮，分歧被关闭）/ 用完轮数不收敛交人**；阈值与权重可配；功能范围硬下限 |
 | `test_design.py` | DAG：环（带环路径报错）、缺依赖、覆盖不足、缺验证、无测试任务；契约字段恰好 6 个 |
 | `test_review.py` | 一轮通过 / 驳回后改好（确实重写了一次）/ 改不好标 `needs_human` / 分数够但有 blocker 仍驳回 |
-| `test_pipeline_offline.py` | 端到端：两份样例都能跑、产物齐全、事件字段齐全、同一输入两次结果一致、抬阈值必标 unconverged |
+| `test_pipeline_offline.py` | 端到端：两份样例都能跑、产物齐全、事件字段齐全、同一输入两次结果一致、抬阈值必标 unconverged 且**不报假分歧**（未决项里不许出现「只有 Sk 支持」、账本不许混用 D/M 两套编号） |
 | `test_requirement.py` | 验收可判定（缺 GIVEN/WHEN/THEN 或缺段→blocker、回指/空话→blocker、中文三段通过）与溯源标注（落点/未落地/md 表格） |
 | `test_llm.py` | 超时硬上限（连接挂住 5 秒、防火墙 0.3 秒，调用方 0.3 秒就返回并记账）、成功调用记账与事件回调 |
 | `test_offline_picking.py` | 功能点识别：单关键词不算命中、社团样例不掺设备类条目、实验室样例仍走纯目录、明确不做的进非目标、目录只认出一条时仍补齐到下限 |
+| `test_render.py` | md 渲染降级（字段缺一半不报错）、产出是表格不是列表 |
+| `test_convergence_core.py` | core 强制进每个方案、轮数用尽返回 unconverged、分歧编号接着账本 D 号、三个方案一致时不报单点分歧 |
+| `test_web.py` | Web 入口：首页可访问、空输入给 400+人话、跑一遍产物落 `runs/web/` 且四块取数字段齐、缺文件 404 不崩 |
 | `test_runner.py` | 内存入口与文件入口产物一致、事件可订阅且与文件逐条相等、订阅方崩溃不影响流水线、Web 产物不写 `outputs/`、失败时落中断事件、overrides 子字典合并不吞 key、规则引擎兜底不丢需求也不掺无关功能 |
 
 ## 八、实测记录
@@ -256,3 +262,12 @@ python -m unittest discover -s tests -p "test_*.py"      # 81 条，约 5 秒，
 - 2026-12-10（健壮性与识别）：模型调用加墙钟硬上限（守护线程 + `join(timeout)`，实测从 2h10m 降到按配置返回）；
   规则引擎功能点识别要求 ≥2 个关键词命中、明确「不做」的进非目标、目录只认出一部分时补齐而不是整块退回兜底；
   新增通用目录条目「名单与人数统计」；社团样例从「4 条含 2 条设备类噪声」变为「3 条全相关」。测试 73 → 81 条。
+- 2026-12-10（合并乙的部件）：`src/render.py`（md 渲染独立成模块，需求书保留溯源表并多一列「依据」）、
+  `src/convergence_core.py`（只吃 dict，不依赖 models.py）、`src/web.py` + `web/` + `run_web.py`（界面只调 `runner.run_from_dict`，
+  产物落 `runs/web/<run_id>/`，不碰 `outputs/`）。离线产物与合并前**逐字节一致**（design-spec / requirement-spec /
+  review-report / 两份 md）。测试 81 → 87 条。
+- 2026-12-10（未收敛判定修正）：末轮的单点分歧改为**只看本轮**。旧版把历轮方案摊平再算，会把上一轮三个视角已一致放弃的
+  提议重新标成「未决」——抬阈值到 0.99 时实测报出 5 条假分歧（「一键部署脚本」「手机端入口」等），而那一轮三个方案完全相同；
+  现在只报「阈值没到」一条，账本编号也改成接着已有 D 号往下发（原来新增条目另发 M 号，同一张账本两套编号）。
+  「轮数用尽」的判定改由 `convergence_core.converge` 负责（core 取本轮全体共有的功能点，对方案是无操作的，只借它的判定）。
+  新增 `test_web.py`（4 条）与两条假分歧回归用例，测试 87 → 91 条。

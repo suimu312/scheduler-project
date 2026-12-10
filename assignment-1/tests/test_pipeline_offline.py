@@ -101,6 +101,15 @@ class OfflinePipelineTest(unittest.TestCase):
             req = json.loads((out / "requirement-spec.json").read_text(encoding="utf-8"))
             self.assertTrue(req["open_items"])
             self.assertIn("未收敛", req["open_items"][0])
+            # 但只能报「阈值没到」，不能把上一轮就一致放弃的提议翻出来当未决：
+            # 那种条目长这样「XXX（功能点，只有 S2 支持）」，答辩时一问就露。
+            bogus = [x for x in req["open_items"] if "只有 S" in str(x)]
+            self.assertEqual(bogus, [], f"报了假分歧：{bogus}")
+            hist = json.loads((out / "discussion-history.json").read_text(encoding="utf-8"))
+            self.assertEqual(hist["rounds"][-1]["open_disputes"], [])
+            # 账本同一份文件里不能混用两套编号（D1 与 M1 并存）
+            ids = [d["id"] for d in hist["ledger"]]
+            self.assertEqual([i for i in ids if i.startswith("M")], [])
 
     def test_missing_input_reports_clearly(self):
         with tempfile.TemporaryDirectory() as tmp:

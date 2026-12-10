@@ -99,6 +99,30 @@ def open_disputes(ledger: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return [d for d in ledger if d.get("status") == "open"]
 
 
+def _titles(solution: Dict[str, Any]) -> List[str]:
+    return [str(f.get("title") or "").strip()
+            for f in solution.get("features") or [] if isinstance(f, dict)]
+
+
+def common_features(solutions: Sequence[Dict[str, Any]]) -> List[str]:
+    """本轮**所有**方案都有的功能点——这就是这一轮的共识核心。
+
+    按第一个方案里的顺序返回，保证同一批方案每次算出来的顺序一样。
+    """
+    if not solutions:
+        return []
+    others = [set(_titles(s)) for s in solutions[1:]]
+    return [t for t in _titles(solutions[0])
+            if t and all(t in o for o in others)]
+
+
+def next_dispute_no(ledger: Sequence[Dict[str, Any]]) -> int:
+    """账本里下一个可用的 D 编号，让新分歧接着已有 D 号往下发。"""
+    used = [int(str(d.get("id", "")).lstrip("D"))
+            for d in ledger if str(d.get("id", "")).lstrip("D").isdigit()]
+    return max(used or [0]) + 1
+
+
 def run_discussion(planner: Any, raw_input: Dict[str, Any], cfg: Dict[str, Any],
                    events: Any, max_rounds: Optional[int] = None) -> Dict[str, Any]:
     """跑完整个「生成 → 比对 → 讨论」循环，返回可落盘的完整记录。"""
@@ -178,12 +202,19 @@ def run_discussion(planner: Any, raw_input: Dict[str, Any], cfg: Dict[str, Any],
 
         if round_no >= limit:
             status = "unconverged"
-            chosen = solutions[consistency.centroid(solutions, cfg)]
-            # 轮数用尽不静默成功：只被 1 个方案选中的功能点也要留成未决分歧。
-            minority = convergence_core.minority_features(
-                [s for entry in rounds for s in entry["solutions"]])
+            # 「轮数用尽」的判定交给 convergence_core：core 取本轮全体共有的功能点，
+            # 所以它对方案功能点是无操作的，这里只借它的判定与单点分歧，
+            # 免得这套逻辑在两处各写一遍。
+            judge = convergence_core.converge(
+                solutions, common_features(solutions), round_no,
+                {**cfg, "max_rounds": limit,
+                 "dispute_id_start": next_dispute_no(ledger)})
+            chosen = judge[consistency.centroid(solutions, cfg)] if judge \
+                else solutions[consistency.centroid(solutions, cfg)]
+            # 只喂本轮方案。历轮摊平会把上一轮三个视角已一致放弃的提议
+            # 重新标成「未决」——实测抬阈值时报出 5 条假分歧，而那一轮方案其实完全相同。
             known = {d["id"] for d in ledger}
-            for item in minority:
+            for item in chosen.get("open_disputes") or []:
                 if item["id"] not in known:
                     ledger.append(item)
                     known.add(item["id"])

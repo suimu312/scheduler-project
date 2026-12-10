@@ -27,10 +27,17 @@ def _title(feature: Dict[str, Any]) -> str:
     return _text(feature.get("title") or feature.get("name"))
 
 
-def minority_features(solutions: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def minority_features(solutions: Sequence[Dict[str, Any]],
+                      id_start: int = 1) -> List[Dict[str, Any]]:
     """只被 1 个方案选中的功能点 -> 未决分歧条目。
 
     返回值和 discuss.update_ledger 的账本条目同形，能直接并进 ledger。
+    id_start 是账本里已有的最大编号 + 1：新条目接着 D 编号往下发，
+    不要让同一张账本里混着 D1 和 M1 两套号。
+
+    只该喂**同一轮**的方案。把历轮方案摊平再算，会把上一轮已被三个视角
+    一致放弃的提议重新标成「未决」——实测抬阈值时报出 5 条假分歧，
+    而那一轮三个方案其实完全相同。
     """
     holders: Dict[str, List[str]] = {}
     for solution in solutions:
@@ -48,7 +55,7 @@ def minority_features(solutions: Sequence[Dict[str, Any]]) -> List[Dict[str, Any
         if len(set(owners)) != 1:
             continue
         rows.append({
-            "id": f"M{len(rows) + 1}",
+            "id": f"D{id_start + len(rows)}",
             "facet": "features",
             "facet_label": "功能点",
             "topic": title,
@@ -72,7 +79,9 @@ def _one_solution(solution: Dict[str, Any], core: Sequence[str], index: int,
             continue
         features.append({"id": f"C{len(features) + 1}", "title": title,
                          "detail": "上一轮全体认可的共识核心，必须保留"})
-    features.extend(dict(f) for f in original if _title(f) in existing)
+    # 原方案的功能点整体保留在后面：core 只是「补充进来的必选项」，
+    # 不替换、不删减方案自己的判断。
+    features.extend(dict(f) for f in original)
     return {
         "solution_id": _text(solution.get("solution_id")) or f"S{index}",
         "persona": _text(solution.get("persona")),
@@ -88,18 +97,25 @@ def _one_solution(solution: Dict[str, Any], core: Sequence[str], index: int,
 
 def converge(solutions: Sequence[Dict[str, Any]], core: Optional[Sequence[str]],
              round_no: int, cfg: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
-    """一轮收敛：core 必现在每个方案里；轮数用尽返回 unconverged。
+    """一轮收敛：core 里的功能点必须出现在每个方案里；轮数用尽返回 unconverged。
 
     返回结构与 llm_planner.propose_solutions 一致（solution_id / persona /
     goal / features / constraints / non_goals / acceptance / open_questions），
     额外挂 mode / converged / open_disputes 供讨论层判定，不引入任何模型类。
+
+    core 是**追加**到每个方案功能点前面的必选项，不是替换：方案原有的功能点
+    整体保留。所以当 core 完全取自「本轮全体共有的功能点」时，本函数对方案
+    的功能点是无操作的——这正是讨论层在末轮调它的用法，只借它的判定结果。
+
+    cfg 里认两个键：max_rounds（判定轮数是否用尽）、dispute_id_start
+    （新分歧的起始编号，接在账本已有 D 号后面）。
     """
     cfg = cfg or {}
     clean = [s for s in solutions if isinstance(s, dict)]
     core_titles = [_text(item) for item in _list(core) if _text(item)] if core is not None else []
     limit = int(cfg.get("max_rounds", 4))
     exhausted = int(round_no) >= limit
-    disputes = minority_features(clean) if exhausted else []
+    disputes = minority_features(clean, int(cfg.get("dispute_id_start", 1))) if exhausted else []
     extras = {
         "mode": "unconverged" if exhausted else "discussion",
         "converged": False if exhausted else None,

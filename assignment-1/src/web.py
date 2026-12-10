@@ -238,8 +238,9 @@ def serve(port: int = 8765, open_browser: bool = True):
     if server is None:
         raise SystemExit(f"端口 {port}-{port + 50} 均被占用")
     url = f"http://127.0.0.1:{server.server_address[1]}"
-    print(f"作业1 可视化界面已启动：{url}")
-    print("按 Ctrl+C 停止")
+    # flush：重定向或 nohup 后台起服务时 stdout 是块缓冲，不刷就看不到地址
+    print(f"作业1 可视化界面已启动：{url}", flush=True)
+    print("按 Ctrl+C 停止", flush=True)
     if open_browser:
         webbrowser.open(url)
     try:

@@ -217,6 +217,17 @@ EOF
 
 答辩时跑这条，比解释十句都管用。
 
+**第三条入口是浏览器**，它调的就是上面的内存入口，不另算一条流水线：
+
+```bash
+python assignment-1/run_web.py --no-open      # 端口 8765 起，被占用自动顺延
+```
+
+`POST /api/run` 的响应体是 `{"summary": ..., "artifacts": {...}, "out_dir": ...}`，
+`summary` 就是 `run-summary.json` 的内容；`artifacts` 分三层：`json`（各 JSON 产物按文件名取）、
+`text`（各 md 全文）、`files`（产物文件名清单）。产物目录固定 `runs/web/<run_id>/`，
+所以「页面跑一次把入库的 `outputs/` 覆盖了」这种事故不会发生。
+
 ---
 
 ## 十、三条不要做
