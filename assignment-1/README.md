@@ -160,7 +160,7 @@ proposal.v1 → discussion.v1 → requirement.v1 → design.v1 → review.v1
 ```
 
 评审砍过活（驳回后重写）才留初稿 `design.v1` + 终稿 `design.v2`，否则只有一版——版本号凭空涨没有意义。
-**根目录那 10 个文件一个字没动**：`design-spec.json` 是作业2 的冻结点、`events.jsonl` 是作业3 的数据源，
+**根目录那 12 个文件一个字段没动**：`design-spec.json` 是作业2 的冻结点、`events.jsonl` 是作业3 的数据源，
 `artifacts/` 只是同一次运行的人读视图，不多一份真相。
 
 事件流字段（额外多带 `run_id`、`seq`，方便作业3 分 run 回放）：
@@ -207,7 +207,7 @@ proposal.v1 → discussion.v1 → requirement.v1 → design.v1 → review.v1
 
 ```bash
 cd assignment-1
-python -m unittest discover -s tests -p "test_*.py"      # 120 条，约 6 秒，全程离线
+python -m unittest discover -s tests -p "test_*.py"      # 120 条，约 7 秒，全程离线
 ```
 
 | 用例文件 | 覆盖 |
