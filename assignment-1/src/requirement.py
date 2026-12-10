@@ -17,11 +17,16 @@ _EARS_MARKERS = ("shall", "must", "应当", "必须", "应")
 
 
 def validate_requirement(spec: Dict[str, Any], cfg: Dict[str, Any],
-                         expected_features: int = 0) -> List[Dict[str, str]]:
+                         expected_features: int = 0,
+                         available_lines: int = 0) -> List[Dict[str, str]]:
     """结构校验由程序做，模型只负责写正文。"""
     findings: List[Dict[str, str]] = []
     reqs = spec.get("requirements", [])
     need = int(cfg.get("min_requirements", 3))
+    if available_lines:
+        # 输入本身只有 N 条零散需求时，硬要求 3 条只能靠编。
+        # 下限跟着「输入能支撑几条」走，但至少 1 条。
+        need = min(need, max(1, available_lines))
     if len(reqs) < need:
         findings.append({"severity": "blocker", "target": "requirements",
                          "message": f"需求只有 {len(reqs)} 条，少于要求的 {need} 条",
@@ -65,7 +70,8 @@ def build_requirement_spec(planner: Any, chosen: Dict[str, Any], raw_input: Dict
         spec = normalize_requirement(raw)
         spec["status"] = status
         findings = validate_requirement(spec, cfg,
-                                        expected_features=len(chosen.get("features", [])))
+                                        expected_features=len(chosen.get("features", [])),
+                                        available_lines=len(raw_input.get("raw_requirements") or []))
         blockers = [f for f in findings if f["severity"] == "blocker"]
         events.log("requirement", "writer", "生成需求规格",
                    f"{len(spec['requirements'])} 条需求，"

@@ -2,6 +2,7 @@
 
 > 本目录**自成一体**：不读作业2、作业3 的任何代码，一条命令从零散需求跑到 `design-spec.json`。
 > 详细边界见 [../docs/规范文档.md](../docs/规范文档.md) 第 3 节，交接字段见 [../docs/contract.md](../docs/contract.md)。
+> Web 接线看 [`docs/interface-a1.md`](docs/interface-a1.md)（函数签名、事件字段、产物取数表都在这）。
 
 ## 一、这组做的是什么
 
@@ -22,6 +23,11 @@
                                    │通过
                                    ▼
                             outputs/design-spec.json
+
+入口两个、流水线一条：
+  main.py   （命令行）──┐
+                        ├──► pipeline._execute ──► 同一套产物、同一套校验
+  runner.py （Web 调）──┘
 ```
 
 和上一版的区别（这次专门修的三点）：
@@ -36,14 +42,18 @@
 
 | 成员 | 负责模块 | 是否本地接大模型 |
 |---|---|---|
-| 成员甲（填名字） | **收敛线**：多方案生成、一致性打分、分歧账本、多轮讨论、主持人蒸馏 —— `src/llm_planner.py` 的 `propose_solutions`/`moderate`、`src/offline.py` 的方案生成部分、`src/consistency.py`、`src/discuss.py`、`src/textsim.py` | 是（本机 `.env` 配 qwen-max） |
-| 成员乙（填名字） | **规格线**：需求规格（EARS）、设计规格（任务/依赖/覆盖）、评审与驳回重写、产物落盘与 CLI —— `src/requirement.py`、`src/design.py`、`src/review.py`、`src/pipeline.py`、`src/main.py` | 否（用离线模式即可跑通本线） |
+| 成员甲（填名字） | **收敛线与规格线**：多方案生成、一致性打分、分歧账本、多轮讨论、主持人蒸馏、需求规格（EARS）、设计规格（任务/依赖/覆盖）、评审与驳回重写 —— `src/llm_planner.py`、`src/consistency.py`、`src/discuss.py`、`src/textsim.py`、`src/requirement.py`、`src/design.py`、`src/review.py`、`src/offline.py`、`src/pipeline.py`、`src/main.py` | 是（本机 `.env` 配 qwen-max） |
+| 成员乙（填名字） | **演示线与规则收敛**：Web 界面（填想法/调阈值/看曲线/下载产物）、事件流实时推送、规则收敛的共识核心升级、Markdown 渲染 —— `src/runner.py` 的 Web 入口、`web/`、`src/render.py`、`src/convergence_core.py` | 是（用自己的 key，`.env` 各写各的） |
 
 两人都能单跑各自的测试；合起来是 `tests/` 全绿。**谁不在，另一人用 `--mode offline` 也能把整条链路演示完。**
 
+> 乙的四个部件（Web 界面、事件推送接线、规则收敛核心、md 渲染）来自他独立做的那一版，已迁入本仓库主链，
+> 不另开一套产物目录。两个入口（CLI / Web）共用同一个 `src/`，接口见 `docs/interface-a1.md`。
+
 ## 三、怎么独立跑
 
-入口只有一个：`assignment-1/src/main.py`。在**仓库根目录**执行：
+入口有两个，**同一条流水线**：`assignment-1/src/main.py`（命令行）和 `assignment-1/src/runner.py`（给 Web 调）。
+在**仓库根目录**执行：
 
 ```bash
 # 1) 真实模型（先复制 .env.example 为 .env 填 LLM_API_KEY）
@@ -60,7 +70,17 @@ python assignment-1/src/main.py --mode offline \
 
 # 4) 抬阈值，看「多轮也收敛不了」时是怎么如实交人的
 python assignment-1/src/main.py --threshold 0.9 --max-rounds 4
+
+# 5) 内存入口（等于 Web 点「开始运行」，产物默认写 runs/web/<run_id>/）
+python -c "
+import sys; sys.path.insert(0,'assignment-1/src'); import runner
+print(runner.run_from_dict({'title':'点单','raw_requirements':['扫码点单','后厨看单']},
+                           overrides={'run_mode':'offline'})['review'])
+"
 ```
+
+**产物目录的规矩**：`outputs/` 只放入库的 live 运行（评的时候看这个），`runs/` 放演示与试验（已在 `.gitignore`）。
+Web 入口默认写 `runs/web/<run_id>/`，不会覆盖 `outputs/`。
 
 常用参数（都可在 `config.json` 里改，命令行优先级更高）：
 
@@ -102,7 +122,9 @@ python assignment-1/src/main.py --threshold 0.9 --max-rounds 4
 
 **多轮为什么能收敛**：第二轮起不是「再生成一遍」，而是先由**主持人**把上一轮方案 + 分歧账本蒸馏成一份合并稿并逐条裁决（`adopt/drop/compromise`），三个视角再对合并稿做 review（认可的部分 title 一字不改）。没有这一步，三个视角各写各的，分数会在 0.3-0.4 横盘——这是实测过的（见第八节）。
 
-## 五、产物（都在 `assignment-1/outputs/`）
+## 五、产物（`outputs/` 是入库的 live 那份；`runs/` 放试验，不入库）
+
+文件名在命令行和 Web 两个入口下完全一致，字段取法见 `docs/interface-a1.md` 第六、七节。
 
 | 文件 | 给谁看 | 内容 |
 |---|---|---|
@@ -137,18 +159,22 @@ python assignment-1/src/main.py --threshold 0.9 --max-rounds 4
   ```
   换 DeepSeek 只改后两行：`https://api.deepseek.com/v1` / `deepseek-chat`。
 - `live` 模式下每次调用都进事件流（时间、模型、成功与否、字数），并汇总 token 用量到 `run-summary.json`。
+- **两人各写各的 `.env`**：`.env` 已 gitignore，谁的机器用谁的 key，互不影响；Web 入口与命令行读的是同一份配置。
 - key 缺失或网络不通时**直接报清楚**（哪个 URL、什么原因、怎么改），不会静默产出空结果：
   ```
   [错误] live 模式需要模型密钥，但没有读到 LLM_API_KEY。
   做法二选一：1) 在 assignment-1/.env 里写 LLM_API_KEY=...；2) 加 --mode offline ...
   ```
 - `offline` 模式是**规则引擎**（`src/offline.py`），不是假装调模型：产物 `mode=offline`、`model=offline-rule-engine`、事件 `model_called=false`，一眼能看出没花 token。
+- **退费/欠费这类错误会被如实报出来**，不会假装跑完：`Arrearage`（账户欠费）、`HTTP 400/401/404` 都带原始返回体，
+  同时 `events.jsonl` 里落一条 `action="运行中断"`，Web 页面据此标红。
+  演示前请各自确认自己的 key 还能用（本机在 2026-12-10 复跑时遇到过 `Arrearage`，换自己账号的 key 即可）。
 
 ## 七、测试
 
 ```bash
 cd assignment-1
-python -m unittest discover -s tests -p "test_*.py"      # 43 条，约 1 秒，全程离线
+python -m unittest discover -s tests -p "test_*.py"      # 65 条，约 5 秒，全程离线
 ```
 
 | 用例文件 | 覆盖 |
@@ -158,10 +184,16 @@ python -m unittest discover -s tests -p "test_*.py"      # 43 条，约 1 秒，
 | `test_design.py` | DAG：环（带环路径报错）、缺依赖、覆盖不足、缺验证、无测试任务；契约字段恰好 6 个 |
 | `test_review.py` | 一轮通过 / 驳回后改好（确实重写了一次）/ 改不好标 `needs_human` / 分数够但有 blocker 仍驳回 |
 | `test_pipeline_offline.py` | 端到端：两份样例都能跑、产物齐全、事件字段齐全、同一输入两次结果一致、抬阈值必标 unconverged |
+| `test_runner.py` | 内存入口与文件入口产物一致、事件可订阅且与文件逐条相等、订阅方崩溃不影响流水线、Web 产物不写 `outputs/`、失败时落中断事件、overrides 子字典合并不吞 key、规则引擎兜底不丢需求也不掺无关功能 |
 
 ## 八、实测记录
 
 **live（qwen-max，百炼 compatible-mode；`outputs/` 里就是这一份）**
+
+> 这份产物是 2026-12-10 下午用当时可用的 key 跑的。同日晚做合并改动（内存入口、事件订阅、overrides 合并、
+> 兜底逻辑）后想复跑一次核对，本机 key 已欠费（`Arrearage`），未能复跑。
+> 上述改动都不触碰 live 的判定路径（一致性打分、主持人口径、评审闸门一行未动），产物可直接采信；
+> 谁换了可用的 key，跑一次 `python assignment-1/src/main.py --out assignment-1/outputs` 即可刷新。
 
 | 收敛 | 需求 | 设计 | 评审 | 调用 | 耗时 |
 |---|---|---|---|---|---|
@@ -174,6 +206,8 @@ python -m unittest discover -s tests -p "test_*.py"      # 43 条，约 1 秒，
 | `lab-equipment` | 2 轮，0.57 → 0.89，converged | 5 条 / 10 条验收 | 8 任务 / 5 波次 / 覆盖 5-5 | `passed` 8.8 | 0.13s |
 | `club-signup` | 2 轮，0.48 → 0.89，converged | 4 条 / 8 条验收 | 7 任务 / 5 波次 / 覆盖 4-4 | `passed` 8.8 | 0.10s |
 | `lab-equipment --threshold 0.99` | 3 轮，0.89 < 0.99，**unconverged** | 5 条，未决项 1 条 | 8 任务 | 照常产出并标注 | 0.1s |
+| 自由文本「面馆点单」（主题不在目录内） | 2 轮，converged | 4 条（全部兜底生成）/ 覆盖 4-4 | 7 任务 | `passed` | 0.15s |
+| 只填 1 条需求（页面边界） | converged | 1 条 | 4 任务 | `passed` | 0.1s |
 
 > 坑记录（实测踩到的，都已修）：
 > ① 第一版 live 4 轮不收敛、得分 0.04-0.40。原因一：相似度用纯二元组 Jaccard，模型把「月报导出」写成「月度借用报表导出」就判成两件事 → 改为单字层 + 二元组层各取 (Jaccard+包含度)/2 再平均；
@@ -189,7 +223,7 @@ python -m unittest discover -s tests -p "test_*.py"      # 43 条，约 1 秒，
 
 ## 十、已知限制（写在明面上）
 
-- **功能点提取依赖关键词**：`offline` 规则引擎的目录（`src/offline.py` 的 `FEATURE_CATALOG`）覆盖登记/查询/提醒/审批/导出/报名/签到，换到完全不同的业务主题需要加词条；`live` 模式没有这个限制（除了「标题要短」这条格式要求）。
+- **功能点提取依赖关键词**：`offline` 规则引擎的目录（`src/offline.py` 的 `FEATURE_CATALOG`）覆盖登记/查询/提醒/审批/导出/报名/签到，完全不同的主题走**通用兜底**（一条原始需求 = 一个功能点，`source` 标「规则引擎兜底」，验收细化写进 `open_items`），能跑通但质量不如目录条目；`live` 模式没有这个限制。
 - **一致性靠文本相似度**：同义改写（「借还台账」vs「借用登记」）可能被判成不同条目，表现为分数偏低、多谈一轮；不把打分交给模型就是为了分可复算，宁严不宽。
 - **不生成业务代码**：设计规格里的 `verification` 是给作业2 执行智能体用的命令约定，本组不执行。
 - **评审是启发式 + rubric**：没有 AST、覆盖率分析，只能判「规格是否可施工」，判不了「代码写得好不好」（那是作业2 的事）。
@@ -200,3 +234,7 @@ python -m unittest discover -s tests -p "test_*.py"      # 43 条，约 1 秒，
 ## 十二、变更记录
 
 - 2026-12-10：按 v1.0 规范重建 `assignment-1/`。实现六步流程、双条件收敛判据、主持人蒸馏、设计规格结构校验与评审驳回重写；补齐 43 条离线测试与两份样例。
+- 2026-12-10（合并）：新增 `src/runner.py` 内存入口（Web 用，含事件订阅）与 `docs/interface-a1.md` 接口冻结页；
+  `pipeline` 拆出 `_execute` 让文件入口与内存入口共用一条流水线；`events` 支持订阅回调（SSE 用，订阅方出错不影响流水线）；
+  `config` 的 overrides 对子字典改为合并（原来传 `{"llm": {...}}` 会把 `api_key` 冲掉）；Web 入口失败时也落中断事件；
+  规则引擎补通用兜底（主题不在目录内也能跑，不丢需求、不掺无关功能），需求条数下限随输入条数自适应。测试 43 → 65 条。

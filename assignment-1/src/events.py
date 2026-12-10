@@ -15,9 +15,13 @@ from __future__ import annotations
 import datetime as _dt
 import json
 import pathlib
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 
 STAGES = ("solution-gen", "convergence", "requirement", "design", "review")
+
+# 订阅者：每写一条事件就同步回调一次，参数是刚写下的那条事件字典。
+# Web / 作业3 用它做 SSE 实时推送，不必轮询文件。
+EventSink = Callable[[Dict[str, Any]], None]
 
 
 def now_iso() -> str:
@@ -29,7 +33,7 @@ class EventLog:
     """追加写 JSONL。文件级只追加，不覆盖；换 run 由调用方决定是否清空。"""
 
     def __init__(self, path: str | pathlib.Path, run_id: str, mode: str,
-                 model: str, fresh: bool = True):
+                 model: str, fresh: bool = True, sink: Optional[EventSink] = None):
         self.path = pathlib.Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.run_id = run_id
@@ -37,6 +41,7 @@ class EventLog:
         self.model = model
         self.seq = 0
         self.started_at = now_iso()
+        self.sink = sink
         if fresh and self.path.exists():
             self.path.unlink()
 
@@ -69,6 +74,12 @@ class EventLog:
                     event[key] = value
         with self.path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(event, ensure_ascii=False) + "\n")
+        if self.sink is not None:
+            # 订阅方出错不能把流水线带崩：事件流本身是旁路
+            try:
+                self.sink(event)
+            except Exception:  # noqa: BLE001 - 旁路回调，任何异常都吞掉
+                pass
         return event
 
     def count(self) -> int:

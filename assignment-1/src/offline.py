@@ -133,6 +133,90 @@ def _pick_features(raw_input: Dict[str, Any]) -> List[Dict[str, Any]]:
     return picked
 
 
+# 兜底标题用的前缀/虚词：这些词开头会让功能点名字变成「希望能…」，去掉更好认
+_TITLE_PREFIX = ("我们", "我", "希望", "需要", "想要", "要求", "应该", "最好",
+                 "系统", "这个系统", "另外", "还有", "而且")
+_TITLE_SPLIT = re.compile(r"[，,。；;：:！!？?、\n]")
+
+
+def _generic_title(line: str) -> str:
+    """把一条口语需求压成一个能当功能点名字的短语。
+
+    规则引擎不认这份输入的主题时用它兜底：宁可名字糙一点，
+    也不能因为「没见过这个主题」就整条链跑不动。
+    """
+    text = _TITLE_SPLIT.sub("｜", str(line).strip()).split("｜")[0].strip()
+    text = text.strip("。；;,.，！!?？ ")
+    for prefix in _TITLE_PREFIX:
+        if text.startswith(prefix) and len(text) > len(prefix):
+            text = text[len(prefix):].strip("：:，, ")
+            break
+    return (text[:14] or str(line).strip()[:14] or "未命名功能")
+
+
+def _fallback_features(raw_input: Dict[str, Any], limit: int = 8) -> List[Dict[str, Any]]:
+    """目录里认不出来时的通用兜底：一条原始需求 → 一个功能点。
+
+    产出会被 _pick_features 的调用方合并使用，并在需求规格里标成
+    source=「原始需求（规则引擎兜底）」、把验收细化写进未决项——
+    不假装这是模板校订过的标准条目。
+
+    不按条数截断到刚够用：丢需求比任务多更难解释，上限只防御性设 8 条
+    （再多作业2 的 12 任务上限也装不下，多出来的会列进未决项）。
+    """
+    out: List[Dict[str, Any]] = []
+    seen: set[str] = set()
+    for i, line in enumerate(raw_input.get("raw_requirements") or [], start=1):
+        title = _generic_title(line)
+        if title in seen:
+            continue
+        seen.add(title)
+        out.append({
+            "key": f"generic-{i}",
+            "title": title,
+            "keywords": [],
+            "fallback": True,
+            "source_line": str(line),
+            "ears": f"WHEN 用户触发「{title}」, THE SYSTEM SHALL {str(line).strip().rstrip('。')}",
+            "acceptance": [
+                f"GIVEN 「{title}」已实现, WHEN 按原始需求「{str(line).strip()}」给出的场景操作, "
+                f"THEN 系统返回明确成功或失败结果，且该结果能在查询中复核",
+            ],
+            "task": (f"实现「{title}」",
+                     f"按原始需求「{str(line).strip()}」实现该功能，含正常路径与非法输入处理",
+                     f"feature_{i}"),
+        })
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _picked_features(raw_input: Dict[str, Any], min_need: int) -> List[Dict[str, Any]]:
+    """先按目录识别；不够 min_need 条就说明目录没覆盖住这个主题，改用原始需求兜底。
+
+    两个要点：
+    1. 兜底时**不**在凑够 min_need 就停——那样后面的原始需求会静默消失
+       （曾把「打烊后能看当天卖了多少」整条丢掉）。
+    2. 目录覆盖不足时，那些零散命中的目录条目也一并放弃。否则「社团活动报名」
+       因为句子里出现「提醒」二字，会掺进一条「超期提醒」——主题对不上，
+       演示时一眼就看出是硬凑的。
+    """
+    picked = _pick_features(raw_input)
+    if len(picked) >= min_need:
+        return picked
+    # 输入条数本身就少于下限时，别要求「至少 3 条」——那只能靠编
+    min_need = min(min_need, max(1, len(raw_input.get("raw_requirements") or [])))
+    if len(picked) >= min_need:
+        return picked
+    fallback = _fallback_features(raw_input)
+    if len(fallback) >= min_need:
+        return fallback
+    # 原始需求本身就不足 min_need 条（病态输入）：兜底 + 目录命中混着用，别空着
+    have = {item["title"] for item in fallback}
+    return fallback + [item for item in picked if item["title"] not in have]
+
+
+
 def _constraints(raw_input: Dict[str, Any]) -> List[str]:
     text = _raw_text(raw_input)
     out: List[str] = []
@@ -175,7 +259,7 @@ class OfflinePlanner:
     # ------------------------------------------------------------ 一、候选方案
     def propose_solutions(self, raw_input: Dict[str, Any],
                           ctx: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
-        picked = _pick_features(raw_input)
+        picked = _picked_features(raw_input, int(self.cfg.get("min_requirements", 3)))
         constraints = _constraints(raw_input)
         title = str(raw_input.get("title") or "未命名项目")
         round_no = int((ctx or {}).get("round") or 1)
@@ -261,11 +345,14 @@ class OfflinePlanner:
                                ledger: Sequence[Dict[str, Any]],
                                status: str = "converged",
                                findings: Optional[Sequence[Dict[str, Any]]] = None) -> Dict[str, Any]:
-        picked = _pick_features(raw_input)
+        picked = _picked_features(raw_input, int(self.cfg.get("min_requirements", 3)))
         by_title = {f["title"]: f for f in picked}
         requirements: List[Dict[str, Any]] = []
+        fallback_titles: List[str] = []
         for i, feat in enumerate(chosen.get("features", []), start=1):
             catalog = by_title.get(feat["title"])
+            if catalog and catalog.get("fallback"):
+                fallback_titles.append(feat["title"])
             ears = catalog["ears"] if catalog else (
                 f"WHEN 用户使用「{feat['title']}」, THE SYSTEM SHALL {feat.get('detail') or feat['title']}"
             )
@@ -277,16 +364,37 @@ class OfflinePlanner:
                 "title": feat["title"],
                 "ears": ears,
                 "priority": "must",
-                "source": f"原始需求关键词：{catalog['keyword']}" if catalog else "收敛方案",
+                "source": (f"原始需求（规则引擎兜底）「{catalog['source_line']}」"
+                           if catalog and catalog.get("fallback")
+                           else (f"原始需求关键词：{catalog['keyword']}" if catalog else "收敛方案")),
                 "acceptance": acceptance,
             })
-        if len(requirements) < int(self.cfg.get("min_requirements", 3)):
+        min_req = min(int(self.cfg.get("min_requirements", 3)),
+                      max(1, len(raw_input.get("raw_requirements") or [])))
+        if len(requirements) < min_req:
             raise RuntimeError(
-                f"收敛方案只产出 {len(requirements)} 条需求，少于要求的 "
-                f"{self.cfg.get('min_requirements')} 条；请检查输入需求是否太少"
+                f"收敛方案只产出 {len(requirements)} 条需求，少于要求的 {min_req} 条；"
+                f"请检查输入需求是否太少"
             )
         open_items = [f"{d['id']} {d['topic']}（{d['facet_label']}，只有 {'/'.join(d['holders'])} 支持）"
                       for d in ledger if d.get("status") == "open"]
+        if fallback_titles:
+            # 兜底条目要明说自己是兜底，别让人以为这是规则引擎校订过的标准口径
+            open_items.append(
+                "以下需求的验收标准由规则引擎兜底生成，需人工细化到可判定："
+                + "、".join(fallback_titles)
+                + "（该主题不在规则引擎的功能目录内；接真实模型跑 live 会得到更贴题的写法）")
+            # 纯兜底场景下「一条原文 = 一个功能点」，可以直接核对有没有原文被丢掉
+            if all(item.get("fallback") for item in by_title.values()):
+                adopted = {by_title[f["title"]]["source_line"]
+                           for f in chosen.get("features", [])
+                           if f["title"] in by_title and by_title[f["title"]].get("fallback")}
+                dropped = [str(line).strip() for line in raw_input.get("raw_requirements") or []
+                           if str(line).strip() and str(line).strip() not in adopted]
+                if dropped:
+                    open_items.append(
+                        f"以下 {len(dropped)} 条原始需求未进入需求条目，需确认是放弃还是补回："
+                        + "；".join(f"「{d}」" for d in dropped))
         return {
             "spec_id": _stable_id("REQ", str(raw_input.get("title"))),
             "title": str(raw_input.get("title") or "未命名项目"),
@@ -314,7 +422,7 @@ class OfflinePlanner:
             "module": "store",
             "kind": "code",
             "depends_on": [],
-            "description": "定义设备、借用登记、审批记录三类数据；用 SQLite 单文件落盘，"
+            "description": "按需求定义数据实体与字段；用 SQLite 单文件落盘，"
                            "提供读写函数与建表迁移入口",
             "requirement_refs": [],
             "acceptance": ["GIVEN 空目录, WHEN 首次启动, THEN 自动建表且不报错"],
@@ -361,6 +469,28 @@ class OfflinePlanner:
             next_id += 1
 
         all_dev = [t["task_id"] for t in tasks if t["module"] not in ("test", "docs")]
+
+        # 目录里没有的需求（兜底生成的）也要有任务承接，否则覆盖矩阵会缺项、评审会当真阻塞
+        covered = {ref for t in tasks for ref in t.get("requirement_refs", [])}
+        for req in reqs:
+            if req["id"] in covered:
+                continue
+            slug = req["id"].lower()
+            tasks.append({
+                "task_id": f"T{next_id}",
+                "name": f"实现「{req['title']}」",
+                "module": f"feature_{slug}",
+                "kind": "code",
+                "depends_on": ["T1"],
+                "description": req.get("ears") or req["title"],
+                "requirement_refs": [req["id"]],
+                "acceptance": list(req.get("acceptance") or [
+                    "GIVEN 功能已实现, WHEN 走一遍主路径, THEN 结果符合需求描述"]),
+                "verification": f"pytest tests/test_feature_{slug}.py",
+                "effort": "M",
+            })
+            all_dev.append(f"T{next_id}")
+            next_id += 1
         tasks.append({
             "task_id": f"T{next_id}",
             "name": "端到端测试与验收脚本",
@@ -386,6 +516,12 @@ class OfflinePlanner:
             "verification": "python -m app --help 可执行",
             "effort": "S",
         })
+        # 里程碑按实际波次生成：硬写「M1 T1-T2」遇到任务数变化就对不上了
+        try:
+            from design import topological_waves
+            waves, _ = topological_waves(tasks)
+        except Exception:  # noqa: BLE001 - 算不出波次也不该让设计生成失败
+            waves = [[t] for t in tasks]
         return {
             "spec_id": "SPEC-001",
             "title": requirement["title"],
@@ -393,10 +529,8 @@ class OfflinePlanner:
             "tasks": tasks,
             "acceptance": [f"{t['task_id']} 通过：{t['verification']}" for t in tasks],
             "milestones": [
-                "M1 存储与登记可跑（T1-T2）",
-                "M2 查询与审批可跑（T3-T4）",
-                "M3 提醒与报表（T5-T6）",
-                "M4 测试与交付（T7-T8）",
+                f"第 {i} 波（{len(w)} 个任务可并行）：{'、'.join(w)}"
+                for i, w in enumerate(waves, start=1)
             ],
         }
 

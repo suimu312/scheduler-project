@@ -36,6 +36,33 @@ class PipelineError(RuntimeError):
     pass
 
 
+def normalize_input(data: Dict[str, Any], source: str = "") -> Dict[str, Any]:
+    """校验并补齐一份输入。文件来的和网页表单来的走同一套校验，口径不会分叉。
+
+    唯一的硬要求：raw_requirements 是非空字符串列表。
+    title / notes 可以缺，缺了给默认值，不让人因为漏个标题就跑不动。
+    """
+    if not isinstance(data, dict):
+        raise PipelineError(f"输入必须是 JSON 对象（收到 {type(data).__name__}）{f'：{source}' if source else ''}")
+    raw = data.get("raw_requirements")
+    if not isinstance(raw, list) or not raw:
+        raise PipelineError(
+            "输入缺少 raw_requirements（零散需求条目列表，至少 1 条）"
+            + (f"：{source}" if source else "")
+            + "，格式参考 samples/inputs/*.json")
+    cleaned: List[str] = []
+    for item in raw:
+        text = str(item).strip()
+        if text:
+            cleaned.append(text)
+    if not cleaned:
+        raise PipelineError("raw_requirements 里的条目全是空白，没有可用需求" + (f"：{source}" if source else ""))
+    out = dict(data)
+    out["raw_requirements"] = cleaned
+    out["title"] = str(data.get("title") or "").strip() or "未命名项目"
+    return out
+
+
 def load_input(path: str | pathlib.Path) -> Dict[str, Any]:
     p = pathlib.Path(path)
     if not p.exists():
@@ -44,11 +71,7 @@ def load_input(path: str | pathlib.Path) -> Dict[str, Any]:
         data = json.loads(p.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise PipelineError(f"输入不是合法 JSON（{p}）：{exc}") from exc
-    raw = data.get("raw_requirements")
-    if not raw or not isinstance(raw, list):
-        raise PipelineError("输入缺少 raw_requirements（零散需求条目列表），格式参考 samples/inputs/*.json")
-    data["title"] = str(data.get("title") or "未命名项目")
-    return data
+    return normalize_input(data, source=str(p))
 
 
 def _write(path: pathlib.Path, text: str) -> None:
@@ -62,13 +85,33 @@ def _write_json(path: pathlib.Path, payload: Any) -> None:
 
 def run(input_path: str, out_dir: str, cfg: Dict[str, Any], planner: Any,
         client: Any, events: Any, quiet: bool = False) -> Dict[str, Any]:
+    """从文件入口跑一遍（CLI 用）。"""
+    return _execute(load_input(input_path), pathlib.Path(input_path).name,
+                    out_dir, cfg, planner, client, events, quiet)
+
+
+def run_from_dict(raw_input: Dict[str, Any], out_dir: str, cfg: Dict[str, Any],
+                  planner: Any, client: Any, events: Any,
+                  quiet: bool = True, input_name: str = "<内存输入>") -> Dict[str, Any]:
+    """从内存里的输入跑一遍（Web / 作业3 用）。
+
+    和 run() 是同一条流水线、同一套校验、同一套产物，唯一区别是不读文件。
+    谁调用谁负责把 cfg / planner / client / events 建好——但一般不用这么麻烦，
+    直接用 runner.run_from_dict() 那个一站式版本。
+    """
+    return _execute(normalize_input(raw_input, source=input_name), input_name,
+                    out_dir, cfg, planner, client, events, quiet)
+
+
+def _execute(raw_input: Dict[str, Any], input_name: str, out_dir: str,
+             cfg: Dict[str, Any], planner: Any, client: Any, events: Any,
+             quiet: bool = False) -> Dict[str, Any]:
     started = time.time()
     out = pathlib.Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    raw_input = load_input(input_path)
 
     say = (lambda *a: None) if quiet else (lambda msg: print(msg, flush=True))
-    say(f"[输入] {raw_input['title']}：{len(raw_input['raw_requirements'])} 条零散需求 ← {input_path}")
+    say(f"[输入] {raw_input['title']}：{len(raw_input['raw_requirements'])} 条零散需求 ← {input_name}")
     events.log("solution-gen", "input", "读入零散需求",
                f"{len(raw_input['raw_requirements'])} 条", model_called=False)
 
@@ -154,7 +197,7 @@ def run(input_path: str, out_dir: str, cfg: Dict[str, Any], planner: Any,
         "run_id": events.run_id,
         "mode": ledger.get("mode", cfg.get("run_mode")),
         "model": ledger.get("model", "offline-rule-engine"),
-        "input": pathlib.Path(input_path).name,
+        "input": input_name,
         "title": raw_input["title"],
         "started": events.started_at,
         "finished": _dt.datetime.now().astimezone().replace(microsecond=0).isoformat(),

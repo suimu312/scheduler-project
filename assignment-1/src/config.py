@@ -135,7 +135,13 @@ def load_config(path: str | pathlib.Path | None = None,
             cfg.setdefault(target[0], {})[target[1]] = _cast(target[1], env[env_key])
 
     for key, value in (overrides or {}).items():
-        if value is not None:
+        if value is None:
+            continue
+        # 子字典要合并而不是整体替换：否则 overrides={"llm": {"model": "x"}}
+        # 会把 llm.api_key 一起冲掉，表现为「明明配了 key 却说没有 key」
+        if isinstance(value, dict) and isinstance(cfg.get(key), dict):
+            cfg[key] = _deep_merge(cfg[key], value)
+        else:
             cfg[key] = value
 
     cfg["run_mode"] = str(cfg.get("run_mode") or "live").lower()
