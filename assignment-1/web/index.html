@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>作业1 · 需求收敛到设计规格</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">A1</span>
+      <div>
+        <div class="brand-title">作业1</div>
+        <div class="brand-sub">零散想法 → 需求规格 → 设计规格</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="status-pill" id="status-pill">等待输入</span>
+      <button class="btn ghost" id="btn-download" type="button">下载全部产物</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel input-panel">
+      <div class="panel-head">
+        <h2>输入与参数</h2>
+        <p>每行一条零散需求，和 CLI 走同一条流水线</p>
+      </div>
+
+      <label class="field">
+        <span>零散需求 <em>每行一条，逗号可拆分短句</em></span>
+        <textarea id="ideas" spellcheck="false" placeholder="例如：希望能记录每天的学习时间"></textarea>
+      </label>
+
+      <label class="field">
+        <span>项目标题</span>
+        <input id="cfg-title" type="text" placeholder="未命名项目">
+      </label>
+
+      <label class="field">
+        <span>运行模式 <em>live 需要 assignment-1/.env 里的 LLM_API_KEY</em></span>
+        <select id="cfg-mode">
+          <option value="offline" selected>不联网（规则引擎，可复算）</option>
+          <option value="live">真实模型（调用 LLM）</option>
+        </select>
+      </label>
+
+      <div class="field-grid">
+        <label class="field">
+          <span>一致性阈值 <b id="threshold-value">0.60</b></span>
+          <input id="cfg-threshold" type="range" min="0.30" max="0.99" step="0.05" value="0.60">
+          <span class="range-hints"><i>0.30 宽松</i><i>0.99 严格</i></span>
+        </label>
+        <label class="field">
+          <span>最多讨论轮次</span>
+          <input id="cfg-rounds" type="number" min="1" max="30" value="4">
+        </label>
+        <label class="field">
+          <span>每轮候选方案数</span>
+          <input id="cfg-candidates" type="number" min="1" max="10" value="3">
+        </label>
+        <label class="field">
+          <span>评审通过分数线</span>
+          <input id="cfg-review-score" type="number" min="0" max="10" step="0.5" value="7">
+        </label>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn primary" id="btn-run" type="button">开始运行</button>
+        <button class="btn ghost" id="btn-sample" type="button">恢复示例</button>
+      </div>
+
+      <div class="note">
+        <strong>产物写到哪里</strong>
+        Web 每次运行只写 <code>assignment-1/runs/web/&lt;run_id&gt;/</code>，
+        不会覆盖入库的 <code>outputs/</code>。
+      </div>
+    </section>
+
+    <section class="panel result-panel">
+      <div id="empty-state" class="empty">
+        <svg viewBox="0 0 220 140" aria-hidden="true">
+          <rect x="12" y="16" width="70" height="46" rx="10" class="svg-box"/>
+          <rect x="75" y="47" width="70" height="46" rx="10" class="svg-box alt"/>
+          <rect x="138" y="16" width="70" height="46" rx="10" class="svg-box"/>
+          <path d="M82 39 H138 M82 70 H138" class="svg-line"/>
+          <circle cx="47" cy="39" r="7" class="svg-dot"/>
+          <circle cx="173" cy="39" r="7" class="svg-dot"/>
+          <circle cx="110" cy="70" r="8" class="svg-dot main"/>
+        </svg>
+        <h3>等待运行</h3>
+        <p>在左侧输入零散需求并设置参数，点击「开始运行」即可看到完整流程。</p>
+      </div>
+
+      <div id="loading" class="loading hidden">
+        <div class="spinner"></div>
+        <div>
+          <strong id="loading-title">正在运行工作流</strong>
+          <p id="loading-detail">多轮讨论 → 需求规格 → 设计规格 → 评审修订</p>
+        </div>
+      </div>
+
+      <div id="error" class="error hidden">
+        <div id="error-message"></div>
+        <div class="error-actions">
+          <button class="btn ghost small hidden" id="btn-retry-offline" type="button">离线重跑</button>
+        </div>
+        <details id="traceback-box" class="hidden">
+          <summary>展开技术细节</summary>
+          <pre><code id="traceback-text"></code></pre>
+        </details>
+      </div>
+
+      <div id="dashboard" class="hidden">
+        <div class="kpis" id="kpis"></div>
+
+        <div class="section-title">流程状态</div>
+        <div class="pipeline" id="pipeline"></div>
+
+        <div class="tabs" id="tabs">
+          <button type="button" data-tab="consistency" class="active">收敛过程</button>
+          <button type="button" data-tab="requirements">需求规格</button>
+          <button type="button" data-tab="design">设计规格</button>
+          <button type="button" data-tab="review">评审报告</button>
+          <button type="button" data-tab="files">产物文件</button>
+        </div>
+
+        <div class="tab-panel" id="panel-consistency"></div>
+        <div class="tab-panel hidden" id="panel-requirements"></div>
+        <div class="tab-panel hidden" id="panel-design"></div>
+        <div class="tab-panel hidden" id="panel-review"></div>
+        <div class="tab-panel hidden" id="panel-files"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
