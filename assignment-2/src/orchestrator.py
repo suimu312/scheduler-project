@@ -380,7 +380,44 @@ def validate_plan(plan: OrchestrationPlan) -> list[str]:
                     errors.append(
                         f"阶段顺序违反依赖：{dep}（{phase_of[dep]}）必须早于 {task_id}（{phase_of[task_id]}）"
                     )
+    # P2-1：同波次（可能并发）的任务不能声明重叠产物，否则会互相覆盖。
+    # 保守策略：同一波即视为可能并发，fileScope 不重叠才允许；冲突在编排阶段就拦截。
+    for conflict in output_conflicts(plan):
+        errors.append(
+            f"并发输出冲突：{conflict['task_a']} 与 {conflict['task_b']} "
+            f"同在第 {conflict['wave']} 波且都产出 {conflict['file']}"
+        )
     return errors
+
+
+def output_conflicts(plan: Any) -> list[dict[str, Any]]:
+    """P2-1：检出同波次任务之间重叠的 outputs（fileScope 冲突）。
+
+    返回 [{wave, task_a, task_b, file}, ...]。纯函数、不依赖运行状态，
+    可在编排校验和运行期复用。目录型产物（以 / 结尾）不参与检测。
+    """
+    conflicts: list[dict[str, Any]] = []
+    outputs_by_task: dict[str, list[str]] = {
+        str(task.get("task_id", "")): [
+            str(item) for item in (task.get("outputs") or [])
+            if item and not str(item).endswith("/")
+        ]
+        for task in plan.tasks
+    }
+    for wave_index, wave in enumerate(plan.waves, start=1):
+        task_ids = [str(task_id) for task_id in wave]
+        for i, task_a in enumerate(task_ids):
+            files_a = set(outputs_by_task.get(task_a, []))
+            if not files_a:
+                continue
+            for task_b in task_ids[i + 1:]:
+                overlap = files_a & set(outputs_by_task.get(task_b, []))
+                for shared in sorted(overlap):
+                    conflicts.append({
+                        "wave": wave_index, "task_a": task_a,
+                        "task_b": task_b, "file": shared,
+                    })
+    return conflicts
 
 
 # ---------------------------------------------------------------- 运行期

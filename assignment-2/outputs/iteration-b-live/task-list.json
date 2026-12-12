@@ -1,0 +1,93 @@
+{
+  "spec_id": "A2-EXT-WORDCOUNT",
+  "source": "rule",
+  "task_count": 3,
+  "tasks": [
+    {
+      "task_id": "T1",
+      "role": "dev",
+      "description": "REQ-1 实现核心模块 wordcount.py，提供 count_text / count_file 两个函数并支持命令行入口",
+      "inputs": {
+        "spec_id": "A2-EXT-WORDCOUNT",
+        "spec_ref": "REQ-1"
+      },
+      "outputs": [
+        "wordcount.py"
+      ],
+      "depends_on": [],
+      "acceptance": [
+        "python wordcount.py sample.txt --json 输出包含 lines / words / chars 三个字段的 JSON",
+        "复制项目到干净目录后仍能运行"
+      ],
+      "spec_ref": "REQ-1",
+      "estimate": 3,
+      "phase": "实现",
+      "subtasks": []
+    },
+    {
+      "task_id": "T2",
+      "role": "qa",
+      "description": "REQ-2 编写自动化测试 test_wordcount.py，覆盖空文本、单行文本、多行文本三种情况",
+      "inputs": {
+        "spec_id": "A2-EXT-WORDCOUNT",
+        "spec_ref": "REQ-2"
+      },
+      "outputs": [
+        "test_wordcount.py"
+      ],
+      "depends_on": [
+        "T1"
+      ],
+      "acceptance": [
+        "python -m unittest discover -p \"test_*.py\" 全部通过"
+      ],
+      "spec_ref": "REQ-2",
+      "estimate": 2,
+      "phase": "测试",
+      "subtasks": []
+    },
+    {
+      "task_id": "T3",
+      "role": "reviewer",
+      "description": "REQ-3 编写使用说明 README.md，说明命令用法与测试命令",
+      "inputs": {
+        "spec_id": "A2-EXT-WORDCOUNT",
+        "spec_ref": "REQ-3"
+      },
+      "outputs": [
+        "README.md"
+      ],
+      "depends_on": [
+        "T1"
+      ],
+      "acceptance": [
+        "满足 REQ-3 对应需求，且能被自动化检查"
+      ],
+      "spec_ref": "REQ-3",
+      "estimate": 1,
+      "phase": "评审",
+      "subtasks": []
+    }
+  ],
+  "coverage": {
+    "requirements": {
+      "REQ-1": [
+        "T1"
+      ],
+      "REQ-2": [
+        "T2"
+      ],
+      "REQ-3": [
+        "T3"
+      ]
+    },
+    "uncovered": [],
+    "orphan_tasks": [],
+    "role_distribution": {
+      "dev": 1,
+      "qa": 1,
+      "reviewer": 1
+    },
+    "coverage_ratio": 1.0
+  }
+}

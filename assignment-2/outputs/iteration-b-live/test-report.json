@@ -1,0 +1,71 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "name": "unit-test",
+      "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "..\n----------------------------------------------------------------------\nRan 2 tests in 0.121s\n\nOK\n"
+    },
+    {
+      "name": "run-project",
+      "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\iteration-b-live\\final-project\\wordcount.py --help",
+      "exit_code": 0,
+      "stdout": "usage: wordcount.py [-h] [--json] [filepath]\n\nCount lines, words, and characters in a text file.\n\npositional arguments:\n  filepath    Path to the input file. If omitted, reads from stdin.\n\noptions:\n  -h, --help  show this help message and exit\n  --json      Output result in JSON format.\n",
+      "stderr": ""
+    },
+    {
+      "name": "business-acceptance",
+      "passed": true,
+      "kind": "wordcount",
+      "status": "功能已完成",
+      "exit_code": 0,
+      "evidence": "输入 'aa bb\\ncc dd ee\\n'，期望 {'lines': 2, 'words': 5, 'chars': 15}，实际 {'lines': 2, 'words': 5, 'chars': 15}；测试套件：测试文件 1 个：test_wordcount.py；unittest discover 退出码 0，用例 2 个，通过 2 个",
+      "checks": [
+        {
+          "name": "wordcount-cli-json",
+          "passed": true,
+          "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\iteration-b-live\\final-project\\wordcount.py C:\\Users\\suimu\\AppData\\Local\\Temp\\a2-accept-z7uondx9\\sample.txt --json",
+          "exit_code": 0,
+          "stdout": "{\"lines\": 2, \"words\": 5, \"chars\": 15}\n",
+          "stderr": ""
+        }
+      ],
+      "probe_passed": true,
+      "suite": {
+        "name": "project-test-suite",
+        "executed": true,
+        "passed": true,
+        "test_files": [
+          "test_wordcount.py"
+        ],
+        "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py -v",
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": "test_count_file_and_cli_json (test_wordcount.WordCountTest.test_count_file_and_cli_json) ... ok\ntest_count_text_known_values (test_wordcount.WordCountTest.test_count_text_known_values) ... ok\n\n----------------------------------------------------------------------\nRan 2 tests in 0.118s\n\nOK\n",
+        "case_results": [
+          {
+            "case": "test_count_file_and_cli_json",
+            "result": "ok"
+          },
+          {
+            "case": "test_count_text_known_values",
+            "result": "ok"
+          }
+        ],
+        "evidence": "测试文件 1 个：test_wordcount.py；unittest discover 退出码 0，用例 2 个，通过 2 个"
+      }
+    },
+    {
+      "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "..\n----------------------------------------------------------------------\nRan 2 tests in 0.137s\n\nOK\n",
+      "name": "clean-env-verify"
+    }
+  ],
+  "functional_status": "功能已完成",
+  "business_evidence": "输入 'aa bb\\ncc dd ee\\n'，期望 {'lines': 2, 'words': 5, 'chars': 15}，实际 {'lines': 2, 'words': 5, 'chars': 15}；测试套件：测试文件 1 个：test_wordcount.py；unittest discover 退出码 0，用例 2 个，通过 2 个",
+  "summary": "4 项检查全部通过（业务验收：功能已完成）"
+}

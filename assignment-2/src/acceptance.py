@@ -203,6 +203,50 @@ def _run(cmd: list[str], cwd: Path, timeout: int = 60) -> dict[str, Any]:
         return {"cmd": " ".join(cmd), "exit_code": -1, "stdout": "", "stderr": str(exc)}
 
 
+def run_test_suite(project_dir: Path, timeout: int = 120) -> dict[str, Any]:
+    """真实执行项目自带的 test_*.py 测试套件，返回逐用例可复验的证据。
+
+    这是 P0-5「验收升级为真实运行」的核心：不再只靠单一硬编码探针，
+    而是把项目自己的测试真跑一遍，退出码 + 原始输出都作为证据落盘。
+    没有测试文件时 passed=None（未执行），由调用方决定是否判失败。
+    """
+    project_dir = Path(project_dir)
+    tests = sorted(project_dir.glob("test_*.py"))
+    if not tests:
+        return {
+            "name": "project-test-suite", "executed": False, "passed": None,
+            "test_files": [], "cmd": "", "exit_code": None,
+            "stdout": "", "stderr": "", "evidence": "项目未自带 test_*.py，无法运行测试套件",
+        }
+    cmd = [sys.executable, "-m", "unittest", "discover", "-p", "test_*.py", "-v"]
+    proc = _run(cmd, project_dir, timeout=timeout)
+    out = proc["stdout"] + "\n" + proc["stderr"]
+    # 从 unittest -v 输出里抽取每个用例的 OK / FAIL / ERROR / SKIP
+    case_results: list[dict[str, str]] = []
+    for line in out.splitlines():
+        # unittest -v 两种格式都支持：
+        #   "test_ok ... ok"  与  "test_ok (mod.Class.test_ok) ... ok"
+        match = re.match(r"^(test_\S+?)(?:\s+\([^)]*\))?\s+\.\.\.\s+(ok|FAIL|ERROR|skipped)", line, re.I)
+        if match:
+            case_results.append({"case": match.group(1), "result": match.group(2).lower()})
+    passed = proc["exit_code"] == 0
+    evidence_lines = [
+        f"测试文件 {len(tests)} 个：{', '.join(p.name for p in tests)}",
+        f"unittest discover 退出码 {proc['exit_code']}，"
+        f"用例 {len(case_results)} 个，通过 {sum(1 for c in case_results if c['result'] == 'ok')} 个",
+    ]
+    failed_cases = [c["case"] for c in case_results if c["result"] in ("fail", "error")]
+    if failed_cases:
+        evidence_lines.append("失败用例：" + ", ".join(failed_cases))
+    return {
+        "name": "project-test-suite", "executed": True, "passed": passed,
+        "test_files": [p.name for p in tests],
+        "cmd": proc["cmd"], "exit_code": proc["exit_code"],
+        "stdout": proc["stdout"], "stderr": proc["stderr"],
+        "case_results": case_results, "evidence": "；".join(evidence_lines),
+    }
+
+
 def business_check(project_dir: Path, spec: dict[str, Any]) -> dict[str, Any]:
     """按设计规格做业务验收：用已知输入检查真实输出，而不只是检查程序能启动。"""
     project_dir = Path(project_dir)
@@ -225,6 +269,14 @@ def business_check(project_dir: Path, spec: dict[str, Any]) -> dict[str, Any]:
             "checks": [],
         }
 
+    # P0-5：真实跑一遍项目自带的测试套件，退出码/用例/原始输出作为证据。
+    # 判定规则：套件跑了且失败 → 判失败（真的有 bug 不能放过）；
+    #           套件没跑（无 test_*.py）→ 靠硬编码探针兜底，兼容老项目；
+    #           探针本身始终是"真实性锚点"，防止空测试蒙混过关。
+    suite = run_test_suite(project_dir)
+    suite_ok = suite["passed"] is not False   # None（未执行）或 True 都不阻止
+    combined_ok = lambda probe: bool(probe) and suite_ok
+
     if kind == "wordcount":
         entry = project_dir / "wordcount.py"
         if not entry.exists():
@@ -232,6 +284,7 @@ def business_check(project_dir: Path, spec: dict[str, Any]) -> dict[str, Any]:
                 "name": "business-acceptance", "passed": False, "kind": kind,
                 "status": "功能未完成", "exit_code": -1,
                 "evidence": "缺少 wordcount.py，规格要求的统计能力没有落地", "checks": [],
+                "suite": suite,
             }
         with tempfile.TemporaryDirectory(prefix="a2-accept-") as tmp:
             sample = Path(tmp) / "sample.txt"
@@ -252,11 +305,15 @@ def business_check(project_dir: Path, spec: dict[str, Any]) -> dict[str, Any]:
                 f"输入 'aa bb\\ncc dd ee\\n'，期望 {expected}，实际 {got}"
                 if isinstance(got, dict) else f"CLI 未输出可解析 JSON：{proc['stdout']!r} {proc['stderr'][:200]}"
             )
+            final_ok = combined_ok(ok)
+            evidence_full = evidence + f"；测试套件：{suite['evidence']}"
             return {
-                "name": "business-acceptance", "passed": bool(ok), "kind": kind,
-                "status": "功能已完成" if ok else "功能未完成",
-                "exit_code": 0 if ok else 1,
-                "evidence": evidence, "checks": [{"name": "wordcount-cli-json", "passed": bool(ok), **proc}],
+                "name": "business-acceptance", "passed": final_ok, "kind": kind,
+                "status": "功能已完成" if final_ok else "功能未完成",
+                "exit_code": 0 if final_ok else 1,
+                "evidence": evidence_full,
+                "checks": [{"name": "wordcount-cli-json", "passed": bool(ok), **proc}],
+                "probe_passed": bool(ok), "suite": suite,
             }
 
     # todo：沿用真实的 add/list/done/delete 行为探针
@@ -266,6 +323,7 @@ def business_check(project_dir: Path, spec: dict[str, Any]) -> dict[str, Any]:
             "name": "business-acceptance", "passed": False, "kind": kind,
             "status": "功能未完成", "exit_code": -1,
             "evidence": "缺少 todo.py，规格要求的增删改查没有落地", "checks": [],
+            "suite": suite,
         }
     with tempfile.TemporaryDirectory(prefix="a2-accept-") as tmp:
         work = Path(tmp)
@@ -275,10 +333,15 @@ def business_check(project_dir: Path, spec: dict[str, Any]) -> dict[str, Any]:
         add = _run([sys.executable, str(shutil_copy), "add", "验收任务"], work)
         ls = _run([sys.executable, str(shutil_copy), "list"], work)
         ok = add["exit_code"] == 0 and ls["exit_code"] == 0 and "验收任务" in ls["stdout"]
+        final_ok = combined_ok(ok)
+        evidence = (
+            "CLI 真跑 add → list，列表必须出现新增任务；测试套件：" + suite["evidence"]
+        )
         return {
-            "name": "business-acceptance", "passed": bool(ok), "kind": kind,
-            "status": "功能已完成" if ok else "功能未完成",
-            "exit_code": 0 if ok else 1,
-            "evidence": "CLI 真跑 add → list，列表必须出现新增任务",
+            "name": "business-acceptance", "passed": final_ok, "kind": kind,
+            "status": "功能已完成" if final_ok else "功能未完成",
+            "exit_code": 0 if final_ok else 1,
+            "evidence": evidence,
             "checks": [{"name": "todo-cli-add-list", "passed": bool(ok), **add}, ls],
+            "probe_passed": bool(ok), "suite": suite,
         }

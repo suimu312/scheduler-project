@@ -36,3 +36,6 @@ assignment-2/outputs/ui-run/
 # 演示跑的中间工作区（封存后的成果在 deliverables/，这里不入库）
 assignment-2/outputs/web-demo/workspace/
 assignment-2/outputs/web-demo/final-project/
+
+# 可视化组最终演示包（含本地 .env 密钥与内置 runtime，不入库）
+FlowPilot/

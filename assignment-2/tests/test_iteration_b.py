@@ -1,0 +1,199 @@
+"""成员 B 迭代项回归测试：P0-5 真实测试套件验收、P0-6 证据包、
+P1-4 角色分层选模、P2-3 封存冷启复验。"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / "assignment-2" / "src"
+sys.path.insert(0, str(SRC))
+
+import acceptance  # noqa: E402
+import delivery  # noqa: E402
+import evidence  # noqa: E402
+from agents import registry  # noqa: E402
+from unittest.mock import patch  # noqa: E402
+
+SPEC_WORDCOUNT = ROOT / "assignment-2" / "samples" / "design-specs" / "wordcount-cli.json"
+
+
+class TestSuiteAcceptanceTest(unittest.TestCase):
+    """P0-5：项目自带测试套件真跑，失败用例不能被放过。"""
+
+    def test_run_test_suite_reports_case_results(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="a2-suite-") as tmp:
+            project = Path(tmp)
+            (project / "mymod.py").write_text("def ok():\n    return True\n", encoding="utf-8")
+            (project / "test_mymod.py").write_text(
+                "import unittest\nimport mymod\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_ok(self):\n        self.assertTrue(mymod.ok())\n",
+                encoding="utf-8",
+            )
+            suite = acceptance.run_test_suite(project)
+            self.assertTrue(suite["executed"])
+            self.assertTrue(suite["passed"])
+            self.assertEqual(suite["exit_code"], 0)
+            self.assertIn("test_ok", str(suite["case_results"]))
+
+    def test_business_check_fails_when_project_suite_fails(self) -> None:
+        """探针通过但测试套件里有失败用例 → 整体必须判失败。"""
+        with tempfile.TemporaryDirectory(prefix="a2-suite-fail-") as tmp:
+            project = Path(tmp)
+            (project / "wordcount.py").write_text(acceptance.WORDCOUNT_PY, encoding="utf-8")
+            (project / "test_broken.py").write_text(
+                "import unittest\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_always_fails(self):\n        self.assertEqual(1, 2)\n",
+                encoding="utf-8",
+            )
+            spec = json.loads(SPEC_WORDCOUNT.read_text(encoding="utf-8"))
+            report = acceptance.business_check(project, spec)
+            self.assertTrue(report.get("probe_passed"), "确定性探针本身应通过")
+            self.assertFalse(report["passed"], "测试套件失败时整体必须判失败")
+            self.assertEqual(report["status"], "功能未完成")
+            self.assertIn("测试套件", report["evidence"])
+            self.assertFalse(report["suite"]["passed"])
+
+    def test_no_test_file_falls_back_to_probe(self) -> None:
+        """没有测试文件时靠探针兜底，兼容老项目，不误判失败。"""
+        with tempfile.TemporaryDirectory(prefix="a2-nosuite-") as tmp:
+            project = Path(tmp)
+            (project / "wordcount.py").write_text(acceptance.WORDCOUNT_PY, encoding="utf-8")
+            spec = json.loads(SPEC_WORDCOUNT.read_text(encoding="utf-8"))
+            report = acceptance.business_check(project, spec)
+            self.assertTrue(report["passed"])
+            self.assertFalse(report["suite"]["executed"])
+
+
+class OutputConflictTest(unittest.TestCase):
+    """P2-1：同波并发任务的产物冲突在编排阶段被拦截。"""
+
+    def test_output_conflicts_detects_overlap_in_same_wave(self) -> None:
+        import orchestrator
+
+        class FakePlan:
+            tasks = [
+                {"task_id": "A", "outputs": ["shared.py", "a.py"]},
+                {"task_id": "B", "outputs": ["shared.py"]},
+                {"task_id": "C", "outputs": ["c.py"]},
+            ]
+            waves = [["A", "B", "C"]]
+
+        conflicts = orchestrator.output_conflicts(FakePlan())
+        self.assertEqual(len(conflicts), 1)
+        self.assertEqual(conflicts[0]["file"], "shared.py")
+        self.assertIn(conflicts[0]["task_a"], "AB")
+        self.assertEqual(conflicts[0]["task_b"], "B")
+
+    def test_no_conflict_across_different_waves(self) -> None:
+        import orchestrator
+
+        class FakePlan:
+            tasks = [
+                {"task_id": "A", "outputs": ["shared.py"]},
+                {"task_id": "B", "outputs": ["shared.py"]},
+            ]
+            waves = [["A"], ["B"]]
+
+        self.assertEqual(orchestrator.output_conflicts(FakePlan()), [])
+
+
+class RoleModelRoutingTest(unittest.TestCase):
+    """P1-4：不同角色可用不同模型，未配置时回退全局，向后兼容。"""
+
+    def test_role_specific_model_overrides_global(self) -> None:
+        values = {
+            "LLM_EXEC_API_KEY": "sk-exec",
+            "LLM_EXEC_MODEL": "qwen-plus",           # 全局默认
+            "LLM_EXEC_MODEL_CODER": "qwen-max",       # 编码用强模型
+            "LLM_EXEC_MODEL_ANALYST": "qwen-flash",   # 文档用便宜模型
+        }
+        with patch.object(registry.os, "getenv",
+                          side_effect=lambda k, d=None: values.get(k, d)), \
+             patch.object(registry, "get_client") as mocked:
+            registry._execution_client("live", role="coder")
+            self.assertEqual(mocked.call_args.kwargs["model"], "qwen-max")
+            registry._execution_client("live", role="analyst")
+            self.assertEqual(mocked.call_args.kwargs["model"], "qwen-flash")
+            registry._execution_client("live", role="delivery")
+            self.assertEqual(mocked.call_args.kwargs["model"], "qwen-plus", "无专用配置回退全局")
+
+    def test_role_key_normalization(self) -> None:
+        self.assertEqual(registry._role_model_key("test-engineer"), "TEST_ENGINEER")
+        self.assertEqual(registry._role_model_key("coder"), "CODER")
+
+
+class EvidencePackageTest(unittest.TestCase):
+    """P0-6：证据包能复现结论，缺文件如实标记。"""
+
+    def test_export_evidence_collects_sources_and_hashes(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="a2-evidence-") as tmp:
+            root = Path(tmp)
+            (root / "run-state.json").write_text(
+                json.dumps({"run_id": "r1", "status": "done", "mode": "live"}), encoding="utf-8"
+            )
+            (root / "test-report.json").write_text(
+                json.dumps({"passed": True, "functional_status": "implemented"}), encoding="utf-8"
+            )
+            (root / "events.jsonl").write_text(
+                json.dumps({"stage": "execute", "model": "qwen-plus"}) + "\n", encoding="utf-8"
+            )
+            results = root / "task-results"
+            results.mkdir()
+            (results / "A1.json").write_text(
+                json.dumps({"task_id": "A1", "source": "llm", "model": "qwen-plus",
+                            "status": "done", "functional_status": "implemented"}),
+                encoding="utf-8",
+            )
+            report = evidence.export_evidence(root)
+            self.assertEqual(report["run_id"], "r1")
+            self.assertTrue(report["conclusion"]["test_passed"])
+            self.assertEqual(report["source_distribution"].get("llm"), 1)
+            self.assertEqual(report["model_called_tasks"], 1)
+            self.assertTrue((root / "evidence" / "events.jsonl").exists())
+            self.assertTrue((root / "evidence" / "task-sources.json").exists())
+            self.assertTrue((root / "evidence" / "task-results" / "A1.json").exists())
+            ev = json.loads((root / "evidence" / "evidence-report.json").read_text(encoding="utf-8"))
+            missing = [a for a in ev["artifacts"] if a.get("missing")]
+            self.assertTrue(missing, "未提供的产物应标记 missing 而不是伪造")
+
+
+class DeliverySealTest(unittest.TestCase):
+    """P2-3：封存 + SHA 清单 + 干净环境复验，失败如实留档。"""
+
+    def test_deliver_seals_with_manifest_and_checks(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="a2-deliver-") as tmp:
+            root = Path(tmp)
+            project = root / "project"
+            project.mkdir()
+            (project / "app.py").write_text("print('ok')\n", encoding="utf-8")
+            (project / "todos.json").write_text("[1,2,3]", encoding="utf-8")
+            out = root / "out"
+            report = delivery.deliver(project, out, entry="missing.py")
+            self.assertTrue((out / "deliverables" / "MANIFEST.json").exists())
+            manifest = json.loads((out / "deliverables" / "MANIFEST.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["file_count"], 1, "todos.json 运行数据不应被封存")
+            self.assertEqual(manifest["files"][0]["path"], "app.py")
+            self.assertEqual(len(manifest["files"][0]["sha256"]), 64)
+            self.assertFalse(report["passed"], "入口缺失时复验应失败")
+            self.assertIn("未找到入口", str(report["checks"]))
+            # P2-3：ZIP 封存 + 零模型调用复验标注
+            self.assertTrue((out / "deliverables.zip").exists())
+            self.assertEqual(len(report["zip_sha256"]), 64)
+            self.assertEqual(report["reverification"]["model_calls"], 0)
+            self.assertTrue(report["reverification"]["clean_dir"])
+            import zipfile
+            with zipfile.ZipFile(out / "deliverables.zip") as zf:
+                self.assertIn("app.py", zf.namelist())
+                self.assertNotIn("todos.json", zf.namelist())
+
+
+if __name__ == "__main__":
+    unittest.main()

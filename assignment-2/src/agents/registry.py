@@ -16,6 +16,7 @@ from __future__ import annotations
 import ast
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Callable, Optional
@@ -366,14 +367,30 @@ def _content_for(filename: str, env: TaskEnvelope, workspace: Path | None = None
     )
 
 
-def _execution_client(mode: str = "live"):
-    """B 侧专用模型客户端：LLM_EXEC_* 优先，未配置时回退到 LLM_*。"""
+def _role_model_key(role: str) -> str:
+    """role → 环境变量后缀：test-engineer -> TEST_ENGINEER。"""
+    return re.sub(r"[^A-Z0-9]", "_", str(role).upper()).strip("_")
+
+
+def _execution_client(mode: str = "live", role: str | None = None):
+    """B 侧专用模型客户端：LLM_EXEC_* 优先，未配置时回退到 LLM_*。
+
+    P1-4 角色分层选模：若配置了 LLM_EXEC_MODEL_<ROLE>（如
+    LLM_EXEC_MODEL_CODER=qwen-plus、LLM_EXEC_MODEL_ANALYST=qwen-flash），
+    该角色用专用模型；密钥/base_url 仍走 B 侧统一配置，避免重复填 key。
+    未配置时行为与原来完全一致，保证向后兼容与离线降级。
+    """
     load_dotenv()  # 先加载仓库根 .env，否则下面的 getenv 读不到 B 侧配置
+    model = os.getenv("LLM_EXEC_MODEL") or None
+    if role:
+        role_model = os.getenv(f"LLM_EXEC_MODEL_{_role_model_key(role)}")
+        if role_model and role_model.strip():
+            model = role_model.strip()
     return get_client(
         mode,
         api_key=os.getenv("LLM_EXEC_API_KEY") or None,
         base_url=os.getenv("LLM_EXEC_BASE_URL") or None,
-        model=os.getenv("LLM_EXEC_MODEL") or None,
+        model=model,
     )
 
 
@@ -747,7 +764,7 @@ def _generate_content(
         return template, False, None, None
 
     try:
-        response = _execution_client("live").call(
+        response = _execution_client("live", role=env.role).call(
             _build_prompt(filename, env, workspace),
             system="你是严谨的程序员，只输出文件内容本身，不要输出解释或代码块标记。",
             temperature=0.2,
@@ -804,7 +821,7 @@ def _regenerate_with_feedback(
         + "\n```\n\n请修正上述问题，只输出修正后的完整文件内容，不要解释、不要代码块标记。"
     )
     try:
-        response = _execution_client("live").call(
+        response = _execution_client("live", role=env.role).call(
             prompt,
             system="你是严谨的程序员，只输出文件内容本身，不要输出解释或代码块标记。",
             temperature=0.1,

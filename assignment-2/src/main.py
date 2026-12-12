@@ -45,6 +45,8 @@ from orchestrator import (  # noqa: E402
 from agents.registry import dispatch  # noqa: E402
 from integrator import integrate  # noqa: E402
 from tester import test_project  # noqa: E402
+from delivery import deliver  # noqa: E402
+from evidence import export_evidence  # noqa: E402
 
 DEFAULT_SPEC = HERE.parent / "samples" / "design-specs" / "todo-cli.json"
 DEFAULT_OUTPUT = HERE.parent / "outputs"
@@ -323,11 +325,23 @@ def _execute_and_deliver(
     test_report = test_project(output_dir / "final-project", output_dir)
     event_log.emit("test", "tester", "自动化测试与复验", test_report["summary"], mode=exec_mode)
 
+    # P2-3/P0-6：CLI 路径同样封存交付并导出证据包（此前只有阶段化页面路径有）
+    delivery_report = deliver(output_dir / "final-project", output_dir)
+    event_log.emit("delivery", "delivery", "成果封存与复验", delivery_report["summary"], mode=exec_mode)
+    evidence_report = export_evidence(output_dir)
+    event_log.emit(
+        "evidence", "operator", "导出运行证据包",
+        f"{len(evidence_report['artifacts'])} 项产物 SHA，{evidence_report['model_called_tasks']} 个任务调用模型",
+        mode=exec_mode,
+    )
+
     print(f"[6/6] 集成：{integration['summary']}")
     print(f"      测试：{test_report['summary']}")
+    print(f"      封存：{delivery_report['summary']}")
+    print(f"      证据：evidence/（{len(evidence_report['artifacts'])} 项产物 SHA）")
     print(f"[完成] 最终成果：{output_dir / 'final-project'}")
     print(f"[完成] 事件流：{output_dir / 'events.jsonl'}")
-    return 0 if test_report.get("passed") else 1
+    return 0 if test_report.get("passed") and delivery_report.get("passed") else 1
 
 
 def _run_from_plan(

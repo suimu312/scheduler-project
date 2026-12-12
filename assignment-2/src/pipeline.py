@@ -38,6 +38,7 @@ from orchestrator import build_plan, run_plan, validate_plan, write_plan  # noqa
 from integrator import integrate  # noqa: E402
 from tester import test_project  # noqa: E402
 from delivery import deliver  # noqa: E402
+from evidence import export_evidence  # noqa: E402
 from stages import StageRejected, StageRunner  # noqa: E402
 from main import _resolve_modes  # noqa: E402
 from agents import specialists  # noqa: F401,E402  导入即注册扩展角色
@@ -151,10 +152,12 @@ def _s7(ctx: dict[str, Any]) -> dict[str, Any]:
 def _s8(ctx: dict[str, Any]) -> dict[str, Any]:
     delivery = deliver(ctx["output_dir"] / "final-project", ctx["output_dir"])
     ctx["delivery"] = delivery
+    evidence = export_evidence(ctx["output_dir"])
+    ctx["evidence"] = evidence
     return {
         "status": "done" if delivery.get("passed") else "failed",
-        "summary": delivery["summary"],
-        "artifacts": delivery["artifacts"],
+        "summary": delivery["summary"] + f"；证据包：evidence/（{len(evidence['artifacts'])} 项产物 SHA）",
+        "artifacts": delivery["artifacts"] + ["evidence/"],
     }
 
 

@@ -1,0 +1,148 @@
+{
+  "run_id": "20261212-184228-wordcount-cli",
+  "spec_id": "A2-EXT-WORDCOUNT",
+  "plan_version": 1,
+  "status": "done",
+  "started_at": "2026-12-12T18:42:28+08:00",
+  "finished_at": "2026-12-12T18:42:52+08:00",
+  "mode": "live",
+  "waves": [
+    [
+      "T1"
+    ],
+    [
+      "T2",
+      "T3"
+    ]
+  ],
+  "critical_path": [
+    "T1",
+    "T2"
+  ],
+  "policies": {
+    "max_retry": 1,
+    "retry_backoff_s": 0.0,
+    "retry_backoff_max_s": 60,
+    "timeout_s": 900,
+    "max_parallel": 4,
+    "on_failure": "continue",
+    "human_gates": [],
+    "final_gate": false
+  },
+  "resumed_tasks": [],
+  "tasks": {
+    "T1": {
+      "task_id": "T1",
+      "role": "dev",
+      "status": "done",
+      "wave": 1,
+      "depends_on": [],
+      "outputs": [
+        "wordcount.py"
+      ],
+      "attempts": 1,
+      "summary": "dev 生成 1 个文件：wordcount.py；模型真实生成 1 个：wordcount.py；来源=大模型生成（wordcount.py:大模型生成）",
+      "model_called": true,
+      "model": "qwen-plus",
+      "mode": "live",
+      "feedback": "",
+      "gate_action": "",
+      "fatal": false,
+      "resumed": false,
+      "verify": {
+        "passed": true,
+        "skipped": false,
+        "checks": [
+          {
+            "name": "产出存在：wordcount.py",
+            "passed": true
+          }
+        ],
+        "detail": "全部产出存在",
+        "checked_at": "2026-12-12T18:42:38+08:00"
+      },
+      "started_at": "2026-12-12T18:42:28+08:00",
+      "ended_at": "2026-12-12T18:42:38+08:00",
+      "duration_s": 10.451
+    },
+    "T2": {
+      "task_id": "T2",
+      "role": "qa",
+      "status": "done",
+      "wave": 2,
+      "depends_on": [
+        "T1"
+      ],
+      "outputs": [
+        "test_wordcount.py"
+      ],
+      "attempts": 1,
+      "summary": "qa 生成 1 个文件：test_wordcount.py；来源=模板骨架（test_wordcount.py:模板骨架）；回退原因：test_wordcount.py: 模型生成未通过校验（测试跑不通：---------------------------------------------------------------------- / Ran 3 tests in 0.001s /  / FAILED (failures=1)），已回退模板",
+      "model_called": true,
+      "model": "qwen-plus",
+      "mode": "live",
+      "feedback": "",
+      "gate_action": "",
+      "fatal": false,
+      "resumed": false,
+      "verify": {
+        "passed": true,
+        "skipped": false,
+        "checks": [
+          {
+            "name": "产出存在：test_wordcount.py",
+            "passed": true
+          }
+        ],
+        "detail": "全部产出存在",
+        "checked_at": "2026-12-12T18:42:52+08:00"
+      },
+      "started_at": "2026-12-12T18:42:38+08:00",
+      "ended_at": "2026-12-12T18:42:52+08:00",
+      "duration_s": 9.422
+    },
+    "T3": {
+      "task_id": "T3",
+      "role": "reviewer",
+      "status": "done",
+      "wave": 2,
+      "depends_on": [
+        "T1"
+      ],
+      "outputs": [
+        "README.md"
+      ],
+      "attempts": 1,
+      "summary": "reviewer 生成 1 个文件：README.md；模型真实生成 1 个：README.md；来源=大模型生成（README.md:大模型生成）",
+      "model_called": true,
+      "model": "qwen-plus",
+      "mode": "live",
+      "feedback": "",
+      "gate_action": "",
+      "fatal": false,
+      "resumed": false,
+      "verify": {
+        "passed": true,
+        "skipped": false,
+        "checks": [
+          {
+            "name": "产出存在：README.md",
+            "passed": true
+          }
+        ],
+        "detail": "全部产出存在",
+        "checked_at": "2026-12-12T18:42:52+08:00"
+      },
+      "started_at": "2026-12-12T18:42:38+08:00",
+      "ended_at": "2026-12-12T18:42:52+08:00",
+      "duration_s": 13.592
+    }
+  },
+  "counters": {
+    "done": 3,
+    "failed": 0,
+    "skipped": 0,
+    "retried": 0,
+    "gated": 0
+  }
+}
