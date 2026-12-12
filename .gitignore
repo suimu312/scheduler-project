@@ -28,3 +28,17 @@ Thumbs.db
 
 # 运行产物（自检/演练的 state.json、events.jsonl 不入库）
 runs/
+
+# Final distribution: private configuration and generated evidence stay local.
+.env*
+!.env.example
+outputs/
+diagnostics/
+release-build/
+release-check/
+!/assignment-2/dist/
+!/assignment-2/dist/**
+
+# This GitHub publication contains source only.
+/assignment-3/releases/*.zip
+/assignment-3/releases/*.sha256

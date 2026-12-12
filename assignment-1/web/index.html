@@ -1,140 +1,51 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>作业1 · 需求收敛到设计规格</title>
-  <link rel="stylesheet" href="/styles.css">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>FlowPilot · 需求讨论</title>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-mark">A1</span>
-      <div>
-        <div class="brand-title">作业1</div>
-        <div class="brand-sub">零散想法 → 需求规格 → 设计规格</div>
-      </div>
-    </div>
-    <div class="top-actions">
-      <span class="status-pill" id="status-pill">等待输入</span>
-      <button class="btn ghost" id="btn-download" type="button">下载全部产物</button>
-    </div>
-  </header>
-
-  <main class="layout">
-    <section class="panel input-panel">
-      <div class="panel-head">
-        <h2>输入与参数</h2>
-        <p>每行一条零散需求，和 CLI 走同一条流水线</p>
-      </div>
-
-      <label class="field">
-        <span>零散需求 <em>每行一条，逗号可拆分短句</em></span>
-        <textarea id="ideas" spellcheck="false" placeholder="例如：希望能记录每天的学习时间"></textarea>
-      </label>
-
-      <label class="field">
-        <span>项目标题</span>
-        <input id="cfg-title" type="text" placeholder="未命名项目">
-      </label>
-
-      <label class="field">
-        <span>运行模式 <em>live 需要 assignment-1/.env 里的 LLM_API_KEY</em></span>
-        <select id="cfg-mode">
-          <option value="offline" selected>不联网（规则引擎，可复算）</option>
-          <option value="live">真实模型（调用 LLM）</option>
-        </select>
-      </label>
-
-      <div class="field-grid">
-        <label class="field">
-          <span>一致性阈值 <b id="threshold-value">0.60</b></span>
-          <input id="cfg-threshold" type="range" min="0.30" max="0.99" step="0.05" value="0.60">
-          <span class="range-hints"><i>0.30 宽松</i><i>0.99 严格</i></span>
-        </label>
-        <label class="field">
-          <span>最多讨论轮次</span>
-          <input id="cfg-rounds" type="number" min="1" max="30" value="4">
-        </label>
-        <label class="field">
-          <span>每轮候选方案数</span>
-          <input id="cfg-candidates" type="number" min="1" max="10" value="3">
-        </label>
-        <label class="field">
-          <span>评审通过分数线</span>
-          <input id="cfg-review-score" type="number" min="0" max="10" step="0.5" value="7">
-        </label>
-      </div>
-
-      <div class="btn-row">
-        <button class="btn primary" id="btn-run" type="button">开始运行</button>
-        <button class="btn ghost" id="btn-sample" type="button">恢复示例</button>
-      </div>
-
-      <div class="note">
-        <strong>产物写到哪里</strong>
-        Web 每次运行只写 <code>assignment-1/runs/web/&lt;run_id&gt;/</code>，
-        不会覆盖入库的 <code>outputs/</code>。
-      </div>
+  <aside class="sidebar">
+    <a class="side-brand" href="/assignment-1/"><span class="flow-logo">f<span></span></span><span>FlowPilot</span></a>
+    <div class="space-card"><span class="space-icon">10</span><div>软件工程项目实践<small>第十组 · 演示工作区</small></div><span class="chevron">⌄</span></div>
+    <nav class="site-nav" aria-label="作业切换">
+      <a class="site-link selected" href="/assignment-1/"><span class="site-number">01</span><span>需求讨论</span></a>
+      <a class="site-link" href="/assignment-2/"><span class="site-number">02</span><span>编排执行</span></a>
+    </nav>
+    <section class="history-section" aria-label="历史项目">
+      <div class="side-label">历史项目 <span id="history-count">0</span></div>
+      <div id="history-list"><p class="history-empty">暂无历史项目</p></div>
     </section>
-
-    <section class="panel result-panel">
-      <div id="empty-state" class="empty">
-        <svg viewBox="0 0 220 140" aria-hidden="true">
-          <rect x="12" y="16" width="70" height="46" rx="10" class="svg-box"/>
-          <rect x="75" y="47" width="70" height="46" rx="10" class="svg-box alt"/>
-          <rect x="138" y="16" width="70" height="46" rx="10" class="svg-box"/>
-          <path d="M82 39 H138 M82 70 H138" class="svg-line"/>
-          <circle cx="47" cy="39" r="7" class="svg-dot"/>
-          <circle cx="173" cy="39" r="7" class="svg-dot"/>
-          <circle cx="110" cy="70" r="8" class="svg-dot main"/>
-        </svg>
-        <h3>等待运行</h3>
-        <p>在左侧输入零散需求并设置参数，点击「开始运行」即可看到完整流程。</p>
-      </div>
-
-      <div id="loading" class="loading hidden">
-        <div class="spinner"></div>
-        <div>
-          <strong id="loading-title">正在运行工作流</strong>
-          <p id="loading-detail">多轮讨论 → 需求规格 → 设计规格 → 评审修订</p>
-        </div>
-      </div>
-
-      <div id="error" class="error hidden">
-        <div id="error-message"></div>
-        <div class="error-actions">
-          <button class="btn ghost small hidden" id="btn-retry-offline" type="button">离线重跑</button>
-        </div>
-        <details id="traceback-box" class="hidden">
-          <summary>展开技术细节</summary>
-          <pre><code id="traceback-text"></code></pre>
-        </details>
-      </div>
-
-      <div id="dashboard" class="hidden">
-        <div class="kpis" id="kpis"></div>
-
-        <div class="section-title">流程状态</div>
-        <div class="pipeline" id="pipeline"></div>
-
-        <div class="tabs" id="tabs">
-          <button type="button" data-tab="consistency" class="active">收敛过程</button>
-          <button type="button" data-tab="requirements">需求规格</button>
-          <button type="button" data-tab="design">设计规格</button>
-          <button type="button" data-tab="review">评审报告</button>
-          <button type="button" data-tab="files">产物文件</button>
-        </div>
-
-        <div class="tab-panel" id="panel-consistency"></div>
-        <div class="tab-panel hidden" id="panel-requirements"></div>
-        <div class="tab-panel hidden" id="panel-design"></div>
-        <div class="tab-panel hidden" id="panel-review"></div>
-        <div class="tab-panel hidden" id="panel-files"></div>
-      </div>
-    </section>
-  </main>
-
-  <script src="/app.js"></script>
+  </aside>
+  <div class="app-shell">
+    <header class="topbar"><div class="breadcrumb">演示空间 <span>/</span> <strong>作业一</strong></div><nav class="site-mobile" aria-label="作业切换"><a class="site-link selected" href="/assignment-1/">01 需求讨论</a><a class="site-link" href="/assignment-2/">02 编排执行</a></nav></header>
+    <main>
+      <div class="page-heading"><h1>需求讨论</h1><div class="heading-actions"><button class="btn" id="btn-new" type="button">新建项目</button><button class="btn hidden" id="btn-confirm" type="button">人工确认</button><button class="btn" id="btn-download" type="button">下载产物</button><button class="btn primary" id="btn-run" type="button">开始运行</button></div></div>
+      <div class="mobile-history"><label for="history-select">历史项目</label><select id="history-select" aria-label="选择历史项目"><option value="">当前草稿</option></select></div>
+      <section class="run-bar"><div class="run-identity"><span class="run-icon">01</span><div><strong id="run-title">需求讨论与设计</strong><div class="run-meta"><span class="status-pill" id="status-pill">等待输入</span><span id="viewing-history" class="history-badge hidden">历史项目</span><span id="confirmation-revision" class="history-badge hidden">人工修订</span><span id="confirmation-review-note" class="revision-note hidden">原评审对应修改前版本</span><button id="return-current" class="text-button hidden" type="button">返回当前项目</button></div></div></div><label class="mode-label">运行模式 <select id="cfg-mode"><option value="offline">离线 · 规则引擎</option><option value="live">在线 · 真实模型</option></select></label></section>
+      <p id="confirmation-feedback" class="confirmation-feedback hidden" role="status" aria-live="polite"></p>
+      <section id="input-panel" class="panel input-panel">
+        <div class="panel-head"><h2>零散需求</h2><button class="btn small" id="btn-sample" type="button">恢复示例</button></div>
+        <div class="input-grid"><label class="field ideas-field"><span>需求内容 <em>每行一条</em></span><textarea id="ideas" spellcheck="false" placeholder="每行写一条想法、功能或限制条件"></textarea></label><div><label class="field"><span>项目标题</span><input id="cfg-title" type="text" placeholder="未命名项目"></label><details class="advanced-settings"><summary>讨论参数</summary><div class="field-grid"><label class="field"><span>一致性阈值 <b id="threshold-value">0.60</b></span><input id="cfg-threshold" type="range" min="0.30" max="0.99" step="0.05" value="0.60"></label><label class="field"><span>最多讨论轮次</span><input id="cfg-rounds" type="number" min="1" max="30" value="4"></label><label class="field"><span>每轮候选方案数</span><input id="cfg-candidates" type="number" min="1" max="10" value="3"></label><label class="field"><span>评审通过分数线</span><input id="cfg-review-score" type="number" min="0" max="10" step="0.5" value="7"></label></div></details></div></div>
+      </section>
+      <div id="loading" class="loading hidden"><div class="spinner"></div><div><strong id="loading-title">正在运行工作流</strong><p id="loading-detail">等待执行进展…</p></div></div>
+      <div id="error" class="error hidden"><div id="error-message"></div><div class="error-actions"><button class="btn small hidden" id="btn-retry-offline" type="button">离线重跑</button></div><details id="traceback-box" class="hidden"><summary>技术详情</summary><pre><code id="traceback-text"></code></pre></details></div>
+      <div id="empty-state" class="empty hidden"><p>填写需求后开始讨论</p></div>
+      <section class="pipeline" id="pipeline" aria-label="工作流进度"></section>
+      <div id="dashboard" class="hidden"><div class="kpis" id="kpis"></div></div>
+      <section class="workspace process-panel">
+        <div class="workspace-head"><h2>讨论流程</h2><span id="event-count" class="subtle">等待运行</span></div>
+        <div class="graph-layout"><div class="graph-area"><div class="graph-toolbar"><label class="round-picker">讨论轮次 <select id="flow-round" aria-label="选择讨论轮次"><option value="1">第 1 轮</option></select></label><div class="graph-controls"><button id="flow-zoom-out" aria-label="缩小">−</button><span id="flow-zoom-label">100%</span><button id="flow-zoom-in" aria-label="放大">+</button><button id="flow-fit" aria-label="适应画布">↗</button></div></div><div class="graph-scroll" id="flow-scroll"><div class="graph-canvas" id="flow-canvas"></div></div><div class="graph-footer"><div class="legend"><span><i class="legend-done"></i>已完成</span><span><i class="legend-running"></i>当前步骤</span><span><i class="legend-pending"></i>待执行</span></div></div></div><aside class="inspector"><div class="inspector-heading"><h3 id="flow-detail-title">步骤详情</h3></div><div id="event-focus" class="event-focus"><p class="subtle">点击节点查看讨论内容与产物。</p></div></aside></div>
+      </section>
+      <section class="workspace details-workspace"><div class="tabs" id="tabs"><button type="button" data-tab="consistency" class="active">收敛记录</button><button type="button" data-tab="requirements">需求规格</button><button type="button" data-tab="design">设计规格</button><button type="button" data-tab="review">评审报告</button><button type="button" data-tab="events">运行日志</button><button type="button" data-tab="files">产物文件</button></div><div class="tab-content"><div class="tab-panel" id="panel-consistency"></div><div class="tab-panel hidden" id="panel-requirements"></div><div class="tab-panel hidden" id="panel-design"></div><div class="tab-panel hidden" id="panel-review"></div><div class="tab-panel hidden" id="panel-events"></div><div class="tab-panel hidden" id="panel-files"></div></div></section>
+    </main>
+  </div>
+  <dialog id="confirmation-dialog" class="confirmation-dialog" aria-labelledby="confirmation-title" aria-describedby="confirmation-description">
+    <header class="confirmation-head"><div><h2 id="confirmation-title">人工确认</h2><p id="confirmation-description">逐项确认，保存后更新需求与设计规格。</p></div><button id="confirmation-close" class="confirmation-close" type="button" aria-label="关闭人工确认">×</button></header>
+    <div class="confirmation-body"><div id="confirmation-latest" class="confirmation-latest hidden"><span>已有更新的确认版本</span><button id="confirmation-open-latest" class="btn small" type="button">打开最新确认版</button></div><div id="confirmation-error" class="confirmation-error hidden" role="alert"></div><div id="confirmation-conflicts" class="confirmation-conflicts hidden"></div><div id="confirmation-list"></div></div>
+    <footer class="confirmation-footer"><div><p id="confirmation-status" aria-live="polite">正在读取确认事项…</p><button id="confirmation-accept-all" class="text-button" type="button" title="仅选择采纳，点击保存后生效">全部选为采纳</button></div><button id="confirmation-save" class="btn primary" type="button" disabled>保存并更新规格</button></footer>
+  </dialog>
+  <script src="workflow.js"></script><script src="confirmations.js"></script><script src="app.js"></script>
 </body>
 </html>

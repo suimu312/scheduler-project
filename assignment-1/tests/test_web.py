@@ -91,6 +91,16 @@ class WebEntryTest(unittest.TestCase):
             # 溯源表（这次新增的可视化点）要能读到
             trace = body["artifacts"]["json"]["requirement-spec.trace.json"]
             self.assertTrue(trace.get("traceability"))
+            _, state_body = self._get("/api/status")
+            events = json.loads(state_body)["events"]
+            self.assertGreater(len(events), 10)
+            proposals = [e for e in events if e.get("solution")]
+            self.assertGreaterEqual(len(proposals), 3)
+            self.assertTrue(proposals[0]["solution"]["features"])
+            self.assertEqual(proposals[0]["round"], 1)
+            history = body["artifacts"]["json"]["discussion-history.json"]
+            self.assertIn("draft", history["rounds"][1])
+
         finally:
             shutil.rmtree(out_dir, ignore_errors=True)
 

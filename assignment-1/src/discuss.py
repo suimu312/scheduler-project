@@ -134,6 +134,9 @@ def run_discussion(planner: Any, raw_input: Dict[str, Any], cfg: Dict[str, Any],
     chosen: Optional[Dict[str, Any]] = None
 
     for round_no in range(1, limit + 1):
+        events.log("discussion", f"round-{round_no}", "开始讨论轮次",
+                   f"开始第 {round_no} 轮" + ("，上一轮一致性不足" if round_no > 1 else ""),
+                   model_called=False, extra={"round": round_no, "round_status": "started"})
         ctx = None
         draft = None
         if round_no > 1:
@@ -145,7 +148,7 @@ def run_discussion(planner: Any, raw_input: Dict[str, Any], cfg: Dict[str, Any],
                     events.log("discussion", f"moderator-{round_no}", "蒸馏合并稿",
                                f"{len(draft.get('features', []))} 个功能点，"
                                f"裁决 {len(draft.get('decisions', [])) or 0} 条分歧",
-                               model_called=planner.is_live)
+                               model_called=planner.is_live, extra={"round": round_no, "draft": draft})
             ctx = {
                 "round": round_no,
                 "previous_solutions": previous or [],
@@ -153,15 +156,26 @@ def run_discussion(planner: Any, raw_input: Dict[str, Any], cfg: Dict[str, Any],
                 "resolved": [d for d in ledger if d.get("status") == "closed"],
                 "draft": draft,
             }
-        solutions = planner.propose_solutions(raw_input, ctx)
-        if not solutions:
-            raise RuntimeError(f"第 {round_no} 轮没有产出任何候选方案")
-        for sol in solutions:
+        emitted_objects: set[int] = set()
+
+        def record_solution(sol: Dict[str, Any]) -> None:
             events.log("proposal", f"{sol['solution_id']}({sol['persona']})",
                        "生成候选方案",
                        f"{len(sol['features'])} 个功能点，" +
                        "、".join(f["title"] for f in sol["features"]),
-                       model_called=planner.is_live)
+                       model_called=planner.is_live,
+                       extra={"round": round_no, "solution": sol})
+            emitted_objects.add(id(sol))
+
+        if getattr(planner, "supports_solution_callback", False):
+            solutions = planner.propose_solutions(raw_input, ctx, on_solution=record_solution)
+        else:
+            solutions = planner.propose_solutions(raw_input, ctx)
+        if not solutions:
+            raise RuntimeError(f"第 {round_no} 轮没有产出任何候选方案")
+        for sol in solutions:
+            if id(sol) not in emitted_objects:
+                record_solution(sol)
 
         score = consistency.score_round(solutions, cfg)
         ledger = update_ledger(solutions, cfg, round_no, ledger)
@@ -172,7 +186,9 @@ def run_discussion(planner: Any, raw_input: Dict[str, Any], cfg: Dict[str, Any],
                    f"均值 {score['mean']:.2f}（阈值 {score['threshold']:.2f}），"
                    f"功能范围 {score['features_score']:.2f}（下限 {score['features_floor']:.2f}），"
                    f"最低一对 {score['min']:.2f}，未决分歧 {len(opened)} 条",
-                   model_called=False)
+                   model_called=False, extra={"round": round_no, "consistency": score,
+                       "decision": "converged" if score["consistent"] else
+                                   ("unconverged" if round_no >= limit else "continue")})
         for dispute in ledger:
             if dispute.get("status") == "closed" and dispute.get("closed_round") == round_no:
                 events.log("discussion", dispute["id"], "分歧点关闭",
@@ -185,6 +201,7 @@ def run_discussion(planner: Any, raw_input: Dict[str, Any], cfg: Dict[str, Any],
         rounds.append({
             "round": round_no,
             "solutions": solutions,
+            "draft": draft,
             "consistency": score,
             "open_disputes": opened,
             "closed_this_round": closed,

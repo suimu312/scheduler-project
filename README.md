@@ -1,3 +1,13 @@
+# FlowPilot 最终版（2026-12-12）
+
+最终内容按作业分类：作业1在 [assignment-1](assignment-1/)，作业2在 [assignment-2](assignment-2/)，统一网站、分发工具和验收示例在 [assignment-3](assignment-3/README.md)。
+
+本仓库仅上传源码、配置样例、说明和验证记录，不包含安装包或内置 Python 运行环境。
+
+**源码运行：**安装 Python 3.10+，在仓库根执行 `python assignment-3/tools/launch.py`。模型统一为 `deepseek-v4-flash-ga-260731`；密钥不随代码提供。
+
+---
+
 # 多智能体任务分解与编排系统
 
 > **先读总规范：[docs/规范文档.md](./docs/规范文档.md)** —— 分工边界、目录约定、独立性要求、验收标准都在这里；跨组字段见 [docs/contract.md](./docs/contract.md)。

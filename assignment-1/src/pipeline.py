@@ -79,7 +79,9 @@ def load_input(path: str | pathlib.Path) -> Dict[str, Any]:
 
 def _write(path: pathlib.Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(text, encoding="utf-8")
+    temporary.replace(path)
 
 
 def _write_json(path: pathlib.Path, payload: Any) -> None:
@@ -186,6 +188,16 @@ def _execute(raw_input: Dict[str, Any], input_name: str, out_dir: str,
 
     # ---- 第一步~第三步：多方案生成 → 一致性比对 → 多轮讨论收敛
     talk = discuss.run_discussion(planner, raw_input, cfg, events)
+    # Publish each phase before starting the next model call. Readiness means a
+    # readable artifact exists, rather than merely that generation has started.
+    _write_json(out / "discussion-history.json", {
+        "status": talk["status"], "config": talk["config"],
+        "rounds": talk["rounds"], "ledger": talk["ledger"],
+        "final_solution": talk["final_solution"],
+    })
+    events.log("discussion", "pipeline", "讨论产物已保存", "discussion-history.json",
+               model_called=False, extra={"files_ready": ["discussion-history.json"],
+                                          "round": len(talk["rounds"])})
     final_consistency = talk["final_consistency"] or {}
     converged = talk["status"] == "converged"
     say(f"[讨论] {len(talk['rounds'])} 轮 → {talk['status']}，"
@@ -255,6 +267,9 @@ def _execute(raw_input: Dict[str, Any], input_name: str, out_dir: str,
         "uncovered": uncovered,
     })
     _write(out / "requirement-spec.md", render.render_requirement(req_spec, trace))
+    events.log("requirement", "pipeline", "需求规格已保存", "需求规格已可查看",
+               model_called=False, extra={"files_ready": ["requirement-spec.json",
+                   "requirement-spec.trace.json", "requirement-spec.md"]})
 
     state["requirement"] = {
         "spec_id": req_spec["spec_id"],
@@ -296,6 +311,14 @@ def _execute(raw_input: Dict[str, Any], input_name: str, out_dir: str,
         "coverage_total": len(req_spec["requirements"]),
     }
 
+    # The initial design is a real draft while review is running. The strict
+    # six-field downstream contract stays unchanged; review status is separate.
+    _write_json(out / "design-spec.json", design_mod.to_contract(spec))
+    _write_json(out / "design-spec.trace.json", spec)
+    _write(out / "design-spec.md", render.render_design(spec, req_spec))
+    events.log("design", "pipeline", "设计草稿已保存", "设计规格已可查看，等待评审",
+               model_called=False, extra={"artifact_status": "draft", "files_ready": [
+                   "design-spec.json", "design-spec.trace.json", "design-spec.md"]})
     row = pass_gate("design", {"design": state["design"]})
     if stop_at == "gate_design":
         # 设计审查前停：设计工件按草稿落盘，评审还没跑
@@ -333,6 +356,7 @@ def _execute(raw_input: Dict[str, Any], input_name: str, out_dir: str,
                 "closed_this_round": r["closed_this_round"],
                 "decision": r["decision"],
                 "solutions": r["solutions"],
+                "draft": r.get("draft"),
             }
             for r in talk["rounds"]
         ],
@@ -341,6 +365,9 @@ def _execute(raw_input: Dict[str, Any], input_name: str, out_dir: str,
     })
     review_report = review_mod.to_report(result, req_spec, final_spec)
     _write_json(out / "review-report.json", review_report)
+    events.log("review", "pipeline", "评审产物已保存", result["verdict"],
+               model_called=False, extra={"files_ready": ["design-spec.json",
+                   "design-spec.trace.json", "design-spec.md", "review-report.json"]})
 
     # 评审砍过活才留初稿：版本链要能看出「驳回之后到底改了什么」
     if len(result["rounds"]) > 1 and json.dumps(spec, sort_keys=True) != json.dumps(final_spec, sort_keys=True):

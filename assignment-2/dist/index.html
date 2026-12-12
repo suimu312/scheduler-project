@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>FlowPilot · 编排执行</title>
+  <meta name="description" content="从设计规格到可运行成果的本地多智能体编排演示工作台。">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="/assignment-1/"><span class="brand-mark">f<span></span></span><span>FlowPilot</span></a>
+    <div class="space"><span class="space-icon">10</span><div>软件工程项目实践<small>第十组 · 演示工作区</small></div><span class="chevron">⌄</span></div>
+    <nav class="site-nav" aria-label="作业切换"><a class="site-link" href="/assignment-1/"><span class="site-number">01</span><span>需求讨论</span></a><a class="site-link selected" href="/assignment-2/"><span class="site-number">02</span><span>编排执行</span></a></nav>
+    <nav id="navigation" hidden></nav>
+    <div class="side-label project-label">设计规格 <span id="specCount">2</span></div>
+    <div id="scenarios"></div>
+    <div class="local-state"><span class="signal" id="connectionDot"></span><div id="connectionLabel">正在连接本地服务…</div><button id="helpBtn" title="使用说明" aria-label="使用说明">?</button></div>
+  </aside>
+  <div class="app-shell">
+    <header class="topbar"><div class="breadcrumb">演示空间 <span>/</span> <strong>作业二</strong></div><nav class="site-mobile" aria-label="作业切换"><a class="site-link " href="/assignment-1/">01 需求讨论</a><a class="site-link selected" href="/assignment-2/">02 编排执行</a></nav><div class="top-right"><span class="local-tag"><span data-icon="monitor"></span>本地工作区</span><span class="avatar">10</span></div></header>
+    <main>
+      <div class="page-heading"><h1>编排执行</h1><div class="heading-actions"><button class="button from-a1-button" id="importA1"><span data-icon="download"></span>导入作业一</button><button class="button" id="importSpec"><span data-icon="plus"></span>导入文件</button><button class="button history-action" id="historyBtn" title="查看验收记录" aria-label="查看验收记录"><span data-icon="history"></span></button><button class="button rework-action" id="reworkFailedBtn" hidden><span data-icon="refresh"></span>返工失败任务</button><button class="button primary" id="startBtn"><span data-icon="play"></span>开始运行</button></div></div>
+      <input id="specFile" type="file" accept=".json" hidden>
+      <div class="mobile-spec"><label for="scenarioSelect">设计规格</label><select id="scenarioSelect" aria-label="选择设计规格"></select></div>
+      <section class="run-bar"><div class="run-identity"><span class="run-icon" data-icon="layers"></span><div><strong id="runTitle">正在加载设计规格</strong><div class="run-meta"><span id="runBadge" class="badge neutral">加载中</span><span id="runId">—</span></div></div></div><div class="run-settings"><label class="mode-label">执行模式 <select id="modeSelect"><option value="offline">离线 · 无需密钥</option><option value="auto">自动 · 检测密钥</option><option value="live">在线 · 使用本机密钥</option></select></label><label class="switch-label"><input type="checkbox" id="slowMode" checked><span class="switch"></span>慢速演示</label><span class="control-divider"></span><button class="button small" id="pauseBtn" disabled><span data-icon="pause"></span>暂停</button><button class="button small dark" id="resumeBtn" hidden><span data-icon="play"></span>继续运行</button></div></section>
+      <section class="pipeline" id="pipeline" aria-label="执行流程"></section>
+      <section class="metrics" id="metrics"></section>
+      <section class="workspace">
+        <div class="workspace-head"><div class="tabs" id="tabs"><button class="tab active" data-view="graph">任务编排</button><button class="tab" data-view="spec">规格与任务</button><button class="tab" data-view="artifacts">产物与验收</button><button class="tab" data-view="events">运行日志</button></div><div class="workspace-actions"><span class="saved-label" id="savedLabel"><span class="tiny-dot"></span>记录已加载</span><button class="icon-button" id="exportBtn" title="导出当前记录" aria-label="导出当前记录"><span data-icon="download"></span></button></div></div>
+        <div id="graphView" class="view graph-layout"><div class="graph-area"><div class="graph-toolbar"><span class="graph-label">任务依赖</span><div class="graph-controls"><button id="zoomOut" aria-label="缩小">−</button><span id="zoomLabel">100%</span><button id="zoomIn" aria-label="放大">+</button><button id="fitBtn" aria-label="重置布局" title="重置布局"><span data-icon="maximize"></span></button></div></div><div class="graph-scroll" id="graphScroll"><div class="graph-canvas" id="graphCanvas"><svg id="edges" aria-hidden="true"></svg><div id="waveHeaders"></div><div id="nodes"></div></div></div><div class="graph-footer"><div class="legend"><span><i class="legend-done"></i>已完成</span><span><i class="legend-running"></i>运行中</span><span><i class="legend-pending"></i>待执行</span><span><i class="legend-critical"></i>关键路径</span></div></div></div><aside class="inspector" id="inspector"></aside></div>
+        <div id="specView" class="view padded" hidden></div><div id="artifactsView" class="view padded" hidden></div><div id="eventsView" class="view padded" hidden></div>
+      </section>
+      <section class="activity-strip"><span class="activity-icon" data-icon="activity"></span><div id="activityText">正在加载运行记录…</div><button id="allEvents">查看全部事件<span data-icon="chevron"></span></button></section>
+      <footer class="page-footer"><span id="footerMode"></span></footer>
+    </main>
+  </div>
+  <dialog id="editorDialog"><form method="dialog" class="dialog-head"><h2 id="editorTitle">查看产物</h2><button class="icon-button" aria-label="关闭">×</button></form><div class="editor-meta" id="editorMeta"></div><textarea id="fileEditor" spellcheck="false" aria-label="产物内容"></textarea><div class="editor-message" id="editorMessage"></div><div class="dialog-actions"><button class="button secondary" id="downloadFile">下载文件</button><button class="button secondary" id="saveFile">保存修改</button><button class="button primary" id="saveResume">保存并继续运行</button></div></dialog>
+  <dialog id="helpDialog"><form method="dialog" class="dialog-head"><h2>准备好，让流程跑起来</h2><button class="icon-button" aria-label="关闭">×</button></form><div class="help-content"><p>页面默认展示仓库里已有的真实模型验收记录。点击<strong>开始本地运行</strong>，会在你的电脑执行 Python 后端。</p><ol><li>左侧选择待办清单或文本统计规格。</li><li>离线模式无需密钥；开启慢速演示，更容易观察每个任务。</li><li>点击暂停，等待当前任务批次结束。</li><li>打开任务产物，修改后选择保存并继续。受影响的下游任务将重新执行。</li></ol><div class="info-box">在线运行请在本机 .env 配置模型，不要把密钥填入页面。离线产物会如实标注为模板生成。</div><p class="muted">拖动节点只调整图的布局，不改变任务依赖。历史记录支持查看和下载；仅当前暂停的运行支持编辑。</p></div></dialog>
+
+  <dialog id="handoffDialog" aria-labelledby="handoffTitle"><form method="dialog" class="dialog-head"><h2 id="handoffTitle">导入作业一设计规格</h2><button class="icon-button" aria-label="关闭">×</button></form><div class="handoff-body"><div class="handoff-picker"><label for="handoffSelect">来源运行</label><select id="handoffSelect" disabled aria-label="选择作业一运行"></select><button class="button small" id="refreshA1" type="button">刷新列表</button></div><p id="handoffMessage" class="handoff-message" aria-live="polite"></p><div id="handoffPreview"></div><div id="handoffError" class="handoff-error" role="alert" hidden></div></div><div class="dialog-actions"><a class="button secondary" href="/assignment-1/">前往作业一</a><button class="button primary" id="confirmA1Import" type="button" disabled>导入并查看规格</button></div></dialog>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="handoff.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

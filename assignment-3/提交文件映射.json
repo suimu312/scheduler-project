@@ -1,0 +1,577 @@
+{
+  "assignment-1-check/assignment-1/.env.example": {
+    "repository_path": "assignment-1/.env.example",
+    "release_sha256": "5c558e01cea797ccc53a6d3c2ea4ac978ea33b3a4b78f0486178c30628f15d71",
+    "repository_sha256": "5c558e01cea797ccc53a6d3c2ea4ac978ea33b3a4b78f0486178c30628f15d71"
+  },
+  "assignment-1-check/assignment-1/config.json": {
+    "repository_path": "assignment-1/config.json",
+    "release_sha256": "9a70429ddf02abcf22ee5b2efbb869ad7d225168504b42e31f9a99bad52c0c19",
+    "repository_sha256": "9a70429ddf02abcf22ee5b2efbb869ad7d225168504b42e31f9a99bad52c0c19"
+  },
+  "assignment-1-check/assignment-1/docs/demo.md": {
+    "repository_path": "assignment-1/docs/demo.md",
+    "release_sha256": "794e10908360a57d8401ace482d4a81044847d90375004704f4f92c41804177d",
+    "repository_sha256": "794e10908360a57d8401ace482d4a81044847d90375004704f4f92c41804177d"
+  },
+  "assignment-1-check/assignment-1/docs/human-confirmation.md": {
+    "repository_path": "assignment-1/docs/human-confirmation.md",
+    "release_sha256": "aff1d30f6b18a5619b2cb931c1504575e27bd9939c13d90c5af27878b3d4be59",
+    "repository_sha256": "aff1d30f6b18a5619b2cb931c1504575e27bd9939c13d90c5af27878b3d4be59"
+  },
+  "assignment-1-check/assignment-1/docs/interface-a1.md": {
+    "repository_path": "assignment-1/docs/interface-a1.md",
+    "release_sha256": "7cff7530acab39d7a1fb6156db9b706d16298895d1da98b3de84d87fbe4cd2f9",
+    "repository_sha256": "7cff7530acab39d7a1fb6156db9b706d16298895d1da98b3de84d87fbe4cd2f9"
+  },
+  "assignment-1-check/assignment-1/README.md": {
+    "repository_path": "assignment-1/README.md",
+    "release_sha256": "e0d8f1a5c7135e5335180d5830b493894a73a285570eabf09e97a4b8892f7b32",
+    "repository_sha256": "0419bac6546a0a3ef3001d5b488b54b5e3be5208dddc4f5ff7bb231b84f0b726"
+  },
+  "assignment-1-check/assignment-1/run_web.py": {
+    "repository_path": "assignment-1/run_web.py",
+    "release_sha256": "6247f450d75b7c08090e368e6679a7a008bbe9f860e6acc979d00dd237982a4e",
+    "repository_sha256": "6247f450d75b7c08090e368e6679a7a008bbe9f860e6acc979d00dd237982a4e"
+  },
+  "assignment-1-check/assignment-1/samples/inputs/club-signup.json": {
+    "repository_path": "assignment-1/samples/inputs/club-signup.json",
+    "release_sha256": "2b32ce877667ab3a8c07b8af2b1a7a38aa6510b0bb4c0df36af8631816b39930",
+    "repository_sha256": "2b32ce877667ab3a8c07b8af2b1a7a38aa6510b0bb4c0df36af8631816b39930"
+  },
+  "assignment-1-check/assignment-1/samples/inputs/lab-equipment.json": {
+    "repository_path": "assignment-1/samples/inputs/lab-equipment.json",
+    "release_sha256": "94664d64d743d268ed2130c814bc1c9dfa4433373001e847596024c1bcfb44ec",
+    "repository_sha256": "94664d64d743d268ed2130c814bc1c9dfa4433373001e847596024c1bcfb44ec"
+  },
+  "assignment-1-check/assignment-1/src/artifacts.py": {
+    "repository_path": "assignment-1/src/artifacts.py",
+    "release_sha256": "e330d4a8fd5570b3a078ad62475176b59556376071a7b09723d26ab8616b58e4",
+    "repository_sha256": "e330d4a8fd5570b3a078ad62475176b59556376071a7b09723d26ab8616b58e4"
+  },
+  "assignment-1-check/assignment-1/src/config.py": {
+    "repository_path": "assignment-1/src/config.py",
+    "release_sha256": "cd0e0fc87e502196aea35aef266a26fa6128864cf5250f255e633848334b7fa7",
+    "repository_sha256": "cd0e0fc87e502196aea35aef266a26fa6128864cf5250f255e633848334b7fa7"
+  },
+  "assignment-1-check/assignment-1/src/confirmation_service.py": {
+    "repository_path": "assignment-1/src/confirmation_service.py",
+    "release_sha256": "f90b51b9d2c924df4ece228ba36e63c0f7438b56610b6d69675864e626ae25ae",
+    "repository_sha256": "f90b51b9d2c924df4ece228ba36e63c0f7438b56610b6d69675864e626ae25ae"
+  },
+  "assignment-1-check/assignment-1/src/consistency.py": {
+    "repository_path": "assignment-1/src/consistency.py",
+    "release_sha256": "323c055bd5aca14cd3d3cdc0a5663b97d546acb8d443cd87bc150b7086808893",
+    "repository_sha256": "323c055bd5aca14cd3d3cdc0a5663b97d546acb8d443cd87bc150b7086808893"
+  },
+  "assignment-1-check/assignment-1/src/convergence_core.py": {
+    "repository_path": "assignment-1/src/convergence_core.py",
+    "release_sha256": "45058c86fc1f63bff173d29fa85dd12d75e2667e8edf8921e8125ee59e89dd4e",
+    "repository_sha256": "45058c86fc1f63bff173d29fa85dd12d75e2667e8edf8921e8125ee59e89dd4e"
+  },
+  "assignment-1-check/assignment-1/src/design.py": {
+    "repository_path": "assignment-1/src/design.py",
+    "release_sha256": "45fa984732ffae7a41aa0cb975999b27f0391563661d0c4df6235c0df225d80c",
+    "repository_sha256": "45fa984732ffae7a41aa0cb975999b27f0391563661d0c4df6235c0df225d80c"
+  },
+  "assignment-1-check/assignment-1/src/discuss.py": {
+    "repository_path": "assignment-1/src/discuss.py",
+    "release_sha256": "8d0206902f4125eea231a4e64d060d5b9692c5313dcd87c79f3ff5d1a2ca4a66",
+    "repository_sha256": "8d0206902f4125eea231a4e64d060d5b9692c5313dcd87c79f3ff5d1a2ca4a66"
+  },
+  "assignment-1-check/assignment-1/src/events.py": {
+    "repository_path": "assignment-1/src/events.py",
+    "release_sha256": "334f3b33c5206d126847fb3ba220fa7b6723f6c81fb15a86bc9f7cea9cae80e9",
+    "repository_sha256": "334f3b33c5206d126847fb3ba220fa7b6723f6c81fb15a86bc9f7cea9cae80e9"
+  },
+  "assignment-1-check/assignment-1/src/gates.py": {
+    "repository_path": "assignment-1/src/gates.py",
+    "release_sha256": "5a22568c09c713146256fcf5c4c41db324d2799bae19b1bea40a15a036d04793",
+    "repository_sha256": "5a22568c09c713146256fcf5c4c41db324d2799bae19b1bea40a15a036d04793"
+  },
+  "assignment-1-check/assignment-1/src/human_confirmation.py": {
+    "repository_path": "assignment-1/src/human_confirmation.py",
+    "release_sha256": "b35b73abebcc524bb1f8b3ab4465aaaedc4de82bb366ada3be90cd74bf967614",
+    "repository_sha256": "b35b73abebcc524bb1f8b3ab4465aaaedc4de82bb366ada3be90cd74bf967614"
+  },
+  "assignment-1-check/assignment-1/src/llm.py": {
+    "repository_path": "assignment-1/src/llm.py",
+    "release_sha256": "e8d4eb2c3fb5400d8001ab17aacd3d884bd96d4c8aba7c6dfad55692c569176e",
+    "repository_sha256": "e8d4eb2c3fb5400d8001ab17aacd3d884bd96d4c8aba7c6dfad55692c569176e"
+  },
+  "assignment-1-check/assignment-1/src/llm_planner.py": {
+    "repository_path": "assignment-1/src/llm_planner.py",
+    "release_sha256": "aa35fadfad1f3757fdd4b177559dd763a5d9fb48956d6e66885f7dd85abd44ba",
+    "repository_sha256": "aa35fadfad1f3757fdd4b177559dd763a5d9fb48956d6e66885f7dd85abd44ba"
+  },
+  "assignment-1-check/assignment-1/src/main.py": {
+    "repository_path": "assignment-1/src/main.py",
+    "release_sha256": "b020be88ab9c9fc6bbff1880e0a0c7e311cf81630e8f1ded8fe9c02077da02f4",
+    "repository_sha256": "b020be88ab9c9fc6bbff1880e0a0c7e311cf81630e8f1ded8fe9c02077da02f4"
+  },
+  "assignment-1-check/assignment-1/src/offline.py": {
+    "repository_path": "assignment-1/src/offline.py",
+    "release_sha256": "287e55594bfe0773ea697a54941784ec06e242fbd6177421b9ceafb10e8d5b5f",
+    "repository_sha256": "287e55594bfe0773ea697a54941784ec06e242fbd6177421b9ceafb10e8d5b5f"
+  },
+  "assignment-1-check/assignment-1/src/pipeline.py": {
+    "repository_path": "assignment-1/src/pipeline.py",
+    "release_sha256": "85205b2efd92f5678008d3be9ef2e9e952ffd22a7af0c674d56676eb2a603fde",
+    "repository_sha256": "85205b2efd92f5678008d3be9ef2e9e952ffd22a7af0c674d56676eb2a603fde"
+  },
+  "assignment-1-check/assignment-1/src/render.py": {
+    "repository_path": "assignment-1/src/render.py",
+    "release_sha256": "dc0948555a69d48ed9937c05e2c9d8ae96a2a7c5700b71730e3da0ca424628e1",
+    "repository_sha256": "dc0948555a69d48ed9937c05e2c9d8ae96a2a7c5700b71730e3da0ca424628e1"
+  },
+  "assignment-1-check/assignment-1/src/requirement.py": {
+    "repository_path": "assignment-1/src/requirement.py",
+    "release_sha256": "9e115c418b40bb378db805e3696156064066ab29cb891188957f293f3bcefc05",
+    "repository_sha256": "9e115c418b40bb378db805e3696156064066ab29cb891188957f293f3bcefc05"
+  },
+  "assignment-1-check/assignment-1/src/review.py": {
+    "repository_path": "assignment-1/src/review.py",
+    "release_sha256": "003f4e9e77321d2dd28811f55d0db1f0e49e1aa7fa709873d538265fd5b3a791",
+    "repository_sha256": "003f4e9e77321d2dd28811f55d0db1f0e49e1aa7fa709873d538265fd5b3a791"
+  },
+  "assignment-1-check/assignment-1/src/runner.py": {
+    "repository_path": "assignment-1/src/runner.py",
+    "release_sha256": "00918da70465f45565ef429c6dd467ac7124318ffb7446e934686215824076fa",
+    "repository_sha256": "00918da70465f45565ef429c6dd467ac7124318ffb7446e934686215824076fa"
+  },
+  "assignment-1-check/assignment-1/src/schemas.py": {
+    "repository_path": "assignment-1/src/schemas.py",
+    "release_sha256": "865a41ba0e851404c3f1933c64007681ba8a528e574138fd50cd0fe1aaf59c57",
+    "repository_sha256": "865a41ba0e851404c3f1933c64007681ba8a528e574138fd50cd0fe1aaf59c57"
+  },
+  "assignment-1-check/assignment-1/src/textsim.py": {
+    "repository_path": "assignment-1/src/textsim.py",
+    "release_sha256": "e83de04be2620b27add4899471daa99a0cdffb5f840c82175568e20668766a90",
+    "repository_sha256": "e83de04be2620b27add4899471daa99a0cdffb5f840c82175568e20668766a90"
+  },
+  "assignment-1-check/assignment-1/src/web.py": {
+    "repository_path": "assignment-1/src/web.py",
+    "release_sha256": "b92ed0095bdee6335057f3c85321ce2f97b84db5385b05005ea26a6049d2abd7",
+    "repository_sha256": "b92ed0095bdee6335057f3c85321ce2f97b84db5385b05005ea26a6049d2abd7"
+  },
+  "assignment-1-check/assignment-1/src/web_history.py": {
+    "repository_path": "assignment-1/src/web_history.py",
+    "release_sha256": "81a2711ee0be721559e401f99c548a8fe2b26230b872543151c5128162a7915f",
+    "repository_sha256": "81a2711ee0be721559e401f99c548a8fe2b26230b872543151c5128162a7915f"
+  },
+  "assignment-1-check/assignment-1/tests/_support.py": {
+    "repository_path": "assignment-1/tests/_support.py",
+    "release_sha256": "540ab583ebc9a8f5c8e9ea110452ab7db21bed39e78fbd3e7babf986e0013103",
+    "repository_sha256": "540ab583ebc9a8f5c8e9ea110452ab7db21bed39e78fbd3e7babf986e0013103"
+  },
+  "assignment-1-check/assignment-1/tests/test_artifacts.py": {
+    "repository_path": "assignment-1/tests/test_artifacts.py",
+    "release_sha256": "95b61ae2a8e3c273f5eafe04c4dfb5f45e30e38dec074e682d123e8d45f61074",
+    "repository_sha256": "95b61ae2a8e3c273f5eafe04c4dfb5f45e30e38dec074e682d123e8d45f61074"
+  },
+  "assignment-1-check/assignment-1/tests/test_confirmation_service.py": {
+    "repository_path": "assignment-1/tests/test_confirmation_service.py",
+    "release_sha256": "29f65a5e8090d341100203d2933dbe878e7a2b8d51d822695cffb99974ccb56d",
+    "repository_sha256": "29f65a5e8090d341100203d2933dbe878e7a2b8d51d822695cffb99974ccb56d"
+  },
+  "assignment-1-check/assignment-1/tests/test_consistency.py": {
+    "repository_path": "assignment-1/tests/test_consistency.py",
+    "release_sha256": "d97282dced2aff12d6cacd2097d7d44a7694e57201314adf11daeec25aed3be1",
+    "repository_sha256": "d97282dced2aff12d6cacd2097d7d44a7694e57201314adf11daeec25aed3be1"
+  },
+  "assignment-1-check/assignment-1/tests/test_convergence_core.py": {
+    "repository_path": "assignment-1/tests/test_convergence_core.py",
+    "release_sha256": "d2f309903650683e0ce9ff160e65920a09961f4060936840d7c317f361cc8045",
+    "repository_sha256": "d2f309903650683e0ce9ff160e65920a09961f4060936840d7c317f361cc8045"
+  },
+  "assignment-1-check/assignment-1/tests/test_design.py": {
+    "repository_path": "assignment-1/tests/test_design.py",
+    "release_sha256": "08bc74f5770481b40b3e56dd0e093eaa48c3e1a3d4bbb2965107fda3314c8d37",
+    "repository_sha256": "08bc74f5770481b40b3e56dd0e093eaa48c3e1a3d4bbb2965107fda3314c8d37"
+  },
+  "assignment-1-check/assignment-1/tests/test_gates.py": {
+    "repository_path": "assignment-1/tests/test_gates.py",
+    "release_sha256": "1d8647ab0d43fab99f3f2b9c4178db84723e24f6161f1ac891664ff00fce2c3b",
+    "repository_sha256": "1d8647ab0d43fab99f3f2b9c4178db84723e24f6161f1ac891664ff00fce2c3b"
+  },
+  "assignment-1-check/assignment-1/tests/test_human_confirmation.py": {
+    "repository_path": "assignment-1/tests/test_human_confirmation.py",
+    "release_sha256": "1880b30d50cd9d7d943ae30d036b9677ffa8c7a9fd3a4cf17ad21ab9ccb9482a",
+    "repository_sha256": "1880b30d50cd9d7d943ae30d036b9677ffa8c7a9fd3a4cf17ad21ab9ccb9482a"
+  },
+  "assignment-1-check/assignment-1/tests/test_llm.py": {
+    "repository_path": "assignment-1/tests/test_llm.py",
+    "release_sha256": "b02bbd797a3bd0dfc53adb5726dc92d531f80c396fb5ea6dad10e72f5979b63b",
+    "repository_sha256": "b02bbd797a3bd0dfc53adb5726dc92d531f80c396fb5ea6dad10e72f5979b63b"
+  },
+  "assignment-1-check/assignment-1/tests/test_main.py": {
+    "repository_path": "assignment-1/tests/test_main.py",
+    "release_sha256": "6b368e2314e27893a9ecd76bfe513f6a14b308edae5bd654f72c106cdf266fbc",
+    "repository_sha256": "6b368e2314e27893a9ecd76bfe513f6a14b308edae5bd654f72c106cdf266fbc"
+  },
+  "assignment-1-check/assignment-1/tests/test_offline_picking.py": {
+    "repository_path": "assignment-1/tests/test_offline_picking.py",
+    "release_sha256": "b52dbad6a85541acaf819b29d96eef68abf66a17f24381992b540b10edd6da0f",
+    "repository_sha256": "b52dbad6a85541acaf819b29d96eef68abf66a17f24381992b540b10edd6da0f"
+  },
+  "assignment-1-check/assignment-1/tests/test_pipeline_offline.py": {
+    "repository_path": "assignment-1/tests/test_pipeline_offline.py",
+    "release_sha256": "08a80f67f4c9aab70bbf720a0f18c51405c7da11ffe2fb8d8e5002dbe148b5f9",
+    "repository_sha256": "08a80f67f4c9aab70bbf720a0f18c51405c7da11ffe2fb8d8e5002dbe148b5f9"
+  },
+  "assignment-1-check/assignment-1/tests/test_render.py": {
+    "repository_path": "assignment-1/tests/test_render.py",
+    "release_sha256": "19ecf8adb6d379b7504faaa11f62dfd26e42773284c384bb9b9a77a7cf7e38cb",
+    "repository_sha256": "19ecf8adb6d379b7504faaa11f62dfd26e42773284c384bb9b9a77a7cf7e38cb"
+  },
+  "assignment-1-check/assignment-1/tests/test_requirement.py": {
+    "repository_path": "assignment-1/tests/test_requirement.py",
+    "release_sha256": "766edd26552427ea21f3cdd90e71e0084f5ba63f89b3af75c9d52bfb3ca867e8",
+    "repository_sha256": "766edd26552427ea21f3cdd90e71e0084f5ba63f89b3af75c9d52bfb3ca867e8"
+  },
+  "assignment-1-check/assignment-1/tests/test_review.py": {
+    "repository_path": "assignment-1/tests/test_review.py",
+    "release_sha256": "7d88e8fe810153ed47e8bd4237203b089e8588ecaec13b517b3106d5206d757b",
+    "repository_sha256": "7d88e8fe810153ed47e8bd4237203b089e8588ecaec13b517b3106d5206d757b"
+  },
+  "assignment-1-check/assignment-1/tests/test_runner.py": {
+    "repository_path": "assignment-1/tests/test_runner.py",
+    "release_sha256": "edf93787a1053b3ad0be170246310442c7b5da459b700018da163fa596d48fa6",
+    "repository_sha256": "edf93787a1053b3ad0be170246310442c7b5da459b700018da163fa596d48fa6"
+  },
+  "assignment-1-check/assignment-1/tests/test_textsim.py": {
+    "repository_path": "assignment-1/tests/test_textsim.py",
+    "release_sha256": "6b79cc7fe7d43a88f86e794a21180858f5d0cea8bf5e232a574da6c14dec6787",
+    "repository_sha256": "6b79cc7fe7d43a88f86e794a21180858f5d0cea8bf5e232a574da6c14dec6787"
+  },
+  "assignment-1-check/assignment-1/tests/test_web.py": {
+    "repository_path": "assignment-1/tests/test_web.py",
+    "release_sha256": "c7c05d33f80a50a9c77c755681c98c04c3a2ea0f6994949994aa806408abbc15",
+    "repository_sha256": "c7c05d33f80a50a9c77c755681c98c04c3a2ea0f6994949994aa806408abbc15"
+  },
+  "assignment-1-check/assignment-1/tests/test_web_progress_history.py": {
+    "repository_path": "assignment-1/tests/test_web_progress_history.py",
+    "release_sha256": "31fdd1fb4bdcbddd2e177649a02b8d33c7eeda7e8b81abe59cb8636e643bd489",
+    "repository_sha256": "31fdd1fb4bdcbddd2e177649a02b8d33c7eeda7e8b81abe59cb8636e643bd489"
+  },
+  "assignment-1-check/assignment-1/web/app.js": {
+    "repository_path": "assignment-1/web/app.js",
+    "release_sha256": "ca983af406e23ee0419575f103f33b77303ab89cfc9023261b98d1a36d810b98",
+    "repository_sha256": "ca983af406e23ee0419575f103f33b77303ab89cfc9023261b98d1a36d810b98"
+  },
+  "assignment-1-check/assignment-1/web/confirmations.js": {
+    "repository_path": "assignment-1/web/confirmations.js",
+    "release_sha256": "c3d002d0c8480dd650b66b58f0c9823e2f9651e2fecaa09de4b1018aad6d7e9b",
+    "repository_sha256": "c3d002d0c8480dd650b66b58f0c9823e2f9651e2fecaa09de4b1018aad6d7e9b"
+  },
+  "assignment-1-check/assignment-1/web/index.html": {
+    "repository_path": "assignment-1/web/index.html",
+    "release_sha256": "45461f72dda90948cf3361d39974ac3e0efd02ca4425ad37414cef552ee8dc90",
+    "repository_sha256": "45461f72dda90948cf3361d39974ac3e0efd02ca4425ad37414cef552ee8dc90"
+  },
+  "assignment-1-check/assignment-1/web/styles.css": {
+    "repository_path": "assignment-1/web/styles.css",
+    "release_sha256": "7f236ce1f811da7c63e5b8cec3459d560cc2fd2209e2454254fe86cb5f2ac26b",
+    "repository_sha256": "7f236ce1f811da7c63e5b8cec3459d560cc2fd2209e2454254fe86cb5f2ac26b"
+  },
+  "assignment-1-check/assignment-1/web/workflow.js": {
+    "repository_path": "assignment-1/web/workflow.js",
+    "release_sha256": "c9071fde2a894d4ddf7d145b75f1adc6e628b4fd7f80dd3c1e1afb1b8974755b",
+    "repository_sha256": "c9071fde2a894d4ddf7d145b75f1adc6e628b4fd7f80dd3c1e1afb1b8974755b"
+  },
+  "demo-workbench/.env.example": {
+    "repository_path": "assignment-2/.env.example",
+    "release_sha256": "5c558e01cea797ccc53a6d3c2ea4ac978ea33b3a4b78f0486178c30628f15d71",
+    "repository_sha256": "5c558e01cea797ccc53a6d3c2ea4ac978ea33b3a4b78f0486178c30628f15d71"
+  },
+  "demo-workbench/backend/assignment-2/samples/design-specs/todo-cli-full.json": {
+    "repository_path": "assignment-2/backend/assignment-2/samples/design-specs/todo-cli-full.json",
+    "release_sha256": "175c14c77f28b04241cd9d537109ed8a3d659d5d5fe42a6d7cb0d534233f62d4",
+    "repository_sha256": "175c14c77f28b04241cd9d537109ed8a3d659d5d5fe42a6d7cb0d534233f62d4"
+  },
+  "demo-workbench/backend/assignment-2/samples/design-specs/todo-cli.json": {
+    "repository_path": "assignment-2/backend/assignment-2/samples/design-specs/todo-cli.json",
+    "release_sha256": "5080f1801d39b8ea1ae76426c76d3b94e1957d846fe65fc53f1327f1f06bcce5",
+    "repository_sha256": "5080f1801d39b8ea1ae76426c76d3b94e1957d846fe65fc53f1327f1f06bcce5"
+  },
+  "demo-workbench/backend/assignment-2/samples/design-specs/wordcount-cli.json": {
+    "repository_path": "assignment-2/backend/assignment-2/samples/design-specs/wordcount-cli.json",
+    "release_sha256": "fe43de3d6de9fe41b624771e48fd759fec3c117c3aa3b327f4f8027e51781071",
+    "repository_sha256": "fe43de3d6de9fe41b624771e48fd759fec3c117c3aa3b327f4f8027e51781071"
+  },
+  "demo-workbench/backend/assignment-2/src/acceptance.py": {
+    "repository_path": "assignment-2/backend/assignment-2/src/acceptance.py",
+    "release_sha256": "1e7ba449b34fab85d3061020524bb4c187d963c5630201cc66ddde3798708639",
+    "repository_sha256": "1e7ba449b34fab85d3061020524bb4c187d963c5630201cc66ddde3798708639"
+  },
+  "demo-workbench/backend/assignment-2/src/agents/__init__.py": {
+    "repository_path": "assignment-2/backend/assignment-2/src/agents/__init__.py",
+    "release_sha256": "5b4d522e915cc6b5e000c15365602f055b7d08c6bccf258c626d50b359816ea2",
+    "repository_sha256": "5b4d522e915cc6b5e000c15365602f055b7d08c6bccf258c626d50b359816ea2"
+  },
+  "demo-workbench/backend/assignment-2/src/agents/registry.py": {
+    "repository_path": "assignment-2/backend/assignment-2/src/agents/registry.py",
+    "release_sha256": "d865beb091e2a3ba321e357012376fca49c7f858df66aba53463870c54389e2a",
+    "repository_sha256": "d865beb091e2a3ba321e357012376fca49c7f858df66aba53463870c54389e2a"
+  },
+  "demo-workbench/backend/assignment-2/src/agents/specialists.py": {
+    "repository_path": "assignment-2/backend/assignment-2/src/agents/specialists.py",
+    "release_sha256": "985600d605ce7bf3c59fa819a59b1367740f0418177afb87eaf2106ce6434ce6",
+    "repository_sha256": "985600d605ce7bf3c59fa819a59b1367740f0418177afb87eaf2106ce6434ce6"
+  },
+  "demo-workbench/backend/assignment-2/src/contracts.py": {
+    "repository_path": "assignment-2/backend/assignment-2/src/contracts.py",
+    "release_sha256": "8e7d407fd77980b1cc72ef6aca32d7cbb413b841efcab7c455cd19a6c16676c2",
+    "repository_sha256": "8e7d407fd77980b1cc72ef6aca32d7cbb413b841efcab7c455cd19a6c16676c2"
+  },
+  "demo-workbench/backend/assignment-2/src/decompose_extended.py": {
+    "repository_path": "assignment-2/backend/assignment-2/src/decompose_extended.py",
+    "release_sha256": "8c42b6843880cf608f53f719cc610499204cf8f6a6d2450e498bfed93a3395bf",
+    "repository_sha256": "8c42b6843880cf608f53f719cc610499204cf8f6a6d2450e498bfed93a3395bf"
+  },
+  "demo-workbench/backend/assignment-2/src/decomposer.py": {
+    "repository_path": "assignment-2/backend/assignment-2/src/decomposer.py",
+    "release_sha256": "a79417d1462bf4e542b717c36bac3e5b179a6be74127a6a5d2f7d379f84f6235",
+    "repository_sha256": "a79417d1462bf4e542b717c36bac3e5b179a6be74127a6a5d2f7d379f84f6235"
+  },
+  "demo-workbench/backend/assignment-2/src/delivery.py": {
+    "repository_path": "assignment-2/backend/assignment-2/src/delivery.py",
+    "release_sha256": "3d3f224951236a54d3229cefa246ada3f0bbd769a322b048d472ee277cd8fdb3",
+    "repository_sha256": "3d3f224951236a54d3229cefa246ada3f0bbd769a322b048d472ee277cd8fdb3"
+  },
+  "demo-workbench/backend/assignment-2/src/events.py": {
+    "repository_path": "assignment-2/backend/assignment-2/src/events.py",
+    "release_sha256": "b12c00d8546ae2c191cf0344810c33dcdb9bcf020eb0dfe6bd58f0b7635f2cd4",
+    "repository_sha256": "b12c00d8546ae2c191cf0344810c33dcdb9bcf020eb0dfe6bd58f0b7635f2cd4"
+  },
+  "demo-workbench/backend/assignment-2/src/integrator.py": {
+    "repository_path": "assignment-2/backend/assignment-2/src/integrator.py",
+    "release_sha256": "f1870ae294279b5daf81c0ec657d1a49baf8ba660e6f2380119da7475407f028",
+    "repository_sha256": "f1870ae294279b5daf81c0ec657d1a49baf8ba660e6f2380119da7475407f028"
+  },
+  "demo-workbench/backend/assignment-2/src/main.py": {
+    "repository_path": "assignment-2/backend/assignment-2/src/main.py",
+    "release_sha256": "da962087af72f6fa97a16280fe716fde0630880babfaae3cb865afa3c94bde9b",
+    "repository_sha256": "da962087af72f6fa97a16280fe716fde0630880babfaae3cb865afa3c94bde9b"
+  },
+  "demo-workbench/backend/assignment-2/src/orchestrator.py": {
+    "repository_path": "assignment-2/backend/assignment-2/src/orchestrator.py",
+    "release_sha256": "5d279ecfbb81ecbab19ae8302429fbe890cce4eb0fa85e301da3ffc8409c8199",
+    "repository_sha256": "5d279ecfbb81ecbab19ae8302429fbe890cce4eb0fa85e301da3ffc8409c8199"
+  },
+  "demo-workbench/backend/assignment-2/src/pipeline.py": {
+    "repository_path": "assignment-2/backend/assignment-2/src/pipeline.py",
+    "release_sha256": "66f2244cee30f375a6463eafdf008b137bca9970214b3154bdd9fd41fcb8875a",
+    "repository_sha256": "66f2244cee30f375a6463eafdf008b137bca9970214b3154bdd9fd41fcb8875a"
+  },
+  "demo-workbench/backend/assignment-2/src/review.py": {
+    "repository_path": "assignment-2/backend/assignment-2/src/review.py",
+    "release_sha256": "acc776c9118630dab5a9d7b22deaa66bda4bdebe2fda06b6abc82eaea44df6c6",
+    "repository_sha256": "acc776c9118630dab5a9d7b22deaa66bda4bdebe2fda06b6abc82eaea44df6c6"
+  },
+  "demo-workbench/backend/assignment-2/src/rework.py": {
+    "repository_path": "assignment-2/backend/assignment-2/src/rework.py",
+    "release_sha256": "235c403de905edf2a2bddd227114fc19d5bbc93129b99c812ca262485852f2f8",
+    "repository_sha256": "235c403de905edf2a2bddd227114fc19d5bbc93129b99c812ca262485852f2f8"
+  },
+  "demo-workbench/backend/assignment-2/src/runtime_contract.py": {
+    "repository_path": "assignment-2/backend/assignment-2/src/runtime_contract.py",
+    "release_sha256": "09fe4ad12729d613fc3eccb8d17616bff7ef34327f53af1dc261f57af848107a",
+    "repository_sha256": "09fe4ad12729d613fc3eccb8d17616bff7ef34327f53af1dc261f57af848107a"
+  },
+  "demo-workbench/backend/assignment-2/src/server.py": {
+    "repository_path": "assignment-2/backend/assignment-2/src/server.py",
+    "release_sha256": "da5afd8bff3aa75101d4c3fc4576c347bba358228bef00cb808b9a3b9c7d1db9",
+    "repository_sha256": "da5afd8bff3aa75101d4c3fc4576c347bba358228bef00cb808b9a3b9c7d1db9"
+  },
+  "demo-workbench/backend/assignment-2/src/stages.py": {
+    "repository_path": "assignment-2/backend/assignment-2/src/stages.py",
+    "release_sha256": "1574d101d7b1d75d3c4816c72fd3e3048edd56a9cb7662902e3cd051c62db6ab",
+    "repository_sha256": "1574d101d7b1d75d3c4816c72fd3e3048edd56a9cb7662902e3cd051c62db6ab"
+  },
+  "demo-workbench/backend/assignment-2/src/tasklist_acceptance.py": {
+    "repository_path": "assignment-2/backend/assignment-2/src/tasklist_acceptance.py",
+    "release_sha256": "547b1ef66cb7aa08c11a34be763449fee6a937830b5674f980c8aabec0f626d0",
+    "repository_sha256": "547b1ef66cb7aa08c11a34be763449fee6a937830b5674f980c8aabec0f626d0"
+  },
+  "demo-workbench/backend/assignment-2/src/tester.py": {
+    "repository_path": "assignment-2/backend/assignment-2/src/tester.py",
+    "release_sha256": "5f10ae0a45322185a93b1fa25158d479b33de9dfa09f97e454813e608bb1be0e",
+    "repository_sha256": "5f10ae0a45322185a93b1fa25158d479b33de9dfa09f97e454813e608bb1be0e"
+  },
+  "demo-workbench/backend/assignment-2/workbench/server.py": {
+    "repository_path": "assignment-2/backend/assignment-2/workbench/server.py",
+    "release_sha256": "b97579f3813cac66a4d44c77842485fd6645cc84f196dcb84fe9cec209ad61c5",
+    "repository_sha256": "b97579f3813cac66a4d44c77842485fd6645cc84f196dcb84fe9cec209ad61c5"
+  },
+  "demo-workbench/backend/shared/__init__.py": {
+    "repository_path": "assignment-2/backend/shared/__init__.py",
+    "release_sha256": "68ed413a4efe22185c0ef565eed1f9bc3c810ffcb5484dd733a16c0884ebd6d7",
+    "repository_sha256": "68ed413a4efe22185c0ef565eed1f9bc3c810ffcb5484dd733a16c0884ebd6d7"
+  },
+  "demo-workbench/backend/shared/llm/__init__.py": {
+    "repository_path": "assignment-2/backend/shared/llm/__init__.py",
+    "release_sha256": "d6cf32ba099c5e83d2d5c5eea8bc8dbc528af86fd0acab3eb216903bd33901bc",
+    "repository_sha256": "d6cf32ba099c5e83d2d5c5eea8bc8dbc528af86fd0acab3eb216903bd33901bc"
+  },
+  "demo-workbench/backend/shared/llm/client.py": {
+    "repository_path": "assignment-2/backend/shared/llm/client.py",
+    "release_sha256": "12fb930503c5160e483773e788f654ee733382ff0cde5a6330244f11a413891a",
+    "repository_sha256": "12fb930503c5160e483773e788f654ee733382ff0cde5a6330244f11a413891a"
+  },
+  "demo-workbench/backend/shared/observability/__init__.py": {
+    "repository_path": "assignment-2/backend/shared/observability/__init__.py",
+    "release_sha256": "b0597cf2325da49cbff639a785b5ee4d28fd6afb6eb5930363c0fa283556abfd",
+    "repository_sha256": "b0597cf2325da49cbff639a785b5ee4d28fd6afb6eb5930363c0fa283556abfd"
+  },
+  "demo-workbench/backend/shared/observability/events.py": {
+    "repository_path": "assignment-2/backend/shared/observability/events.py",
+    "release_sha256": "097cba09cf53fa7f913a941023bea36c8b31b4c597de104ee2dbbd6a6a07a0ea",
+    "repository_sha256": "097cba09cf53fa7f913a941023bea36c8b31b4c597de104ee2dbbd6a6a07a0ea"
+  },
+  "demo-workbench/backend/shared/process_output.py": {
+    "repository_path": "assignment-2/backend/shared/process_output.py",
+    "release_sha256": "e86e13bddc207130795d499da6367006a28632dd65e090f75c1f1585ebd2852a",
+    "repository_sha256": "e86e13bddc207130795d499da6367006a28632dd65e090f75c1f1585ebd2852a"
+  },
+  "demo-workbench/backend/shared/README.md": {
+    "repository_path": "assignment-2/backend/shared/README.md",
+    "release_sha256": "e696b70104175d13bd654b0f1729da7f1278c27aa3f23e1ce549f296ae4b3cd2",
+    "repository_sha256": "e696b70104175d13bd654b0f1729da7f1278c27aa3f23e1ce549f296ae4b3cd2"
+  },
+  "demo-workbench/backend/shared/test_evidence.py": {
+    "repository_path": "assignment-2/backend/shared/test_evidence.py",
+    "release_sha256": "3ea7f639873c6c73329543c19995cf929963386452b6779b1231730bd3977e3a",
+    "repository_sha256": "3ea7f639873c6c73329543c19995cf929963386452b6779b1231730bd3977e3a"
+  },
+  "demo-workbench/dist/app.js": {
+    "repository_path": "assignment-2/dist/app.js",
+    "release_sha256": "61b4c4f6d5b1f87922f79e0770e33aab1aaa0e2994c4d658b45ff0215ef0ed40",
+    "repository_sha256": "61b4c4f6d5b1f87922f79e0770e33aab1aaa0e2994c4d658b45ff0215ef0ed40"
+  },
+  "demo-workbench/dist/data/demo.json": {
+    "repository_path": "assignment-2/dist/data/demo.json",
+    "release_sha256": "893d39eb9b9de6901abc95dfe7231bbc981d6a7ce2c944f99ce10600b148b21f",
+    "repository_sha256": "893d39eb9b9de6901abc95dfe7231bbc981d6a7ce2c944f99ce10600b148b21f"
+  },
+  "demo-workbench/dist/handoff.js": {
+    "repository_path": "assignment-2/dist/handoff.js",
+    "release_sha256": "803176b8170a6624da970831ff32e3c5d12f3df3569788aab5b41ff97918fdcb",
+    "repository_sha256": "803176b8170a6624da970831ff32e3c5d12f3df3569788aab5b41ff97918fdcb"
+  },
+  "demo-workbench/dist/index.html": {
+    "repository_path": "assignment-2/dist/index.html",
+    "release_sha256": "16520d9d154474571e566b7bf631c8cac149dcce70f93ad2bcab477a6125dbd2",
+    "repository_sha256": "16520d9d154474571e566b7bf631c8cac149dcce70f93ad2bcab477a6125dbd2"
+  },
+  "demo-workbench/dist/style.css": {
+    "repository_path": "assignment-2/dist/style.css",
+    "release_sha256": "8699fac9bc76fbe902c4b82f61ffa0d6320a5250647d2bbd1aad021ee5ccda2b",
+    "repository_sha256": "8699fac9bc76fbe902c4b82f61ffa0d6320a5250647d2bbd1aad021ee5ccda2b"
+  },
+  "demo-workbench/README.md": {
+    "repository_path": "assignment-2/README.md",
+    "release_sha256": "a279f0634015e1499cde1e6da7d83d2af95f902a4181ac245a7e9257f484aa14",
+    "repository_sha256": "960054e79a208c0a642db9ca52f39417fce2468f99ad48a5235022b0849a981f"
+  },
+  "demo-workbench/server.py": {
+    "repository_path": "assignment-2/server.py",
+    "release_sha256": "9fe3b063b099d88fc12ecec246ccc23bc1ecf84983c63af4f52ae9b28b62c428",
+    "repository_sha256": "9fe3b063b099d88fc12ecec246ccc23bc1ecf84983c63af4f52ae9b28b62c428"
+  },
+  "examples/已验收项目/add_command.py": {
+    "repository_path": "assignment-3/examples/已验收项目/add_command.py",
+    "release_sha256": "4d56f6dde546f5acf31aa83f5e1cee2c57410340ca1935ce9af91b6476f65d72",
+    "repository_sha256": "4d56f6dde546f5acf31aa83f5e1cee2c57410340ca1935ce9af91b6476f65d72"
+  },
+  "examples/已验收项目/app.py": {
+    "repository_path": "assignment-3/examples/已验收项目/app.py",
+    "release_sha256": "c2369286ebbaf95326ffd8da99434e0ef98423602b205a72a31379f7c1013ed8",
+    "repository_sha256": "c2369286ebbaf95326ffd8da99434e0ef98423602b205a72a31379f7c1013ed8"
+  },
+  "examples/已验收项目/delete_command.py": {
+    "repository_path": "assignment-3/examples/已验收项目/delete_command.py",
+    "release_sha256": "e86464b29d0920142928e83678fb8dc00a7bd1a5c016a2cf7f518cb2dba823a7",
+    "repository_sha256": "e86464b29d0920142928e83678fb8dc00a7bd1a5c016a2cf7f518cb2dba823a7"
+  },
+  "examples/已验收项目/list_command.py": {
+    "repository_path": "assignment-3/examples/已验收项目/list_command.py",
+    "release_sha256": "2e5d4fd82270d556ae19e6cee519dab5dd735449d02b5f60adcd95200fa5f3da",
+    "repository_sha256": "2e5d4fd82270d556ae19e6cee519dab5dd735449d02b5f60adcd95200fa5f3da"
+  },
+  "examples/已验收项目/README.md": {
+    "repository_path": "assignment-3/examples/已验收项目/README.md",
+    "release_sha256": "495d29c8af7f8720c21e1c27991c1416da1fdbd19aa94023cdd3c86681457751",
+    "repository_sha256": "495d29c8af7f8720c21e1c27991c1416da1fdbd19aa94023cdd3c86681457751"
+  },
+  "examples/已验收项目/startup.py": {
+    "repository_path": "assignment-3/examples/已验收项目/startup.py",
+    "release_sha256": "aa3409ae442d99357252c76a472859f7c78f896cbd370fb0100eed5e791d46d7",
+    "repository_sha256": "aa3409ae442d99357252c76a472859f7c78f896cbd370fb0100eed5e791d46d7"
+  },
+  "examples/已验收项目/stats_command.py": {
+    "repository_path": "assignment-3/examples/已验收项目/stats_command.py",
+    "release_sha256": "f3691cf2eaf8b5d890022764897e333eb3cd9dfa2000540e81c2d81ea44d556c",
+    "repository_sha256": "f3691cf2eaf8b5d890022764897e333eb3cd9dfa2000540e81c2d81ea44d556c"
+  },
+  "examples/已验收项目/storage.py": {
+    "repository_path": "assignment-3/examples/已验收项目/storage.py",
+    "release_sha256": "9541fb85a182725a81c9383d2ada9f364cbf8088544892142fd5cf7bee4e3203",
+    "repository_sha256": "9541fb85a182725a81c9383d2ada9f364cbf8088544892142fd5cf7bee4e3203"
+  },
+  "examples/已验收项目/task_model.py": {
+    "repository_path": "assignment-3/examples/已验收项目/task_model.py",
+    "release_sha256": "2b31ff2ae289e3fac3f64b9f8d8e024fedc933e8f170eeb9aa3c8ee458d2536f",
+    "repository_sha256": "2b31ff2ae289e3fac3f64b9f8d8e024fedc933e8f170eeb9aa3c8ee458d2536f"
+  },
+  "examples/已验收项目/test_app.py": {
+    "repository_path": "assignment-3/examples/已验收项目/test_app.py",
+    "release_sha256": "c038c1652a4416db519fe0a74fef10991d6ff9333030f63e1aaccdbe84a7c5c6",
+    "repository_sha256": "c038c1652a4416db519fe0a74fef10991d6ff9333030f63e1aaccdbe84a7c5c6"
+  },
+  "examples/已验收项目/test_commands.py": {
+    "repository_path": "assignment-3/examples/已验收项目/test_commands.py",
+    "release_sha256": "c5b51592252092a20308ac99411a4e364e3cdaa288cf4583262dc38a32110973",
+    "repository_sha256": "c5b51592252092a20308ac99411a4e364e3cdaa288cf4583262dc38a32110973"
+  },
+  "examples/已验收项目/test_model.py": {
+    "repository_path": "assignment-3/examples/已验收项目/test_model.py",
+    "release_sha256": "f5b0ad030ebf7262813b14af1fb143ef0954c584775ac94f73b652bceb1d48c4",
+    "repository_sha256": "f5b0ad030ebf7262813b14af1fb143ef0954c584775ac94f73b652bceb1d48c4"
+  },
+  "examples/已验收项目/test_storage.py": {
+    "repository_path": "assignment-3/examples/已验收项目/test_storage.py",
+    "release_sha256": "d8c8894e42472a905a03b787934b36e6e5cae69f17f8e2050b5c1317ee145759",
+    "repository_sha256": "d8c8894e42472a905a03b787934b36e6e5cae69f17f8e2050b5c1317ee145759"
+  },
+  "examples/已验收项目/toggle_command.py": {
+    "repository_path": "assignment-3/examples/已验收项目/toggle_command.py",
+    "release_sha256": "c2d93b1800e80bb459f4917377a9bee78596c37644a71bc14802f2411bed3888",
+    "repository_sha256": "c2d93b1800e80bb459f4917377a9bee78596c37644a71bc14802f2411bed3888"
+  },
+  "examples/本地任务清单设计规格.json": {
+    "repository_path": "assignment-3/examples/本地任务清单设计规格.json",
+    "release_sha256": "f59617301b7f4464b1b0d583c7c6e37233b355a8cf91cf13423dbbbb023ee600",
+    "repository_sha256": "f59617301b7f4464b1b0d583c7c6e37233b355a8cf91cf13423dbbbb023ee600"
+  },
+  "FlowPilot-统一网站/handoff.py": {
+    "repository_path": "assignment-3/FlowPilot-统一网站/handoff.py",
+    "release_sha256": "013353f9723e128c1b18864be02cdc9695a8afaec8b83c69ca8064f60c0170ac",
+    "repository_sha256": "7cc07818778ba6e25b959de475eac7fff5590a7183ad54299dac73551cd7c36e"
+  },
+  "FlowPilot-统一网站/model-config.json": {
+    "repository_path": "assignment-3/FlowPilot-统一网站/model-config.json",
+    "release_sha256": "06df42a7ab120d779de445eae30a4b1f12530ff0a5c33059eb4054fd1bafed9f",
+    "repository_sha256": "06df42a7ab120d779de445eae30a4b1f12530ff0a5c33059eb4054fd1bafed9f"
+  },
+  "FlowPilot-统一网站/README.md": {
+    "repository_path": "assignment-3/FlowPilot-统一网站/README.md",
+    "release_sha256": "d9ba6e5975659446e5020bcc2907c25c7dc56ebe159b24983d8aa244ebf05725",
+    "repository_sha256": "e1b09a87403d71cc3b2fd12cb5151e5dcbf37d9bb1a21c72b123d2f37ebad04a"
+  },
+  "FlowPilot-统一网站/server.py": {
+    "repository_path": "assignment-3/FlowPilot-统一网站/server.py",
+    "release_sha256": "0c62623e704739d107f56012cbbdf17bc39f4383686f1f93ad9fce99093c0e05",
+    "repository_sha256": "cd3b7a027b9877b35eb053d2cf4d308eaa9cd64a97be128afda580e1ad23cacd"
+  }
+}

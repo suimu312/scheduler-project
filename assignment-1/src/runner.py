@@ -21,8 +21,10 @@ CLI（main.py）和 Web 走的是同一条流水线、同一套产物、同一�
 
 from __future__ import annotations
 
+import datetime
 import pathlib
 import sys
+import uuid
 from typing import Any, Callable, Dict, Optional
 
 SRC_DIR = pathlib.Path(__file__).resolve().parent
@@ -32,11 +34,13 @@ if str(SRC_DIR) not in sys.path:
 import config as config_mod  # noqa: E402
 import offline  # noqa: E402
 import pipeline  # noqa: E402
-from events import EventLog, EventSink  # noqa: E402
+from events import EventLog, EventSink, STAGES  # noqa: E402
 from llm import LlmClient, LlmError  # noqa: E402
 
 ASSIGNMENT_DIR = SRC_DIR.parent
 ARTIFACTS = (
+    "raw-input.json",
+    "run-state.json",
     "design-spec.json",
     "design-spec.trace.json",
     "design-spec.md",
@@ -49,6 +53,8 @@ ARTIFACTS = (
     "gates.json",
     "gates.md",
     "events.jsonl",
+    "human-decisions.json",
+    "human-decisions.md",
 )
 
 
@@ -83,7 +89,8 @@ def run_from_dict(raw_input: Dict[str, Any],
                   config_path: str | pathlib.Path | None = None,
                   on_event: Optional[EventSink] = None,
                   quiet: bool = True,
-                  input_name: str = "<界面输入>") -> Dict[str, Any]:
+                  input_name: str = "<界面输入>",
+                  on_start: Optional[Callable[[Dict[str, Any]], None]] = None) -> Dict[str, Any]:
     """内存输入 → 完整跑一遍 → 返回 run-summary（额外带 out_dir 便于展示）。
 
     参数
@@ -111,7 +118,17 @@ def run_from_dict(raw_input: Dict[str, Any],
 
     run_id = pipeline.new_run_id(data["title"])
     target = pathlib.Path(out_dir) if out_dir else default_out_dir(run_id)
+    if out_dir is None and target.exists():
+        # Two quick local runs can start in the same second. Never replace a saved run.
+        run_id += "-" + uuid.uuid4().hex[:6]
+        target = default_out_dir(run_id)
     target.mkdir(parents=True, exist_ok=True)
+    pipeline._write_json(target / "raw-input.json", data)
+    run_state = {"run_id": run_id, "title": data["title"], "mode": cfg["run_mode"],
+                 "status": "running", "started": datetime.datetime.now().astimezone().isoformat()}
+    pipeline._write_json(target / "run-state.json", run_state)
+    if on_start is not None:
+        on_start({**run_state, "out_dir": str(target.absolute()), "raw_input": data})
 
     client = None
     try:
@@ -122,6 +139,9 @@ def run_from_dict(raw_input: Dict[str, Any],
         else:
             planner = offline.build(cfg)
     except LlmError as exc:
+        pipeline._write_json(target / "run-state.json", {
+            **run_state, "status": "failed", "error": str(exc),
+            "finished": datetime.datetime.now().astimezone().isoformat()})
         raise RunnerError(str(exc)) from exc
 
     events = EventLog(target / "events.jsonl", run_id=run_id, mode=cfg["run_mode"],
@@ -131,8 +151,7 @@ def run_from_dict(raw_input: Dict[str, Any],
     if client is not None:
         def hook(info: Dict[str, Any]) -> None:
             stage, _, actor = (info.get("tag") or "solution-gen|agent").partition("|")
-            events.log(stage if stage in ("solution-gen", "convergence", "requirement",
-                                          "design", "review") else "solution-gen",
+            events.log(stage if stage in STAGES else "proposal",
                        actor or "agent",
                        "调用模型" if info.get("ok") else "调用模型失败",
                        info.get("detail", ""),
@@ -144,12 +163,22 @@ def run_from_dict(raw_input: Dict[str, Any],
                                          quiet=quiet, input_name=input_name)
     except LlmError as exc:
         # 界面上要能标红，所以中断必须落一条事件（和 CLI 的行为一致）
-        events.log("review", "pipeline", "运行中断", f"模型调用失败：{str(exc)[:300]}",
-                   model_called=True)
+        events.log(events.last_stage, "pipeline", "运行中断", f"模型调用失败：{str(exc)[:300]}",
+                   model_called=False, extra={"error": True})
+        pipeline._write_json(target / "run-state.json", {
+            **run_state, "status": "failed", "error": str(exc),
+            "finished": datetime.datetime.now().astimezone().isoformat()})
         raise
     except Exception as exc:  # noqa: BLE001 - 记录后原样抛给界面
-        events.log("review", "pipeline", "运行中断", str(exc)[:300], model_called=False)
+        events.log(events.last_stage, "pipeline", "运行中断", str(exc)[:300],
+                   model_called=False, extra={"error": True})
+        pipeline._write_json(target / "run-state.json", {
+            **run_state, "status": "failed", "error": str(exc),
+            "finished": datetime.datetime.now().astimezone().isoformat()})
         raise
+    pipeline._write_json(target / "run-state.json", {
+        **run_state, "status": summary.get("status", "finished"),
+        "finished": summary.get("finished")})
     summary["out_dir"] = str(target.resolve())
     return summary
 

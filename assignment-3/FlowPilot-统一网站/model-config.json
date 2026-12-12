@@ -1,0 +1,7 @@
+{
+  "model": "deepseek-v4-flash-ga-260731",
+  "temperature": 0.6,
+  "thinking": "disabled",
+  "max_tokens": 8192,
+  "timeout_s": 180
+}
