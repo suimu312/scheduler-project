@@ -1,0 +1,19 @@
+{
+  "task_id": "A3",
+  "status": "done",
+  "outputs": [
+    "index.html"
+  ],
+  "model_called": false,
+  "model": null,
+  "mode": "offline",
+  "feedback": "",
+  "summary": "编码智能体(coder) 完成 1 个产物：index.html；离线模板产出",
+  "attempts": 1,
+  "duration_s": 0.006,
+  "fatal": false,
+  "source": "template",
+  "source_detail": "",
+  "functional_status": "unknown",
+  "file_sources": {}
+}

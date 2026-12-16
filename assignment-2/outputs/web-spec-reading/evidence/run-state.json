@@ -1,0 +1,347 @@
+{
+  "run_id": "20261216-214818-A2-WEB-READING",
+  "spec_id": "A2-WEB-READING",
+  "plan_version": 0,
+  "status": "done",
+  "started_at": "2026-12-16T21:48:18+08:00",
+  "finished_at": "2026-12-16T21:48:18+08:00",
+  "mode": "offline",
+  "waves": [
+    [
+      "A1"
+    ],
+    [
+      "A2"
+    ],
+    [
+      "A3",
+      "A4",
+      "A5"
+    ],
+    [
+      "A6",
+      "A7"
+    ],
+    [
+      "A8"
+    ]
+  ],
+  "critical_path": [
+    "A1",
+    "A2",
+    "A3",
+    "A6",
+    "A8"
+  ],
+  "policies": {
+    "max_retry": 1,
+    "retry_backoff_s": 0.0,
+    "retry_backoff_max_s": 60,
+    "timeout_s": 900,
+    "max_parallel": 4,
+    "on_failure": "continue",
+    "human_gates": [],
+    "final_gate": false
+  },
+  "resumed_tasks": [],
+  "tasks": {
+    "A1": {
+      "task_id": "A1",
+      "role": "analyst",
+      "status": "done",
+      "wave": 1,
+      "depends_on": [],
+      "outputs": [
+        "analysis.md"
+      ],
+      "attempts": 1,
+      "summary": "需求分析智能体(analyst) 完成 1 个产物：analysis.md；离线模板产出",
+      "model_called": false,
+      "model": null,
+      "mode": "offline",
+      "feedback": "",
+      "gate_action": "",
+      "fatal": false,
+      "resumed": false,
+      "verify": {
+        "passed": true,
+        "skipped": false,
+        "checks": [
+          {
+            "name": "产出存在：analysis.md",
+            "passed": true
+          }
+        ],
+        "detail": "全部产出存在",
+        "checked_at": "2026-12-16T21:48:18+08:00"
+      },
+      "started_at": "2026-12-16T21:48:18+08:00",
+      "ended_at": "2026-12-16T21:48:18+08:00",
+      "duration_s": 0.003
+    },
+    "A2": {
+      "task_id": "A2",
+      "role": "architect",
+      "status": "done",
+      "wave": 2,
+      "depends_on": [
+        "A1"
+      ],
+      "outputs": [
+        "architecture.md"
+      ],
+      "attempts": 1,
+      "summary": "架构设计智能体(architect) 完成 1 个产物：architecture.md；离线模板产出",
+      "model_called": false,
+      "model": null,
+      "mode": "offline",
+      "feedback": "",
+      "gate_action": "",
+      "fatal": false,
+      "resumed": false,
+      "verify": {
+        "passed": true,
+        "skipped": false,
+        "checks": [
+          {
+            "name": "产出存在：architecture.md",
+            "passed": true
+          }
+        ],
+        "detail": "全部产出存在",
+        "checked_at": "2026-12-16T21:48:18+08:00"
+      },
+      "started_at": "2026-12-16T21:48:18+08:00",
+      "ended_at": "2026-12-16T21:48:18+08:00",
+      "duration_s": 0.003
+    },
+    "A3": {
+      "task_id": "A3",
+      "role": "coder",
+      "status": "done",
+      "wave": 3,
+      "depends_on": [
+        "A2"
+      ],
+      "outputs": [
+        "index.html"
+      ],
+      "attempts": 1,
+      "summary": "编码智能体(coder) 完成 1 个产物：index.html；离线模板产出",
+      "model_called": false,
+      "model": null,
+      "mode": "offline",
+      "feedback": "",
+      "gate_action": "",
+      "fatal": false,
+      "resumed": false,
+      "verify": {
+        "passed": true,
+        "skipped": false,
+        "checks": [
+          {
+            "name": "产出存在：index.html",
+            "passed": true
+          }
+        ],
+        "detail": "全部产出存在",
+        "checked_at": "2026-12-16T21:48:18+08:00"
+      },
+      "started_at": "2026-12-16T21:48:18+08:00",
+      "ended_at": "2026-12-16T21:48:18+08:00",
+      "duration_s": 0.003
+    },
+    "A4": {
+      "task_id": "A4",
+      "role": "coder",
+      "status": "done",
+      "wave": 3,
+      "depends_on": [
+        "A2"
+      ],
+      "outputs": [
+        "styles.css"
+      ],
+      "attempts": 1,
+      "summary": "编码智能体(coder) 完成 1 个产物：styles.css；离线模板产出",
+      "model_called": false,
+      "model": null,
+      "mode": "offline",
+      "feedback": "",
+      "gate_action": "",
+      "fatal": false,
+      "resumed": false,
+      "verify": {
+        "passed": true,
+        "skipped": false,
+        "checks": [
+          {
+            "name": "产出存在：styles.css",
+            "passed": true
+          }
+        ],
+        "detail": "全部产出存在",
+        "checked_at": "2026-12-16T21:48:18+08:00"
+      },
+      "started_at": "2026-12-16T21:48:18+08:00",
+      "ended_at": "2026-12-16T21:48:18+08:00",
+      "duration_s": 0.003
+    },
+    "A5": {
+      "task_id": "A5",
+      "role": "coder",
+      "status": "done",
+      "wave": 3,
+      "depends_on": [
+        "A2"
+      ],
+      "outputs": [
+        "app.js"
+      ],
+      "attempts": 1,
+      "summary": "编码智能体(coder) 完成 1 个产物：app.js；离线模板产出",
+      "model_called": false,
+      "model": null,
+      "mode": "offline",
+      "feedback": "",
+      "gate_action": "",
+      "fatal": false,
+      "resumed": false,
+      "verify": {
+        "passed": true,
+        "skipped": false,
+        "checks": [
+          {
+            "name": "产出存在：app.js",
+            "passed": true
+          }
+        ],
+        "detail": "全部产出存在",
+        "checked_at": "2026-12-16T21:48:18+08:00"
+      },
+      "started_at": "2026-12-16T21:48:18+08:00",
+      "ended_at": "2026-12-16T21:48:18+08:00",
+      "duration_s": 0.003
+    },
+    "A6": {
+      "task_id": "A6",
+      "role": "test-engineer",
+      "status": "done",
+      "wave": 4,
+      "depends_on": [
+        "A3",
+        "A4",
+        "A5"
+      ],
+      "outputs": [
+        "test_web.py"
+      ],
+      "attempts": 1,
+      "summary": "测试工程智能体(test-engineer) / test-engineer 生成 1 个文件：test_web.py；来源=规则生成（test_web.py:规则生成）",
+      "model_called": false,
+      "model": null,
+      "mode": "offline",
+      "feedback": "",
+      "gate_action": "",
+      "fatal": false,
+      "resumed": false,
+      "verify": {
+        "passed": true,
+        "skipped": false,
+        "checks": [
+          {
+            "name": "产出存在：test_web.py",
+            "passed": true
+          }
+        ],
+        "detail": "全部产出存在",
+        "checked_at": "2026-12-16T21:48:18+08:00"
+      },
+      "started_at": "2026-12-16T21:48:18+08:00",
+      "ended_at": "2026-12-16T21:48:18+08:00",
+      "duration_s": 0.003
+    },
+    "A7": {
+      "task_id": "A7",
+      "role": "reviewer",
+      "status": "done",
+      "wave": 4,
+      "depends_on": [
+        "A3",
+        "A4",
+        "A5"
+      ],
+      "outputs": [
+        "README.md"
+      ],
+      "attempts": 1,
+      "summary": "reviewer 生成 1 个文件：README.md；来源=规则生成（README.md:规则生成）",
+      "model_called": false,
+      "model": null,
+      "mode": "offline",
+      "feedback": "",
+      "gate_action": "",
+      "fatal": false,
+      "resumed": false,
+      "verify": {
+        "passed": true,
+        "skipped": false,
+        "checks": [
+          {
+            "name": "产出存在：README.md",
+            "passed": true
+          }
+        ],
+        "detail": "全部产出存在",
+        "checked_at": "2026-12-16T21:48:18+08:00"
+      },
+      "started_at": "2026-12-16T21:48:18+08:00",
+      "ended_at": "2026-12-16T21:48:18+08:00",
+      "duration_s": 0.003
+    },
+    "A8": {
+      "task_id": "A8",
+      "role": "delivery",
+      "status": "done",
+      "wave": 5,
+      "depends_on": [
+        "A6",
+        "A7"
+      ],
+      "outputs": [
+        "DELIVERY.md"
+      ],
+      "attempts": 1,
+      "summary": "交付智能体(delivery) 完成 1 个产物：DELIVERY.md；离线模板产出",
+      "model_called": false,
+      "model": null,
+      "mode": "offline",
+      "feedback": "",
+      "gate_action": "",
+      "fatal": false,
+      "resumed": false,
+      "verify": {
+        "passed": true,
+        "skipped": false,
+        "checks": [
+          {
+            "name": "产出存在：DELIVERY.md",
+            "passed": true
+          }
+        ],
+        "detail": "全部产出存在",
+        "checked_at": "2026-12-16T21:48:18+08:00"
+      },
+      "started_at": "2026-12-16T21:48:18+08:00",
+      "ended_at": "2026-12-16T21:48:18+08:00",
+      "duration_s": 0.003
+    }
+  },
+  "counters": {
+    "done": 8,
+    "failed": 0,
+    "skipped": 0,
+    "retried": 0,
+    "gated": 0
+  }
+}

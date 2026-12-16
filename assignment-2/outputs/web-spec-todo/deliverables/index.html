@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>日常待办 · DailyTodo</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><defs>
+    <symbol id="i-brand" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.6"/><rect x="13" y="3" width="8" height="8" rx="1.6"/><rect x="3" y="13" width="8" height="8" rx="1.6"/><rect x="13" y="13" width="8" height="8" rx="1.6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+    <symbol id="i-checkcircle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.7 2.7L16 9.5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3m0 0 4 4m-4-4L8 7M4 17v3h16v-3"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></symbol>
+    <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 5h16l1 12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  </defs></svg>
+  <div class="app">
+    <aside class="sidebar" aria-label="主导航">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><svg class="ico"><use href="#i-brand"/></svg></span>
+        <div class="brand-text"><strong>DailyTodo</strong><small>把要做的事，清清楚楚</small></div>
+      </div>
+      <button id="new-task" class="btn btn-primary btn-block" type="button">
+        <svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg> 添加待办
+      </button>
+      <nav class="nav" aria-label="视图">
+        <p class="nav-label">工作区</p>
+        <button class="nav-item active" type="button" data-view="all"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg>全部待办<span class="count" data-count="all">0</span></button>
+        <button class="nav-item" type="button" data-view="active"><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg>进行中<span class="count" data-count="active">0</span></button>
+        <button class="nav-item" type="button" data-view="done"><svg class="ico" aria-hidden="true"><use href="#i-checkcircle"/></svg>已完成<span class="count" data-count="done">0</span></button>
+        <button class="nav-item" type="button" data-view="star"><svg class="ico" aria-hidden="true"><use href="#i-star"/></svg>已加星<span class="count" data-count="star">0</span></button>
+        <p class="nav-label">工具</p>
+        <button class="nav-item" id="export-btn" type="button"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>导出数据</button>
+        <label class="nav-item" for="import-file"><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg>导入数据</label>
+        <input id="import-file" type="file" accept="application/json" hidden>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="storage-line"><span class="dot dot-ok"></span>本地存储 · 无需后端</div>
+        <small>数据仅保存在本机浏览器</small>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="crumbs"><span>日常待办</span><span class="sep">/</span><strong id="crumb-view">全部待办</strong></div>
+        <div class="top-actions">
+          <label class="search">
+            <svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>
+            <input id="search" type="search" placeholder="搜索待办…  Ctrl + K" autocomplete="off" aria-label="搜索待办">
+          </label>
+          <button id="theme-toggle" class="icon-btn" type="button" title="切换明暗主题" aria-label="切换明暗主题"><svg class="ico" aria-hidden="true"><use href="#i-theme"/></svg></button>
+          <div class="avatar" title="本地用户">D</div>
+        </div>
+      </header>
+
+      <main class="content">
+        <section class="stats" aria-label="统计概览">
+          <article class="stat"><span class="stat-label">待办总数</span><strong id="stat-total">0</strong><span class="stat-hint">本清单累计</span></article>
+          <article class="stat"><span class="stat-label">进行中</span><strong id="stat-active">0</strong><span class="stat-hint"><i class="dot dot-warn"></i>正在处理</span></article>
+          <article class="stat"><span class="stat-label">已完成</span><strong id="stat-done">0</strong><span class="stat-hint"><i class="dot dot-ok"></i>已办结</span></article>
+          <article class="stat"><span class="stat-label">完成率</span><strong id="stat-rate">0%</strong><div class="progress"><i id="progress-bar"></i></div></article>
+        </section>
+
+        <section class="board-head">
+          <div><h1 id="view-title">全部待办</h1><p id="view-desc">管理、筛选并推进你的待办事项</p></div>
+          <div class="board-tools">
+            <div class="segmented" role="group" aria-label="视图切换">
+              <button class="seg active" type="button" data-layout="board">看板</button>
+              <button class="seg" type="button" data-layout="list">列表</button>
+            </div>
+            <select id="filter-priority" aria-label="按优先级筛选">
+              <option value="all">全部优先级</option>
+              <option value="high">紧急</option>
+              <option value="medium">一般</option>
+              <option value="low">有空再做</option>
+            </select>
+          </div>
+        </section>
+
+        <section id="board" class="board" aria-live="polite"></section>
+        <section id="list" class="list" hidden aria-live="polite"></section>
+        <div id="empty" class="empty" hidden>
+          <div class="empty-mark" aria-hidden="true"><svg class="ico"><use href="#i-inbox"/></svg></div>
+          <p class="empty-title">清单还是空的</p>
+          <p class="empty-sub">按 Ctrl + K 或点「添加待办」开始记录</p>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="editor-backdrop" class="backdrop" hidden>
+    <div class="editor" role="dialog" aria-modal="true" aria-labelledby="editor-title">
+      <div class="editor-head"><h2 id="editor-title">添加待办</h2><button id="editor-close" class="icon-btn" type="button" aria-label="关闭"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+      <form id="editor-form">
+        <label class="field"><span>待办事项</span><input id="f-title" type="text" required maxlength="120" placeholder="例如：待办示例"></label>
+        <label class="field"><span>备注</span><textarea id="f-desc" rows="3" maxlength="500" placeholder="补充背景或验收要点（可选）"></textarea></label>
+        <div class="field-row">
+          <label class="field"><span>紧急程度</span><select id="f-priority"><option value="high">紧急</option><option value="medium" selected>一般</option><option value="low">有空再做</option></select></label>
+          <label class="field"><span>状态</span><select id="f-status"><option value="todo">待办</option>
+<option value="active">进行中</option>
+<option value="done">已完成</option></select></label>
+        </div>
+        <label class="check-line"><input id="f-star" type="checkbox"><span>标记为重要</span></label>
+        <div class="editor-foot">
+          <button id="editor-delete" class="btn btn-danger" type="button" hidden>删除</button>
+          <span class="spacer"></span>
+          <button class="btn" type="button" data-close>取消</button>
+          <button class="btn btn-primary" type="submit">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>

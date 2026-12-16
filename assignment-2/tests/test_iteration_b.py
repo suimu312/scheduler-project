@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -293,6 +294,58 @@ class DeliverySealTest(unittest.TestCase):
             with zipfile.ZipFile(out / "deliverables.zip") as zf:
                 self.assertIn("app.py", zf.namelist())
                 self.assertNotIn("todos.json", zf.namelist())
+
+
+class SpecDrivenWebRenderTest(unittest.TestCase):
+    """网页内容必须来自设计规格的 web_app，骨架统一；杜绝写死的通用壳。"""
+
+    @staticmethod
+    def _load(name: str) -> dict:
+        return json.loads((ROOT / "assignment-2" / "samples" / "design-specs" / name).read_text(encoding="utf-8"))
+
+    def test_business_content_follows_spec_not_hardcoded(self) -> None:
+        todo = self._load("todo-web.json")
+        reading = self._load("reading-web.json")
+        todo_html = acceptance.template_for("index.html", todo)
+        reading_html = acceptance.template_for("index.html", reading)
+        todo_js = acceptance.template_for("app.js", todo)
+        reading_js = acceptance.template_for("app.js", reading)
+
+        # 每份规格的业务名、实体、示例数据、存储 key 都出现在自己的产物里
+        for spec, html, js in ((todo, todo_html, todo_js), (reading, reading_html, reading_js)):
+            wa = spec["web_app"]
+            self.assertIn(wa["name"], html, "应用名未来自规格")
+            self.assertIn(wa["seed"][0]["title"], js, "示例数据未来自规格")
+            self.assertIn(wa["storage_key"], js, "存储 key 未来自规格")
+
+        # 两份规格产出的是两个不同的业务网页，不是同一个写死壳
+        self.assertNotEqual(todo_html, reading_html)
+        self.assertNotEqual(todo_js, reading_js)
+        self.assertNotIn("我的书房", todo_html)
+        self.assertNotIn("日常待办", reading_html)
+
+    def test_standard_skeleton_is_shared_across_specs(self) -> None:
+        """换业务不改骨架：CSS 与设计标记在两份规格间一致。"""
+        todo = self._load("todo-web.json")
+        reading = self._load("reading-web.json")
+        css_todo = acceptance.template_for("styles.css", todo)
+        css_reading = acceptance.template_for("styles.css", reading)
+        self.assertEqual(css_todo, css_reading, "设计系统骨架应全站统一")
+        for token in ("--accent", "--font-serif", "--shadow-3", '[data-theme="dark"]'):
+            self.assertIn(token, css_todo)
+
+    def test_rendered_web_passes_own_test_suite(self) -> None:
+        """规格渲染出的网页自带测试当场跑通。"""
+        spec = self._load("reading-web.json")
+        with tempfile.TemporaryDirectory(prefix="a2-render-") as tmp:
+            project = Path(tmp)
+            for name in ("index.html", "styles.css", "app.js", "test_web.py"):
+                (project / name).write_text(acceptance.template_for(name, spec), encoding="utf-8")
+            proc = subprocess.run(
+                [sys.executable, "-m", "unittest", "discover", "-p", "test_*.py"],
+                cwd=str(project), capture_output=True, text=True, encoding="utf-8",
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr[-800:])
 
 
 if __name__ == "__main__":

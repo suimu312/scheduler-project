@@ -1,0 +1,18 @@
+{
+  "index": 1,
+  "key": "intake",
+  "name": "规格读入与校验",
+  "side": "A",
+  "status": "done",
+  "started_at": "2026-12-16T21:48:15+08:00",
+  "finished_at": "2026-12-16T21:48:15+08:00",
+  "duration_s": 0.004,
+  "summary": "读入规格 A2-WEB-TODO，需求 8 条",
+  "artifacts": [
+    "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\samples\\design-specs\\todo-web.json",
+    "input-spec.json"
+  ],
+  "decision": "approve",
+  "attempts": 1,
+  "mode": "offline"
+}

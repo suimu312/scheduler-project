@@ -191,13 +191,22 @@ if __name__ == "__main__":
 from web_template import (  # noqa: E402
     WEB_INDEX_HTML, WEB_STYLES_CSS, WEB_APP_JS, WEB_TEST,
 )
+from web_render import render_web  # noqa: E402  规格驱动的确定性网页渲染器
 
 
 def template_for(filename: str, spec: dict[str, Any], env: Any = None) -> Optional[str]:
-    """按规格给真实模板；识别不出的业务不造假，返回 None 让调用方标骨架。"""
+    """按规格给真实模板；识别不出的业务不造假，返回 None 让调用方标骨架。
+
+    web 类产物由 ``web_render`` 按本轮设计规格的 ``web_app`` 业务模型确定性
+    渲染——业务内容来自规格（应用名/实体/状态/示例数据），骨架统一。
+    """
     kind = detect_kind(spec)
     name = Path(filename).name.lower()
     if kind == "web":
+        rendered = render_web(name, spec)
+        if rendered is not None:
+            return rendered
+        # 兜底：理论上 render_web 覆盖全部 web 文件，走到这里说明文件名异常
         if name in ("index.html", "web/index.html"):
             return WEB_INDEX_HTML
         if name in ("styles.css", "style.css", "web/styles.css"):

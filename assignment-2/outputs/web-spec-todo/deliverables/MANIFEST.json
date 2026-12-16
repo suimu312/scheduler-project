@@ -1,0 +1,47 @@
+{
+  "generated_at": "2026-12-16T21:48:17+08:00",
+  "source": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\web-spec-todo\\final-project",
+  "file_count": 8,
+  "files": [
+    {
+      "path": "analysis.md",
+      "bytes": 414,
+      "sha256": "8ef5d3372d8d96514770d2f7bdb3ebd984a68c9b42b22d267033421d6b116c48"
+    },
+    {
+      "path": "app.js",
+      "bytes": 15101,
+      "sha256": "5a03f91ca88fc7180be59a7e78b20f035d5b681e0ac8677c1aff494f807e2365"
+    },
+    {
+      "path": "architecture.md",
+      "bytes": 374,
+      "sha256": "5c42d2a73c82449d0838bc66021191005754f2c1ba91a2089a6ab5ebd0681a2e"
+    },
+    {
+      "path": "DELIVERY.md",
+      "bytes": 355,
+      "sha256": "f325e7b8a6a0c66f5437c8cc8b7235ce158dc0dabce1f3471b6aed7243a5e084"
+    },
+    {
+      "path": "index.html",
+      "bytes": 8973,
+      "sha256": "bf310652befd5e5934aaf8670d97397fe8349a3afcb0a113df13cf49ca4f3cdc"
+    },
+    {
+      "path": "README.md",
+      "bytes": 317,
+      "sha256": "cf9bc195e5ffd64b3bd13f721e7d33a1a90d8484954b35889a082d0856407860"
+    },
+    {
+      "path": "styles.css",
+      "bytes": 14245,
+      "sha256": "038ee06e0001f18040a01ce9a2efd20bf32678ed2b938217e7e7a05fb84ff912"
+    },
+    {
+      "path": "test_web.py",
+      "bytes": 3010,
+      "sha256": "74693cd86b82c29fd4da295db6e4137c8eee5a4313ec2e9fbe71965f6f57afb7"
+    }
+  ]
+}
