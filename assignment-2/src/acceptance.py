@@ -460,6 +460,8 @@ def _web_business_check(
         "明暗主题": 'data-theme="dark"' in css_text,
         "看板三视图": all(v in html for v in ('data-view="active"', 'data-view="done"', 'data-layout="board"')),
         "持久化与快捷键": "localStorage" in js_text and "addEventListener" in js_text,
+        "线性图标库": "<symbol" in html and '<use href="#i-' in html,
+        "衬线与质感": "--font-serif" in css_text and "--shadow-3" in css_text and "transition" in css_text,
     }
     marker_ok = all(markers.values())
 

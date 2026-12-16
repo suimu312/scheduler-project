@@ -24,24 +24,40 @@ WEB_INDEX_HTML = '''<!DOCTYPE html>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <!-- 内联线性图标库：零依赖，风格统一（stroke 1.7，圆角端点） -->
+  <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><defs>
+    <symbol id="i-brand" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.6"/><rect x="13" y="3" width="8" height="8" rx="1.6"/><rect x="3" y="13" width="8" height="8" rx="1.6"/><rect x="13" y="13" width="8" height="8" rx="1.6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+    <symbol id="i-checkcircle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.7 2.7L16 9.5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3m0 0 4 4m-4-4L8 7M4 17v3h16v-3"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></symbol>
+    <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 5h16l1 12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  </defs></svg>
   <div class="app">
     <aside class="sidebar" aria-label="主导航">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true">◈</span>
+        <span class="brand-mark" aria-hidden="true"><svg class="ico"><use href="#i-brand"/></svg></span>
         <div class="brand-text"><strong>FlowBoard</strong><small>多智能体生成 · 本地工作台</small></div>
       </div>
       <button id="new-task" class="btn btn-primary btn-block" type="button">
-        <span aria-hidden="true">＋</span> 新建任务
+        <svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg> 新建任务
       </button>
       <nav class="nav" aria-label="视图">
         <p class="nav-label">工作区</p>
-        <button class="nav-item active" type="button" data-view="all"><span class="ico" aria-hidden="true">▦</span>全部任务<span class="count" data-count="all">0</span></button>
-        <button class="nav-item" type="button" data-view="active"><span class="ico" aria-hidden="true">◷</span>进行中<span class="count" data-count="active">0</span></button>
-        <button class="nav-item" type="button" data-view="done"><span class="ico" aria-hidden="true">✓</span>已完成<span class="count" data-count="done">0</span></button>
-        <button class="nav-item" type="button" data-view="star"><span class="ico" aria-hidden="true">☆</span>已加星<span class="count" data-count="star">0</span></button>
+        <button class="nav-item active" type="button" data-view="all"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg>全部任务<span class="count" data-count="all">0</span></button>
+        <button class="nav-item" type="button" data-view="active"><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg>进行中<span class="count" data-count="active">0</span></button>
+        <button class="nav-item" type="button" data-view="done"><svg class="ico" aria-hidden="true"><use href="#i-checkcircle"/></svg>已完成<span class="count" data-count="done">0</span></button>
+        <button class="nav-item" type="button" data-view="star"><svg class="ico" aria-hidden="true"><use href="#i-star"/></svg>已加星<span class="count" data-count="star">0</span></button>
         <p class="nav-label">工具</p>
-        <button class="nav-item" id="export-btn" type="button"><span class="ico" aria-hidden="true">↧</span>导出数据</button>
-        <label class="nav-item" for="import-file"><span class="ico" aria-hidden="true">↥</span>导入数据</label>
+        <button class="nav-item" id="export-btn" type="button"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>导出数据</button>
+        <label class="nav-item" for="import-file"><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg>导入数据</label>
         <input id="import-file" type="file" accept="application/json" hidden>
       </nav>
       <div class="sidebar-foot">
@@ -55,10 +71,10 @@ WEB_INDEX_HTML = '''<!DOCTYPE html>
         <div class="crumbs"><span>工作台</span><span class="sep">/</span><strong id="crumb-view">全部任务</strong></div>
         <div class="top-actions">
           <label class="search">
-            <span class="ico" aria-hidden="true">⌕</span>
+            <svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>
             <input id="search" type="search" placeholder="搜索任务…  Ctrl + K" autocomplete="off" aria-label="搜索任务">
           </label>
-          <button id="theme-toggle" class="icon-btn" type="button" title="切换明暗主题" aria-label="切换明暗主题">◐</button>
+          <button id="theme-toggle" class="icon-btn" type="button" title="切换明暗主题" aria-label="切换明暗主题"><svg class="ico" aria-hidden="true"><use href="#i-theme"/></svg></button>
           <div class="avatar" title="本地用户">Z</div>
         </div>
       </header>
@@ -88,7 +104,7 @@ WEB_INDEX_HTML = '''<!DOCTYPE html>
         <section id="board" class="board" aria-live="polite"></section>
         <section id="list" class="list" hidden aria-live="polite"></section>
         <div id="empty" class="empty" hidden>
-          <div class="empty-mark" aria-hidden="true">◌</div>
+          <div class="empty-mark" aria-hidden="true"><svg class="ico"><use href="#i-inbox"/></svg></div>
           <p class="empty-title">这里还没有任务</p>
           <p class="empty-sub">按 Ctrl + K 或点「新建任务」开始</p>
         </div>
@@ -98,7 +114,7 @@ WEB_INDEX_HTML = '''<!DOCTYPE html>
 
   <div id="editor-backdrop" class="backdrop" hidden>
     <div class="editor" role="dialog" aria-modal="true" aria-labelledby="editor-title">
-      <div class="editor-head"><h2 id="editor-title">新建任务</h2><button id="editor-close" class="icon-btn" type="button" aria-label="关闭">✕</button></div>
+      <div class="editor-head"><h2 id="editor-title">新建任务</h2><button id="editor-close" class="icon-btn" type="button" aria-label="关闭"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button></div>
       <form id="editor-form">
         <label class="field"><span>任务标题</span><input id="f-title" type="text" required maxlength="120" placeholder="例如：完成需求评审"></label>
         <label class="field"><span>说明</span><textarea id="f-desc" rows="3" maxlength="500" placeholder="补充背景或验收要点（可选）"></textarea></label>
@@ -133,10 +149,13 @@ WEB_STYLES_CSS = '''/* FlowBoard 设计系统：所有颜色/尺寸走 token，�
   --ok: #2b8a3e; --ok-soft: #e7f5ea; --warn: #b7791f; --warn-soft: #fbf3e2;
   --high: #c92a2a; --high-soft: #fdecec; --danger: #c92a2a;
   --shadow-1: 0 1px 2px rgba(16,24,40,.05);
-  --shadow-2: 0 8px 24px rgba(16,24,40,.10);
+  --shadow-2: 0 4px 12px rgba(16,24,40,.07);
+  --shadow-3: 0 14px 36px rgba(16,24,40,.13), 0 2px 8px rgba(16,24,40,.06);
   --radius: 10px; --radius-lg: 14px; --radius-pill: 999px;
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-serif: Georgia, "Songti SC", "Source Han Serif SC", "Noto Serif CJK SC", "SimSun", serif;
   --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --t-fast: .12s ease; --t-med: .2s cubic-bezier(.2,.7,.2,1);
   --sidebar-w: 232px;
 }
 [data-theme="dark"] {
@@ -147,30 +166,36 @@ WEB_STYLES_CSS = '''/* FlowBoard 设计系统：所有颜色/尺寸走 token，�
   --ok: #56d364; --ok-soft: #17301d; --warn: #e3b341; --warn-soft: #332a17;
   --high: #ff8787; --high-soft: #3a1e1e; --danger: #ff8787;
   --shadow-1: 0 1px 2px rgba(0,0,0,.4);
-  --shadow-2: 0 10px 30px rgba(0,0,0,.55);
+  --shadow-2: 0 4px 14px rgba(0,0,0,.5);
+  --shadow-3: 0 18px 44px rgba(0,0,0,.62), 0 2px 10px rgba(0,0,0,.5);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 /* hidden 属性必须压过组件自己的 display，否则弹窗/空态会一直显示 */
 [hidden] { display: none !important; }
-body { font-family: var(--font); background: var(--bg); color: var(--fg); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.ico { width: 1.15em; height: 1.15em; display: inline-block; vertical-align: -.18em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+body { font-family: var(--font); background: var(--bg); color: var(--fg); font-size: 14px; line-height: 1.55; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 button, input, textarea, select { font: inherit; color: inherit; }
-button { cursor: pointer; }
+button { cursor: pointer; transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), transform var(--t-fast); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:active { transform: translateY(1px); }
 .app { display: grid; grid-template-columns: var(--sidebar-w) 1fr; min-height: 100vh; }
 
 /* sidebar */
 .sidebar { background: var(--card); border-right: 1px solid var(--border); padding: 18px 14px; display: flex; flex-direction: column; gap: 14px; position: sticky; top: 0; height: 100vh; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 2px 6px 6px; }
-.brand-mark { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; background: var(--accent); color: var(--accent-fg); font-size: 19px; }
+.brand-mark { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: var(--accent); color: var(--accent-fg); box-shadow: var(--shadow-2); }
+.brand-mark .ico { width: 19px; height: 19px; stroke-width: 2; }
+.btn .ico { width: 15px; height: 15px; }
 .brand-text { display: flex; flex-direction: column; }
-.brand-text strong { font-size: 15px; letter-spacing: .2px; }
-.brand-text small { color: var(--fg-faint); font-size: 11px; }
+.brand-text strong { font-family: var(--font-serif); font-size: 16px; letter-spacing: .3px; font-weight: 600; }
+.brand-text small { color: var(--fg-faint); font-size: 11px; letter-spacing: .02em; }
 .nav-label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--fg-faint); padding: 8px 10px 4px; }
 .nav { display: flex; flex-direction: column; gap: 2px; flex: 1; }
 .nav-item { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--fg-muted); text-align: left; font-size: 13.5px; }
 .nav-item:hover { background: var(--accent-soft); color: var(--fg); }
 .nav-item.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-.nav-item .ico { width: 18px; text-align: center; font-size: 15px; }
+.nav-item .ico { width: 17px; height: 17px; }
 .nav-item .count { margin-left: auto; font-size: 11px; font-family: var(--mono); background: var(--bg); border-radius: var(--radius-pill); padding: 1px 8px; color: var(--fg-muted); }
 .sidebar-foot { border-top: 1px solid var(--border); padding-top: 12px; }
 .storage-line { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--fg-muted); }
@@ -183,7 +208,8 @@ button { cursor: pointer; }
 .btn-primary:hover { filter: brightness(1.07); color: var(--accent-fg); }
 .btn-block { width: 100%; display: flex; justify-content: center; gap: 6px; }
 .btn-danger { color: var(--danger); border-color: transparent; background: transparent; }
-.icon-btn { width: 36px; height: 36px; border: 1px solid var(--border); background: var(--card); border-radius: 8px; font-size: 16px; color: var(--fg-muted); }
+.icon-btn { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--border); background: var(--card); border-radius: 8px; color: var(--fg-muted); }
+.icon-btn .ico { width: 18px; height: 18px; }
 .icon-btn:hover { color: var(--accent); border-color: var(--accent); }
 
 /* topbar */
@@ -194,8 +220,8 @@ button { cursor: pointer; }
 .crumbs strong { color: var(--fg); }
 .top-actions { display: flex; align-items: center; gap: 12px; }
 .search { display: flex; align-items: center; gap: 8px; background: var(--input); border: 1px solid var(--border); border-radius: 8px; padding: 0 11px; height: 36px; width: 260px; }
-.search:focus-within { border-color: var(--accent); }
-.search .ico { color: var(--fg-faint); }
+.search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.search .ico { color: var(--fg-faint); width: 16px; height: 16px; }
 .search input { border: 0; background: transparent; outline: 0; width: 100%; font-size: 13px; }
 .avatar { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--warn)); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
 
@@ -203,8 +229,8 @@ button { cursor: pointer; }
 .content { padding: 24px 26px 40px; max-width: 1320px; margin: 0 auto; }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 26px; }
 .stat { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px 18px; box-shadow: var(--shadow-1); display: flex; flex-direction: column; gap: 5px; }
-.stat-label { font-size: 12px; color: var(--fg-muted); }
-.stat strong { font-size: 30px; font-family: var(--mono); line-height: 1.1; }
+.stat-label { font-size: 12px; color: var(--fg-muted); letter-spacing: .02em; }
+.stat strong { font-size: 32px; font-family: var(--font-serif); line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
 .stat-hint { font-size: 11.5px; color: var(--fg-faint); display: flex; align-items: center; gap: 6px; }
 .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
 .dot-ok { background: var(--ok); } .dot-warn { background: var(--warn); }
@@ -212,7 +238,7 @@ button { cursor: pointer; }
 .progress i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width .3s ease; }
 
 .board-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
-.board-head h1 { font-size: 20px; letter-spacing: -.01em; }
+.board-head h1 { font-family: var(--font-serif); font-size: 23px; letter-spacing: -.01em; font-weight: 600; }
 .board-head p { color: var(--fg-muted); font-size: 12.5px; margin-top: 3px; }
 .board-tools { display: flex; align-items: center; gap: 10px; }
 .segmented { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
@@ -228,17 +254,22 @@ button { cursor: pointer; }
 .column-head .count { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--fg-faint); background: var(--bg); border-radius: var(--radius-pill); padding: 1px 8px; }
 
 /* card */
-.card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 13px 14px; margin-bottom: 10px; box-shadow: var(--shadow-1); cursor: grab; }
-.card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-2); }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 13px 14px; margin-bottom: 10px; box-shadow: var(--shadow-1); cursor: grab; transition: border-color var(--t-fast), box-shadow var(--t-med), transform var(--t-med); }
+.card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-3); transform: translateY(-2px); }
 .card.dragging { opacity: .45; }
 .card-top { display: flex; align-items: flex-start; gap: 9px; }
-.check { width: 17px; height: 17px; border: 1.5px solid var(--border-strong); border-radius: 5px; flex: none; margin-top: 2px; display: grid; place-items: center; font-size: 11px; color: transparent; background: var(--input); }
-.check:hover { border-color: var(--accent); }
-.card.done .check { background: var(--ok); border-color: var(--ok); color: #fff; }
+.check { width: 18px; height: 18px; border: 1.5px solid var(--border-strong); border-radius: 5px; flex: none; margin-top: 2px; display: grid; place-items: center; background: var(--input); color: transparent; padding: 2px; }
+.check .ico { width: 100%; height: 100%; stroke-width: 2.4; }
+.check:hover { border-color: var(--accent); color: var(--accent); }
+.card.done .check, .check.done { background: var(--ok); border-color: var(--ok); color: #fff; }
 .card-title { flex: 1; font-size: 13.5px; font-weight: 500; word-break: break-word; }
 .card.done .card-title { text-decoration: line-through; color: var(--fg-faint); }
-.star { border: 0; background: transparent; color: var(--fg-faint); font-size: 16px; line-height: 1; }
+.star { border: 0; background: transparent; color: var(--fg-faint); line-height: 1; padding: 2px; }
+.star .ico { width: 17px; height: 17px; }
+.star:hover { color: var(--warn); transform: scale(1.08); }
 .star.on { color: var(--warn); }
+.star.on .ico { fill: currentColor; }
+.star-inline { width: 13px; height: 13px; color: var(--warn); fill: currentColor; }
 .card-desc { color: var(--fg-muted); font-size: 12px; margin: 7px 0 0 26px; white-space: pre-wrap; word-break: break-word; }
 .card-meta { display: flex; align-items: center; gap: 7px; margin: 10px 0 0 26px; flex-wrap: wrap; }
 .badge { font-size: 10.5px; padding: 2px 9px; border-radius: var(--radius-pill); font-weight: 600; }
@@ -260,8 +291,9 @@ button { cursor: pointer; }
 
 /* empty + toast */
 .empty { text-align: center; padding: 72px 20px; color: var(--fg-muted); }
-.empty-mark { font-size: 42px; color: var(--border-strong); }
-.empty-title { font-size: 15px; margin-top: 10px; color: var(--fg); }
+.empty-mark { width: 56px; height: 56px; margin: 0 auto; display: grid; place-items: center; border-radius: 16px; background: var(--bg); border: 1px solid var(--border); color: var(--fg-faint); }
+.empty-mark .ico { width: 28px; height: 28px; stroke-width: 1.5; }
+.empty-title { font-family: var(--font-serif); font-size: 16px; margin-top: 14px; color: var(--fg); }
 .empty-sub { font-size: 12.5px; margin-top: 4px; }
 .toast { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 18px; border-radius: 8px; font-size: 13px; box-shadow: var(--shadow-2); z-index: 50; }
 
@@ -355,9 +387,9 @@ WEB_APP_JS = '''/* FlowBoard：零依赖工作台，localStorage 持久化，所
     var pLabel = { high: '高', medium: '中', low: '低' }[t.priority] || '中';
     return '<article class="card' + (t.status === 'done' ? ' done' : '') + '" draggable="true" data-id="' + t.id + '">' +
       '<div class="card-top">' +
-        '<button class="check" type="button" data-act="toggle" aria-label="切换完成状态">✓</button>' +
+        '<button class="check" type="button" data-act="toggle" aria-label="切换完成状态"><svg class="ico"><use href="#i-check"/></svg></button>' +
         '<span class="card-title">' + esc(t.title) + '</span>' +
-        '<button class="star' + (t.star ? ' on' : '') + '" type="button" data-act="star" aria-label="加星">' + (t.star ? '★' : '☆') + '</button>' +
+        '<button class="star' + (t.star ? ' on' : '') + '" type="button" data-act="star" aria-label="加星"><svg class="ico"><use href="#i-star"/></svg></button>' +
       '</div>' +
       (t.desc ? '<p class="card-desc">' + esc(t.desc) + '</p>' : '') +
       '<div class="card-meta"><span class="badge ' + t.priority + '">' + pLabel + '</span>' +
@@ -385,8 +417,8 @@ WEB_APP_JS = '''/* FlowBoard：零依赖工作台，localStorage 持久化，所
     var rows = visible.map(function (t) {
       var statusLabel = { todo: '待办', active: '进行中', done: '已完成' }[t.status];
       return '<div class="row" data-id="' + t.id + '">' +
-        '<button class="check' + (t.status === 'done' ? ' done' : '') + '" type="button" data-act="toggle">✓</button>' +
-        '<span class="card-title' + (t.status === 'done' ? ' done' : '') + '">' + (t.star ? '★ ' : '') + esc(t.title) + '</span>' +
+        '<button class="check' + (t.status === 'done' ? ' done' : '') + '" type="button" data-act="toggle"><svg class="ico"><use href="#i-check"/></svg></button>' +
+        '<span class="card-title' + (t.status === 'done' ? ' done' : '') + '">' + (t.star ? '<svg class="ico star-inline"><use href="#i-star"/></svg> ' : '') + esc(t.title) + '</span>' +
         '<span>' + statusLabel + '</span>' +
         '<span class="badge ' + t.priority + '">' + ({ high: '高', medium: '中', low: '低' }[t.priority]) + '</span>' +
         '<span class="time">' + relTime(t.created) + '</span></div>';
@@ -581,6 +613,15 @@ class WebArtifactTest(unittest.TestCase):
         self.assertIn("--accent", css, "缺少设计 token")
         self.assertIn('[data-theme="dark"]', css, "缺少深色主题")
         self.assertIn("--radius", css, "缺少统一圆角 token")
+
+    def test_premium_visual_language(self):
+        html = (ROOT / "index.html").read_text(encoding="utf-8")
+        css = (ROOT / "styles.css").read_text(encoding="utf-8")
+        self.assertIn("<symbol", html, "缺少内联 SVG 图标库")
+        self.assertIn('<use href="#i-', html, "界面图标未使用统一线性图标")
+        self.assertIn("--font-serif", css, "缺少衬线标题字体 token")
+        self.assertIn("--shadow-3", css, "缺少三级阴影 token")
+        self.assertIn("transition", css, "缺少微过渡动效")
 
     def test_board_three_views_and_toolbar(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8")
