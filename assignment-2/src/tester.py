@@ -50,6 +50,11 @@ def test_project(project_dir: Path, output_dir: Path) -> dict[str, Any]:
 
     checks: list[dict[str, Any]] = []
 
+    # 先读规格，决定按"网页可访问性"还是"命令行入口"验收；两种产物走同一套检查清单结构。
+    spec = acceptance.load_spec(project_dir) or acceptance.load_spec(project_dir.parent)
+    kind = acceptance.detect_kind(spec) if spec else "unknown"
+    is_web = kind == "web" or (project_dir / "index.html").exists()
+
     if not project_dir.exists():
         report = {
             "passed": False,
@@ -69,31 +74,42 @@ def test_project(project_dir: Path, output_dir: Path) -> dict[str, Any]:
         }
     )
 
-    # 2. 真实执行项目：优先 todo.py（待办示例），否则找第一个非测试的入口脚本
-    entry = project_dir / "todo.py"
-    if not entry.exists():
-        candidates = sorted(
-            path
-            for path in project_dir.glob("*.py")
-            if not path.name.lower().startswith("test_")
-        )
-        entry = candidates[0] if candidates else None
-    if entry is not None:
-        argv = [sys.executable, str(entry), "list"] if entry.name == "todo.py" else [sys.executable, str(entry), "--help"]
-        checks.append({"name": "run-project", **_run(argv, project_dir)})
+    # 2. 真实运行项目：网页产物起 HTTP 服务真请求首页；命令行产物跑入口脚本。
+    if is_web:
+        probed = acceptance._serve_and_probe(project_dir, ["index.html"])
+        hit = probed["index.html"]
+        checks.append({
+            "name": "run-project",
+            "cmd": "GET http://127.0.0.1:<port>/index.html",
+            "exit_code": 0 if hit["status"] == 200 else 1,
+            "status_code": hit["status"],
+            "stdout": f"HTTP {hit['status']}，首页 {len(hit['body'])} 字节",
+            "stderr": hit["error"],
+        })
     else:
-        checks.append(
-            {
-                "name": "run-project",
-                "cmd": "python <entry>",
-                "exit_code": -1,
-                "stdout": "",
-                "stderr": "未找到可运行的项目入口脚本",
-            }
-        )
+        entry = project_dir / "todo.py"
+        if not entry.exists():
+            candidates = sorted(
+                path
+                for path in project_dir.glob("*.py")
+                if not path.name.lower().startswith("test_")
+            )
+            entry = candidates[0] if candidates else None
+        if entry is not None:
+            argv = [sys.executable, str(entry), "list"] if entry.name == "todo.py" else [sys.executable, str(entry), "--help"]
+            checks.append({"name": "run-project", **_run(argv, project_dir)})
+        else:
+            checks.append(
+                {
+                    "name": "run-project",
+                    "cmd": "python <entry>",
+                    "exit_code": -1,
+                    "stdout": "",
+                    "stderr": "未找到可运行的项目入口脚本",
+                }
+            )
 
     # 3. 业务验收：按规格用已知输入核对实际结果，骨架直接判「功能未完成」
-    spec = acceptance.load_spec(project_dir) or acceptance.load_spec(project_dir.parent)
     business = acceptance.business_check(project_dir, spec)
     checks.append(business)
 
@@ -112,6 +128,27 @@ def test_project(project_dir: Path, output_dir: Path) -> dict[str, Any]:
     failed_names = [check["name"] for check in checks if check["exit_code"] != 0]
     report = {
         "passed": passed,
+        # 标准化：固定检查顺序与产物类型，人工/自动都能按同一份清单核对。
+        "protocol": {
+            "schema_version": "1.0",
+            "product_kind": kind,
+            "steps": ["unit-test", "run-project", "business-acceptance", "clean-env-verify"],
+        },
+        # 人工审查：报告不宣称"已批准"，只提供可勾选清单并等待人工决策。
+        "review": {
+            "status": "pending-human-review",
+            "decisions_supported": ["approve", "reject", "retry"],
+            "checklist": [
+                {
+                    "name": c["name"],
+                    "passed": c.get("passed", c.get("exit_code") == 0),
+                    "exit_code": c.get("exit_code"),
+                    "evidence": c.get("evidence", ""),
+                }
+                for c in checks
+            ],
+            "note": "流水线可用 --decisions test=approve/reject/retry 或 --interactive 逐阶段人工审查后放行",
+        },
         "checks": checks,
         "functional_status": business.get("status", "未验收"),
         "business_evidence": business.get("evidence", ""),

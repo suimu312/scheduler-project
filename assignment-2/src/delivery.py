@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -17,6 +18,8 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+import acceptance
 
 
 def _sha256(path: Path) -> str:
@@ -101,7 +104,9 @@ def deliver(
         json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
     )
 
-    entry = entry or detect_entry(sealed)
+    # 网页产物以 index.html 为交付入口，CLI 产物才去找 .py 脚本，不再写死命令行。
+    is_web = (sealed / "index.html").exists()
+    entry = entry or ("index.html" if is_web else detect_entry(sealed))
     checks: list[dict[str, Any]] = []
     with tempfile.TemporaryDirectory(prefix="a2-delivery-") as tmp:
         clean = Path(tmp) / "project"
@@ -110,19 +115,39 @@ def deliver(
             "name": "clean-env-unit-test",
             **_run([sys.executable, "-m", "unittest", "discover", "-p", "test_*.py"], clean),
         })
-        entry_path = clean / entry
-        if entry_path.exists():
-            # todo 用 list 子命令，其他 CLI 用 --help，避免把入口差异误判成失败
-            argv_tail = ["list"] if entry == "todo.py" else ["--help"]
+        if is_web:
+            # 冷启复验：在全新目录起静态服务，真请求首页与引用资源，确认网页仍可访问。
+            html = (clean / "index.html").read_text(encoding="utf-8", errors="replace")
+            assets = [
+                a.split("?")[0].split("#")[0]
+                for a in re.findall(r'(?:src|href)\s*=\s*["\']([^"\']+)["\']', html)
+                if a and not re.match(r"^(https?:|//|#|data:)", a)
+            ]
+            paths = ["index.html"] + list(dict.fromkeys(assets))
+            probed = acceptance._serve_and_probe(clean, paths)
+            failures = [p for p, hit in probed.items() if hit["status"] != 200]
             checks.append({
-                "name": "clean-env-run-entry",
-                **_run([sys.executable, str(entry_path), *argv_tail], clean),
+                "name": "clean-env-web-access",
+                "cmd": "GET http://127.0.0.1:<port>/" + ", ".join(paths),
+                "exit_code": 0 if not failures else 1,
+                "stdout": "可访问：" + ", ".join(p for p in paths if p not in failures),
+                "stderr": ("不可访问：" + ", ".join(failures)) if failures else "",
+                "status_codes": {p: hit["status"] for p, hit in probed.items()},
             })
         else:
-            checks.append({
-                "name": "clean-env-run-entry", "cmd": entry,
-                "exit_code": -1, "stdout": "", "stderr": f"未找到入口 {entry}",
-            })
+            entry_path = clean / entry
+            if entry_path.exists():
+                # todo 用 list 子命令，其他 CLI 用 --help，避免把入口差异误判成失败
+                argv_tail = ["list"] if entry == "todo.py" else ["--help"]
+                checks.append({
+                    "name": "clean-env-run-entry",
+                    **_run([sys.executable, str(entry_path), *argv_tail], clean),
+                })
+            else:
+                checks.append({
+                    "name": "clean-env-run-entry", "cmd": entry,
+                    "exit_code": -1, "stdout": "", "stderr": f"未找到入口 {entry}",
+                })
 
     # P2-3：打一个真正可转发的 ZIP 封存件，并记下它的 SHA256。
     zip_path = output_dir / "deliverables.zip"

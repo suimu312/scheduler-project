@@ -21,6 +21,17 @@ from agents import registry  # noqa: E402
 from unittest.mock import patch  # noqa: E402
 
 SPEC_WORDCOUNT = ROOT / "assignment-2" / "samples" / "design-specs" / "wordcount-cli.json"
+SPEC_WEB = ROOT / "assignment-2" / "samples" / "design-specs" / "todo-web.json"
+
+
+def _web_project(path: Path) -> Path:
+    """用真实网页模板搭一个最小网页产物，供验收测试使用。"""
+    path.mkdir(parents=True, exist_ok=True)
+    (path / "index.html").write_text(acceptance.WEB_INDEX_HTML, encoding="utf-8")
+    (path / "styles.css").write_text(acceptance.WEB_STYLES_CSS, encoding="utf-8")
+    (path / "app.js").write_text(acceptance.WEB_APP_JS, encoding="utf-8")
+    (path / "test_web.py").write_text(acceptance.WEB_TEST, encoding="utf-8")
+    return path
 
 
 class TestSuiteAcceptanceTest(unittest.TestCase):
@@ -70,6 +81,78 @@ class TestSuiteAcceptanceTest(unittest.TestCase):
             report = acceptance.business_check(project, spec)
             self.assertTrue(report["passed"])
             self.assertFalse(report["suite"]["executed"])
+
+
+class WebArtifactAcceptanceTest(unittest.TestCase):
+    """网页产物：真起 HTTP 服务验收可访问性；资源缺失/套件失败都不许放过。"""
+
+    @staticmethod
+    def _spec() -> dict:
+        return json.loads(SPEC_WEB.read_text(encoding="utf-8"))
+
+    def test_web_spec_is_detected_as_implemented(self) -> None:
+        spec = self._spec()
+        self.assertEqual(acceptance.detect_kind(spec), "web")
+        self.assertEqual(acceptance.functional_status(spec), "implemented")
+        self.assertIsNotNone(acceptance.template_for("index.html", spec))
+        self.assertIsNotNone(acceptance.template_for("app.js", spec))
+
+    def test_web_business_check_serves_page_over_http(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="a2-web-ok-") as tmp:
+            project = Path(tmp)
+            (project / "index.html").write_text(acceptance.WEB_INDEX_HTML, encoding="utf-8")
+            (project / "styles.css").write_text(acceptance.WEB_STYLES_CSS, encoding="utf-8")
+            (project / "app.js").write_text(acceptance.WEB_APP_JS, encoding="utf-8")
+            (project / "test_web.py").write_text(acceptance.WEB_TEST, encoding="utf-8")
+            report = acceptance.business_check(project, self._spec())
+            self.assertTrue(report["passed"])
+            self.assertEqual(report["status"], "功能已完成")
+            self.assertTrue(report["suite"]["passed"])
+            names = [c["name"] for c in report["checks"]]
+            self.assertIn("web-home-http", names)
+            self.assertIn("web-asset:app.js", names)
+
+    def test_missing_js_asset_fails_acceptance(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="a2-web-miss-") as tmp:
+            project = Path(tmp)
+            (project / "index.html").write_text(acceptance.WEB_INDEX_HTML, encoding="utf-8")
+            (project / "styles.css").write_text(acceptance.WEB_STYLES_CSS, encoding="utf-8")
+            report = acceptance.business_check(project, self._spec())
+            self.assertFalse(report["passed"])
+            self.assertIn("web-asset:app.js", str(report["checks"]))
+
+    def test_failed_web_test_suite_fails_acceptance(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="a2-web-fail-") as tmp:
+            project = Path(tmp)
+            (project / "index.html").write_text(acceptance.WEB_INDEX_HTML, encoding="utf-8")
+            (project / "styles.css").write_text(acceptance.WEB_STYLES_CSS, encoding="utf-8")
+            (project / "app.js").write_text(acceptance.WEB_APP_JS, encoding="utf-8")
+            (project / "test_broken.py").write_text(
+                "import unittest\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_always_fails(self):\n        self.assertEqual(1, 2)\n",
+                encoding="utf-8",
+            )
+            report = acceptance.business_check(project, self._spec())
+            self.assertTrue(report.get("probe_passed"), "网页本身可访问，探针应通过")
+            self.assertFalse(report["passed"], "套件失败时整体必须判失败")
+            self.assertFalse(report["suite"]["passed"])
+
+    def test_delivery_cold_start_verifies_web_access(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="a2-web-deliver-") as tmp:
+            root = Path(tmp)
+            project = _web_project(root / "project")
+            out = root / "out"
+            report = delivery.deliver(project, out)
+            self.assertTrue(report["passed"])
+            manifest = json.loads(
+                (out / "deliverables" / "MANIFEST.json").read_text(encoding="utf-8")
+            )
+            self.assertIn("index.html", [f["path"] for f in manifest["files"]])
+            checks = {c["name"]: c for c in report["checks"]}
+            self.assertIn("clean-env-web-access", checks)
+            self.assertEqual(checks["clean-env-web-access"]["exit_code"], 0)
+            self.assertEqual(report["reverification"]["model_calls"], 0)
 
 
 class OutputConflictTest(unittest.TestCase):

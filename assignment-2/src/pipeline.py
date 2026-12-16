@@ -68,9 +68,14 @@ def _load_decisions(path: str | None) -> dict[str, str] | None:
 def _s1(ctx: dict[str, Any]) -> dict[str, Any]:
     spec = load_spec(ctx["spec_path"])
     ctx["spec"] = spec
+    # 统一入口：把本轮规格落到产物目录，执行器/业务验收/页面/交付都读同一份。
+    # 没有这一步时，流水线模式跑出来的产物会被执行器当成"无规格"而退化成骨架。
+    (ctx["output_dir"] / "input-spec.json").write_text(
+        json.dumps(spec, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     return {
         "summary": f"读入规格 {spec.get('spec_id')}，需求 {len(spec.get('requirements', []))} 条",
-        "artifacts": [str(ctx["spec_path"])],
+        "artifacts": [str(ctx["spec_path"]), "input-spec.json"],
     }
 
 

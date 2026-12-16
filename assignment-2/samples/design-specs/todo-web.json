@@ -1,0 +1,105 @@
+{
+  "spec_id": "A2-WEB-TODO",
+  "title": "网页版待办清单：可访问网页交付演示规格",
+  "goal": "用多智能体分工实现一个可在浏览器直接访问的待办清单网页，支持添加、完成、删除任务并用浏览器本地存储持久化，最终交付一个打开即用的静态站点。",
+  "requirements": [
+    "REQ-1 需求分析：梳理网页版待办清单的功能边界、验收点和数据存储方式，产出 analysis.md",
+    "REQ-2 架构设计：确定静态站点三件套 index.html / styles.css / app.js 的职责划分与接口约定，产出 architecture.md",
+    "REQ-3 页面结构：实现 index.html，包含添加表单、任务列表容器、计数区与脚本引用，产出 index.html",
+    "REQ-4 页面样式：实现 styles.css，完成基本布局、任务项样式与小屏适配，产出 styles.css",
+    "REQ-5 交互逻辑：实现 app.js，用 localStorage 完成新增、勾选完成、删除与清除已完成的持久化逻辑，产出 app.js",
+    "REQ-6 测试验收：编写 test_web.py，静态验证首页结构、资源引用完整性与脚本事件绑定，产出 test_web.py",
+    "REQ-7 使用说明：编写 README.md，说明网页的打开方式与验证步骤，产出 README.md",
+    "REQ-8 交付清单：编写 DELIVERY.md，汇总产物、来源标注与验收结论，产出 DELIVERY.md"
+  ],
+  "execution_plan": [
+    {
+      "task_id": "A1",
+      "role": "analyst",
+      "description": "梳理网页版待办清单的功能边界与验收点，明确数据只在浏览器本地保存",
+      "inputs": {"spec_id": "A2-WEB-TODO", "spec_ref": "REQ-1"},
+      "outputs": ["analysis.md"],
+      "depends_on": [],
+      "acceptance": ["覆盖添加/完成/删除/持久化四类需求", "给出可核对的验收点"],
+      "spec_ref": "REQ-1"
+    },
+    {
+      "task_id": "A2",
+      "role": "architect",
+      "description": "确定 index.html/styles.css/app.js 三件套职责划分与相互引用约定",
+      "inputs": {"spec_id": "A2-WEB-TODO", "spec_ref": "REQ-2"},
+      "outputs": ["architecture.md"],
+      "depends_on": ["A1"],
+      "acceptance": ["明确三个静态文件的接口约定", "说明无需后端即可运行"],
+      "spec_ref": "REQ-2"
+    },
+    {
+      "task_id": "A3",
+      "role": "coder",
+      "description": "实现网页首页 index.html：添加表单、任务列表、计数区与样式脚本引用",
+      "inputs": {"spec_id": "A2-WEB-TODO", "spec_ref": "REQ-3"},
+      "outputs": ["index.html"],
+      "depends_on": ["A2"],
+      "acceptance": ["包含 form 与 ul 列表容器", "正确引用 styles.css 与 app.js"],
+      "spec_ref": "REQ-3"
+    },
+    {
+      "task_id": "A4",
+      "role": "coder",
+      "description": "实现 styles.css：完成网页布局、任务项样式与响应式小屏适配",
+      "inputs": {"spec_id": "A2-WEB-TODO", "spec_ref": "REQ-4"},
+      "outputs": ["styles.css"],
+      "depends_on": ["A2"],
+      "acceptance": ["样式覆盖首页全部元素", "包含小屏适配规则"],
+      "spec_ref": "REQ-4"
+    },
+    {
+      "task_id": "A5",
+      "role": "coder",
+      "description": "实现 app.js：用 localStorage 完成新增、勾选完成、删除与清除已完成",
+      "inputs": {"spec_id": "A2-WEB-TODO", "spec_ref": "REQ-5"},
+      "outputs": ["app.js"],
+      "depends_on": ["A2"],
+      "acceptance": ["四类交互均有事件绑定", "数据写入本地存储"],
+      "spec_ref": "REQ-5"
+    },
+    {
+      "task_id": "A6",
+      "role": "test-engineer",
+      "description": "编写 test_web.py，静态验证首页结构、资源引用完整性与脚本事件绑定",
+      "inputs": {"spec_id": "A2-WEB-TODO", "spec_ref": "REQ-6"},
+      "outputs": ["test_web.py"],
+      "depends_on": ["A3", "A4", "A5"],
+      "acceptance": ["unittest discover 全部通过", "资源缺失能被检出"],
+      "spec_ref": "REQ-6"
+    },
+    {
+      "task_id": "A7",
+      "role": "reviewer",
+      "description": "编写 README.md，说明网页打开方式与验证步骤",
+      "inputs": {"spec_id": "A2-WEB-TODO", "spec_ref": "REQ-7"},
+      "outputs": ["README.md"],
+      "depends_on": ["A3", "A4", "A5"],
+      "acceptance": ["包含打开方式与验证步骤"],
+      "spec_ref": "REQ-7"
+    },
+    {
+      "task_id": "A8",
+      "role": "delivery",
+      "description": "汇总 DELIVERY.md：产物清单、来源标注、验收结论与复验方法",
+      "inputs": {"spec_id": "A2-WEB-TODO", "spec_ref": "REQ-8"},
+      "outputs": ["DELIVERY.md"],
+      "depends_on": ["A6", "A7"],
+      "acceptance": ["列出全部产物", "说明零模型调用复验方法"],
+      "spec_ref": "REQ-8"
+    }
+  ],
+  "acceptance": [
+    "浏览器打开 index.html 能看到可交互的待办清单",
+    "通过 HTTP 服务访问首页时，首页与 CSS/JS 资源均返回 200",
+    "添加、勾选完成、删除后刷新页面数据仍在",
+    "python -m unittest discover 全部通过",
+    "复制到干净目录后网页仍可访问",
+    "每一阶段都有独立状态文件与人工决策记录"
+  ]
+}
