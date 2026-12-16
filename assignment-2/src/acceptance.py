@@ -186,180 +186,11 @@ if __name__ == "__main__":
 '''
 
 
-WEB_INDEX_HTML = '''<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>网页版待办清单</title>
-  <link rel="stylesheet" href="styles.css">
-</head>
-<body>
-  <div class="app">
-    <header class="app-header">
-      <h1>待办清单</h1>
-      <p class="subtitle">多智能体生成的网页产物 · 数据保存在本机浏览器</p>
-    </header>
-    <form id="todo-form" class="todo-form">
-      <input id="todo-input" type="text" placeholder="输入新任务，回车添加" autocomplete="off">
-      <button type="submit">添加</button>
-    </form>
-    <ul id="todo-list" class="todo-list" aria-live="polite"></ul>
-    <footer class="app-footer">
-      <span id="todo-count">共 0 项</span>
-      <button id="clear-done" type="button">清除已完成</button>
-    </footer>
-  </div>
-  <script src="app.js"></script>
-</body>
-</html>
-'''
-
-WEB_STYLES_CSS = '''* { box-sizing: border-box; margin: 0; padding: 0; }
-body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
-  background: #f4f6fb; color: #1f2430; line-height: 1.6;
-  padding: 24px 16px; min-height: 100vh;
-}
-.app { max-width: 560px; margin: 0 auto; }
-.app-header { text-align: center; margin-bottom: 20px; }
-.app-header h1 { font-size: 28px; color: #2b5cff; }
-.subtitle { color: #6b7280; font-size: 13px; }
-.todo-form { display: flex; gap: 8px; margin-bottom: 16px; }
-.todo-form input {
-  flex: 1; padding: 10px 12px; border: 1px solid #d1d5db;
-  border-radius: 8px; font-size: 15px;
-}
-.todo-form button, .app-footer button {
-  padding: 10px 16px; border: 0; border-radius: 8px;
-  background: #2b5cff; color: #fff; cursor: pointer; font-size: 14px;
-}
-.todo-form button:hover, .app-footer button:hover { background: #1e47d1; }
-.todo-list { list-style: none; }
-.todo-list li {
-  display: flex; align-items: center; gap: 10px;
-  background: #fff; border-radius: 8px; padding: 10px 12px;
-  margin-bottom: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.06);
-}
-.todo-list li.done .text { text-decoration: line-through; color: #9ca3af; }
-.todo-list .text { flex: 1; }
-.todo-list .del { border: 0; background: none; color: #dc2626; cursor: pointer; }
-.app-footer {
-  display: flex; justify-content: space-between; align-items: center;
-  margin-top: 16px; color: #6b7280; font-size: 13px;
-}
-.app-footer button { background: #e5e7eb; color: #374151; padding: 6px 12px; }
-@media (max-width: 480px) { .app-header h1 { font-size: 23px; } }
-'''
-
-WEB_APP_JS = '''/* 网页版待办清单：localStorage 持久化，无需后端即可运行 */
-(function () {
-  'use strict';
-  var STORAGE_KEY = 'a2_todos';
-  var form = document.getElementById('todo-form');
-  var input = document.getElementById('todo-input');
-  var list = document.getElementById('todo-list');
-  var counter = document.getElementById('todo-count');
-  var clearDone = document.getElementById('clear-done');
-
-  function load() {
-    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
-    catch (e) { return []; }
-  }
-  function save(items) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-  }
-  function render() {
-    var items = load();
-    list.innerHTML = '';
-    items.forEach(function (item, index) {
-      var li = document.createElement('li');
-      if (item.done) { li.className = 'done'; }
-
-      var check = document.createElement('input');
-      check.type = 'checkbox';
-      check.checked = !!item.done;
-      check.addEventListener('change', function () {
-        items[index].done = check.checked;
-        save(items); render();
-      });
-
-      var text = document.createElement('span');
-      text.className = 'text';
-      text.textContent = item.text;
-
-      var del = document.createElement('button');
-      del.className = 'del';
-      del.textContent = '删除';
-      del.addEventListener('click', function () {
-        items.splice(index, 1); save(items); render();
-      });
-
-      li.appendChild(check); li.appendChild(text); li.appendChild(del);
-      list.appendChild(li);
-    });
-    counter.textContent = '共 ' + items.length + ' 项';
-  }
-
-  form.addEventListener('submit', function (event) {
-    event.preventDefault();
-    var value = input.value.trim();
-    if (!value) { return; }
-    var items = load();
-    items.push({ text: value, done: false });
-    save(items);
-    input.value = '';
-    render();
-  });
-
-  clearDone.addEventListener('click', function () {
-    save(load().filter(function (item) { return !item.done; }));
-    render();
-  });
-
-  render();
-})();
-'''
-
-WEB_TEST = '''"""网页产物静态测试：不靠浏览器，也能验证结构与资源引用完整。"""
-
-from __future__ import annotations
-
-import re
-import unittest
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parent
-
-
-class WebArtifactTest(unittest.TestCase):
-    def test_index_exists_and_is_html(self):
-        index = ROOT / "index.html"
-        self.assertTrue(index.exists(), "缺少 index.html")
-        html = index.read_text(encoding="utf-8")
-        self.assertIn("<!doctype html>", html.lower())
-        self.assertIn("<html", html.lower())
-        self.assertIn("</html>", html.lower())
-        self.assertIn("<body", html.lower())
-
-    def test_referenced_assets_exist(self):
-        html = (ROOT / "index.html").read_text(encoding="utf-8")
-        assets = re.findall(r'(?:src|href)="([^"]+)"', html)
-        for asset in assets:
-            if asset.startswith(("http://", "https://", "#")):
-                continue
-            self.assertTrue((ROOT / asset).exists(), f"引用的资源不存在：{asset}")
-
-    def test_script_has_logic(self):
-        script = ROOT / "app.js"
-        self.assertTrue(script.exists(), "缺少 app.js")
-        code = script.read_text(encoding="utf-8")
-        self.assertIn("addEventListener", code, "脚本没有事件绑定，页面不会有交互")
-
-
-if __name__ == "__main__":
-    unittest.main()
-'''
+# 网页产物真实模板抽到独立模块（保持 acceptance.WEB_* 兼容引用），
+# 让本文件专注验收逻辑，不被大段 HTML/CSS/JS 淹没。
+from web_template import (  # noqa: E402
+    WEB_INDEX_HTML, WEB_STYLES_CSS, WEB_APP_JS, WEB_TEST,
+)
 
 
 def template_for(filename: str, spec: dict[str, Any], env: Any = None) -> Optional[str]:
@@ -617,10 +448,18 @@ def _web_business_check(
     home = probed["index.html"]
     home_ok = home["status"] == 200 and bool(re.search(r"<html[\s>]", home["body"], re.I))
 
+    # 交互标记：既接收经典的 form/ul 结构，也接工作台级的看板/编辑器结构，
+    # 并核验设计 token、明暗主题、看板三视图确实落地（不是空壳页面）。
+    css_text = probed.get("styles.css", {}).get("body", "")
+    js_text = next((hit["body"] for path, hit in probed.items() if path.endswith(".js")), "")
     markers = {
         "交互表单": bool(re.search(r"<form\b", html, re.I)),
-        "任务列表": bool(re.search(r"<ul\b", html, re.I)),
+        "任务容器": bool(re.search(r"<ul\b", html, re.I) or re.search(r'class="board"', html)),
         "脚本引用": "app.js" in html,
+        "设计系统": "--accent" in css_text and "--radius" in css_text,
+        "明暗主题": 'data-theme="dark"' in css_text,
+        "看板三视图": all(v in html for v in ('data-view="active"', 'data-view="done"', 'data-layout="board"')),
+        "持久化与快捷键": "localStorage" in js_text and "addEventListener" in js_text,
     }
     marker_ok = all(markers.values())
 
@@ -657,6 +496,7 @@ def _web_business_check(
             {"name": "web-home-http", "passed": home_ok, "status": home["status"],
              "url": home["url"], "error": home["error"]},
             *asset_checks,
+            *[{"name": "web-feature:" + k, "passed": v} for k, v in markers.items()],
         ],
         "probe_passed": bool(probe_ok), "suite": suite,
         "access_url_hint": "index.html（可用任意静态服务器或双击打开）",

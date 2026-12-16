@@ -43,7 +43,11 @@ def _check_interfaces(final_project: Path) -> list[dict[str, Any]]:
         p.read_text(encoding="utf-8", errors="replace")
         for p in sorted(final_project.glob("*.js"))
     )
+    # 三种常见的 DOM 取法都要认：getElementById('x')、$('#x')、querySelector('#x')，
+    # 否则用 querySelector 风格写的脚本会绕过接口一致性检查。
     dom_ids = set(re.findall(r"getElementById\(['\"]([^'\"]+)", js_text))
+    dom_ids |= set(re.findall(r"\$\(['\"]#([A-Za-z][\w-]*)['\"]\)", js_text))
+    dom_ids |= set(re.findall(r"querySelector\(['\"]#([A-Za-z][\w-]*)['\"]\)", js_text))
     html_ids = set(re.findall(r'\bid=["\']([^"\']+)["\']', html))
     for dom_id in sorted(dom_ids):
         checks.append({

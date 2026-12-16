@@ -1,0 +1,19 @@
+{
+  "task_id": "A1",
+  "status": "done",
+  "outputs": [
+    "analysis.md"
+  ],
+  "model_called": false,
+  "model": null,
+  "mode": "offline",
+  "feedback": "",
+  "summary": "需求分析智能体(analyst) 完成 1 个产物：analysis.md；离线模板产出",
+  "attempts": 1,
+  "duration_s": 0.002,
+  "fatal": false,
+  "source": "template",
+  "source_detail": "",
+  "functional_status": "unknown",
+  "file_sources": {}
+}

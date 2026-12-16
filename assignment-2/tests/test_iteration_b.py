@@ -152,7 +152,8 @@ class WebArtifactAcceptanceTest(unittest.TestCase):
             checks = {c["name"]: c for c in integrator._check_interfaces(project)}
             self.assertFalse(checks["resource:styles.css"]["passed"])
             self.assertFalse(checks["dom-id:ghost"]["passed"])
-            self.assertTrue(checks["dom-id:todo-form"]["passed"])
+            # 新模板里脚本真实引用的 DOM id（编辑器标题）必须在页面中找得到
+            self.assertTrue(checks["dom-id:editor-title"]["passed"])
 
     def test_delivery_cold_start_verifies_web_access(self) -> None:
         with tempfile.TemporaryDirectory(prefix="a2-web-deliver-") as tmp:

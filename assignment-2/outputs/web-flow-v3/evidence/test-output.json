@@ -1,0 +1,349 @@
+{
+  "test_report": {
+    "passed": true,
+    "protocol": {
+      "schema_version": "1.0",
+      "product_kind": "web",
+      "steps": [
+        "unit-test",
+        "run-project",
+        "business-acceptance",
+        "clean-env-verify"
+      ]
+    },
+    "review": {
+      "status": "pending-human-review",
+      "decisions_supported": [
+        "approve",
+        "reject",
+        "retry"
+      ],
+      "checklist": [
+        {
+          "name": "unit-test",
+          "passed": true,
+          "exit_code": 0,
+          "evidence": ""
+        },
+        {
+          "name": "run-project",
+          "passed": true,
+          "exit_code": 0,
+          "evidence": ""
+        },
+        {
+          "name": "business-acceptance",
+          "passed": true,
+          "exit_code": 0,
+          "evidence": "首页 HTTP 200，含 HTML 文档结构=True；交互标记 交互表单=有, 任务容器=有, 脚本引用=有, 设计系统=有, 明暗主题=有, 看板三视图=有, 持久化与快捷键=有；静态资源 2 个，全部可访问=True；测试套件：测试文件 1 个：test_web.py；unittest discover 退出码 0，用例 5 个，通过 5 个"
+        },
+        {
+          "name": "clean-env-verify",
+          "passed": true,
+          "exit_code": 0,
+          "evidence": ""
+        }
+      ],
+      "note": "流水线可用 --decisions test=approve/reject/retry 或 --interactive 逐阶段人工审查后放行"
+    },
+    "checks": [
+      {
+        "name": "unit-test",
+        "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py",
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": ".....\n----------------------------------------------------------------------\nRan 5 tests in 0.003s\n\nOK\n"
+      },
+      {
+        "name": "run-project",
+        "cmd": "GET http://127.0.0.1:<port>/index.html",
+        "exit_code": 0,
+        "status_code": 200,
+        "stdout": "HTTP 200，首页 6138 字节",
+        "stderr": ""
+      },
+      {
+        "name": "business-acceptance",
+        "passed": true,
+        "kind": "web",
+        "status": "功能已完成",
+        "exit_code": 0,
+        "evidence": "首页 HTTP 200，含 HTML 文档结构=True；交互标记 交互表单=有, 任务容器=有, 脚本引用=有, 设计系统=有, 明暗主题=有, 看板三视图=有, 持久化与快捷键=有；静态资源 2 个，全部可访问=True；测试套件：测试文件 1 个：test_web.py；unittest discover 退出码 0，用例 5 个，通过 5 个",
+        "checks": [
+          {
+            "name": "web-home-http",
+            "passed": true,
+            "status": 200,
+            "url": "http://127.0.0.1:55223/index.html",
+            "error": ""
+          },
+          {
+            "name": "web-asset:styles.css",
+            "passed": true,
+            "status": 200,
+            "bytes": 12388,
+            "error": ""
+          },
+          {
+            "name": "web-asset:app.js",
+            "passed": true,
+            "status": 200,
+            "bytes": 13870,
+            "error": ""
+          },
+          {
+            "name": "web-feature:交互表单",
+            "passed": true
+          },
+          {
+            "name": "web-feature:任务容器",
+            "passed": true
+          },
+          {
+            "name": "web-feature:脚本引用",
+            "passed": true
+          },
+          {
+            "name": "web-feature:设计系统",
+            "passed": true
+          },
+          {
+            "name": "web-feature:明暗主题",
+            "passed": true
+          },
+          {
+            "name": "web-feature:看板三视图",
+            "passed": true
+          },
+          {
+            "name": "web-feature:持久化与快捷键",
+            "passed": true
+          }
+        ],
+        "probe_passed": true,
+        "suite": {
+          "name": "project-test-suite",
+          "executed": true,
+          "passed": true,
+          "test_files": [
+            "test_web.py"
+          ],
+          "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py -v",
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "test_board_three_views_and_toolbar (test_web.WebArtifactTest.test_board_three_views_and_toolbar) ... ok\ntest_design_system_tokens_and_dark_theme (test_web.WebArtifactTest.test_design_system_tokens_and_dark_theme) ... ok\ntest_index_exists_and_is_html (test_web.WebArtifactTest.test_index_exists_and_is_html) ... ok\ntest_referenced_assets_exist (test_web.WebArtifactTest.test_referenced_assets_exist) ... ok\ntest_script_interactions_and_persistence (test_web.WebArtifactTest.test_script_interactions_and_persistence) ... ok\n\n----------------------------------------------------------------------\nRan 5 tests in 0.005s\n\nOK\n",
+          "case_results": [
+            {
+              "case": "test_board_three_views_and_toolbar",
+              "result": "ok"
+            },
+            {
+              "case": "test_design_system_tokens_and_dark_theme",
+              "result": "ok"
+            },
+            {
+              "case": "test_index_exists_and_is_html",
+              "result": "ok"
+            },
+            {
+              "case": "test_referenced_assets_exist",
+              "result": "ok"
+            },
+            {
+              "case": "test_script_interactions_and_persistence",
+              "result": "ok"
+            }
+          ],
+          "evidence": "测试文件 1 个：test_web.py；unittest discover 退出码 0，用例 5 个，通过 5 个"
+        },
+        "access_url_hint": "index.html（可用任意静态服务器或双击打开）"
+      },
+      {
+        "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py",
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": ".....\n----------------------------------------------------------------------\nRan 5 tests in 0.002s\n\nOK\n",
+        "name": "clean-env-verify"
+      }
+    ],
+    "functional_status": "功能已完成",
+    "business_evidence": "首页 HTTP 200，含 HTML 文档结构=True；交互标记 交互表单=有, 任务容器=有, 脚本引用=有, 设计系统=有, 明暗主题=有, 看板三视图=有, 持久化与快捷键=有；静态资源 2 个，全部可访问=True；测试套件：测试文件 1 个：test_web.py；unittest discover 退出码 0，用例 5 个，通过 5 个",
+    "summary": "4 项检查全部通过（业务验收：功能已完成）"
+  },
+  "integration_report": {
+    "copied": [
+      "analysis.md",
+      "architecture.md",
+      "index.html",
+      "styles.css",
+      "app.js",
+      "test_web.py",
+      "README.md",
+      "DELIVERY.md"
+    ],
+    "missing": [],
+    "conflicts": [],
+    "interface_checks": [
+      {
+        "name": "resource:styles.css",
+        "passed": true
+      },
+      {
+        "name": "resource:app.js",
+        "passed": true
+      },
+      {
+        "name": "dom-id:board",
+        "passed": true
+      },
+      {
+        "name": "dom-id:crumb-view",
+        "passed": true
+      },
+      {
+        "name": "dom-id:editor-backdrop",
+        "passed": true
+      },
+      {
+        "name": "dom-id:editor-close",
+        "passed": true
+      },
+      {
+        "name": "dom-id:editor-delete",
+        "passed": true
+      },
+      {
+        "name": "dom-id:editor-form",
+        "passed": true
+      },
+      {
+        "name": "dom-id:editor-title",
+        "passed": true
+      },
+      {
+        "name": "dom-id:empty",
+        "passed": true
+      },
+      {
+        "name": "dom-id:export-btn",
+        "passed": true
+      },
+      {
+        "name": "dom-id:f-desc",
+        "passed": true
+      },
+      {
+        "name": "dom-id:f-priority",
+        "passed": true
+      },
+      {
+        "name": "dom-id:f-star",
+        "passed": true
+      },
+      {
+        "name": "dom-id:f-status",
+        "passed": true
+      },
+      {
+        "name": "dom-id:f-title",
+        "passed": true
+      },
+      {
+        "name": "dom-id:filter-priority",
+        "passed": true
+      },
+      {
+        "name": "dom-id:import-file",
+        "passed": true
+      },
+      {
+        "name": "dom-id:list",
+        "passed": true
+      },
+      {
+        "name": "dom-id:new-task",
+        "passed": true
+      },
+      {
+        "name": "dom-id:progress-bar",
+        "passed": true
+      },
+      {
+        "name": "dom-id:search",
+        "passed": true
+      },
+      {
+        "name": "dom-id:stat-active",
+        "passed": true
+      },
+      {
+        "name": "dom-id:stat-done",
+        "passed": true
+      },
+      {
+        "name": "dom-id:stat-rate",
+        "passed": true
+      },
+      {
+        "name": "dom-id:stat-total",
+        "passed": true
+      },
+      {
+        "name": "dom-id:theme-toggle",
+        "passed": true
+      },
+      {
+        "name": "dom-id:toast",
+        "passed": true
+      },
+      {
+        "name": "dom-id:view-title",
+        "passed": true
+      }
+    ],
+    "interface_failures": [],
+    "passed": true,
+    "summary": "集成 8 个文件，缺失 0，冲突 0，接口一致性 29/29"
+  },
+  "delivery_report": {
+    "passed": true,
+    "sealed_dir": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\web-flow-v3\\deliverables",
+    "zip_path": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\web-flow-v3\\deliverables.zip",
+    "zip_sha256": "8538c417a9719a6dc32dde5a79dec09b469457c92471a608a822fd5fce16e183",
+    "file_count": 8,
+    "checks": [
+      {
+        "name": "clean-env-unit-test",
+        "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py",
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": ".....\n----------------------------------------------------------------------\nRan 5 tests in 0.001s\n\nOK\n"
+      },
+      {
+        "name": "clean-env-web-access",
+        "cmd": "GET http://127.0.0.1:<port>/index.html, styles.css, app.js",
+        "exit_code": 0,
+        "stdout": "可访问：index.html, styles.css, app.js",
+        "stderr": "",
+        "status_codes": {
+          "index.html": 200,
+          "styles.css": 200,
+          "app.js": 200
+        }
+      }
+    ],
+    "reverification": {
+      "mode": "cold-start",
+      "model_calls": 0,
+      "description": "干净目录冷启动复验，只执行本地单测与入口，不调用任何大模型",
+      "clean_dir": true
+    },
+    "summary": "封存 8 个文件（ZIP SHA 8538c417a971…），干净环境零模型调用复验通过",
+    "artifacts": [
+      "deliverables/",
+      "deliverables/MANIFEST.json",
+      "deliverables.zip",
+      "delivery-report.json"
+    ]
+  }
+}

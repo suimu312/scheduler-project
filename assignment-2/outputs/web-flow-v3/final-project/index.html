@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FlowBoard · 多智能体工作台</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="主导航">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">◈</span>
+        <div class="brand-text"><strong>FlowBoard</strong><small>多智能体生成 · 本地工作台</small></div>
+      </div>
+      <button id="new-task" class="btn btn-primary btn-block" type="button">
+        <span aria-hidden="true">＋</span> 新建任务
+      </button>
+      <nav class="nav" aria-label="视图">
+        <p class="nav-label">工作区</p>
+        <button class="nav-item active" type="button" data-view="all"><span class="ico" aria-hidden="true">▦</span>全部任务<span class="count" data-count="all">0</span></button>
+        <button class="nav-item" type="button" data-view="active"><span class="ico" aria-hidden="true">◷</span>进行中<span class="count" data-count="active">0</span></button>
+        <button class="nav-item" type="button" data-view="done"><span class="ico" aria-hidden="true">✓</span>已完成<span class="count" data-count="done">0</span></button>
+        <button class="nav-item" type="button" data-view="star"><span class="ico" aria-hidden="true">☆</span>已加星<span class="count" data-count="star">0</span></button>
+        <p class="nav-label">工具</p>
+        <button class="nav-item" id="export-btn" type="button"><span class="ico" aria-hidden="true">↧</span>导出数据</button>
+        <label class="nav-item" for="import-file"><span class="ico" aria-hidden="true">↥</span>导入数据</label>
+        <input id="import-file" type="file" accept="application/json" hidden>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="storage-line"><span class="dot dot-ok"></span>本地存储 · 无需后端</div>
+        <small>数据仅保存在本机浏览器</small>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="crumbs"><span>工作台</span><span class="sep">/</span><strong id="crumb-view">全部任务</strong></div>
+        <div class="top-actions">
+          <label class="search">
+            <span class="ico" aria-hidden="true">⌕</span>
+            <input id="search" type="search" placeholder="搜索任务…  Ctrl + K" autocomplete="off" aria-label="搜索任务">
+          </label>
+          <button id="theme-toggle" class="icon-btn" type="button" title="切换明暗主题" aria-label="切换明暗主题">◐</button>
+          <div class="avatar" title="本地用户">Z</div>
+        </div>
+      </header>
+
+      <main class="content">
+        <section class="stats" aria-label="统计概览">
+          <article class="stat"><span class="stat-label">任务总数</span><strong id="stat-total">0</strong><span class="stat-hint">本工作区累计</span></article>
+          <article class="stat"><span class="stat-label">进行中</span><strong id="stat-active">0</strong><span class="stat-hint"><i class="dot dot-warn"></i>待推进</span></article>
+          <article class="stat"><span class="stat-label">已完成</span><strong id="stat-done">0</strong><span class="stat-hint"><i class="dot dot-ok"></i>已交付</span></article>
+          <article class="stat stat-rate"><span class="stat-label">完成率</span><strong id="stat-rate">0%</strong><div class="progress"><i id="progress-bar"></i></div></article>
+        </section>
+
+        <section class="board-head">
+          <div><h1 id="view-title">全部任务</h1><p id="view-desc">管理、筛选并推进你的研发任务</p></div>
+          <div class="board-tools">
+            <div class="segmented" role="group" aria-label="视图切换">
+              <button class="seg active" type="button" data-layout="board">看板</button>
+              <button class="seg" type="button" data-layout="list">列表</button>
+            </div>
+            <select id="filter-priority" aria-label="按优先级筛选">
+              <option value="all">全部优先级</option>
+              <option value="high">高</option><option value="medium">中</option><option value="low">低</option>
+            </select>
+          </div>
+        </section>
+
+        <section id="board" class="board" aria-live="polite"></section>
+        <section id="list" class="list" hidden aria-live="polite"></section>
+        <div id="empty" class="empty" hidden>
+          <div class="empty-mark" aria-hidden="true">◌</div>
+          <p class="empty-title">这里还没有任务</p>
+          <p class="empty-sub">按 Ctrl + K 或点「新建任务」开始</p>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="editor-backdrop" class="backdrop" hidden>
+    <div class="editor" role="dialog" aria-modal="true" aria-labelledby="editor-title">
+      <div class="editor-head"><h2 id="editor-title">新建任务</h2><button id="editor-close" class="icon-btn" type="button" aria-label="关闭">✕</button></div>
+      <form id="editor-form">
+        <label class="field"><span>任务标题</span><input id="f-title" type="text" required maxlength="120" placeholder="例如：完成需求评审"></label>
+        <label class="field"><span>说明</span><textarea id="f-desc" rows="3" maxlength="500" placeholder="补充背景或验收要点（可选）"></textarea></label>
+        <div class="field-row">
+          <label class="field"><span>优先级</span><select id="f-priority"><option value="medium">中</option><option value="high">高</option><option value="low">低</option></select></label>
+          <label class="field"><span>状态</span><select id="f-status"><option value="todo">待办</option><option value="active">进行中</option><option value="done">已完成</option></select></label>
+        </div>
+        <label class="check-line"><input id="f-star" type="checkbox"><span>标记为重要（加星）</span></label>
+        <div class="editor-foot">
+          <button id="editor-delete" class="btn btn-danger" type="button" hidden>删除</button>
+          <span class="spacer"></span>
+          <button class="btn" type="button" data-close>取消</button>
+          <button class="btn btn-primary" type="submit">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>
