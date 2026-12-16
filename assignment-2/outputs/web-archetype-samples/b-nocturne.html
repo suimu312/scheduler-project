@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nocturne · 夜航清单</title>
+<style>
+  :root{
+    --bg:#080b12; --panel:rgba(20,26,40,.62); --line:rgba(210,224,255,.16);
+    --txt:#e8ecf6; --sub:#8f9bb4; --faint:#5c6680;
+    --accent:#c8a24a; --accent2:#8aa6d8;
+    --serif:Georgia,"Songti SC","Noto Serif CJK SC",serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:var(--serif);color:var(--txt);min-height:100vh;background:var(--bg);overflow-x:hidden;
+    background-image:
+      radial-gradient(900px 600px at 78% 18%, rgba(48,66,110,.42), transparent 62%),
+      radial-gradient(700px 520px at 12% 82%, rgba(120,74,58,.25), transparent 60%),
+      linear-gradient(180deg,#0b0f1a,#06080e);
+    background-attachment:fixed;
+  }
+  svg.sprite{position:absolute;width:0;height:0;overflow:hidden}
+  .ico{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.15em}
+  .shell{max-width:1240px;margin:0 auto;padding:0 36px}
+
+  /* 顶部细线导航 */
+  header{border-bottom:1px solid var(--line);position:relative;z-index:5}
+  .nav{height:66px;display:flex;align-items:center;justify-content:space-between}
+  .logo{font-size:17px;letter-spacing:.34em;color:var(--txt)}
+  .logo small{display:block;font-size:9px;letter-spacing:.2em;color:var(--faint);margin-top:2px}
+  .menu{display:flex;align-items:center;gap:34px;font-size:12.5px;letter-spacing:.1em}
+  .menu a{color:var(--sub);text-decoration:none;padding:22px 0;position:relative}
+  .menu a.on{color:var(--txt)}
+  .menu a.on::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--accent)}
+  .enter{font-size:11.5px;letter-spacing:.12em;color:var(--accent);border:1px solid rgba(200,162,74,.4);padding:9px 20px;border-radius:2px}
+
+  /* 竖排装饰 */
+  .vert{position:fixed;left:14px;top:50%;transform:translateY(-50%);writing-mode:vertical-rl;
+    font-size:10px;letter-spacing:.5em;color:var(--faint);z-index:2}
+
+  /* 英雄视觉区 */
+  .hero{position:relative;height:430px;display:flex;align-items:center;overflow:hidden}
+  .portrait{position:absolute;right:2%;top:0;bottom:0;width:52%;
+    background:
+      radial-gradient(260px 300px at 50% 32%, rgba(150,170,215,.28), transparent 70%),
+      radial-gradient(200px 240px at 62% 60%, rgba(120,70,60,.30), transparent 70%),
+      linear-gradient(160deg,rgba(60,78,120,.5),rgba(20,26,44,.2));
+    border-left:1px solid var(--line);border-right:1px solid var(--line)}
+  .portrait .figure{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:210px;height:360px;
+    background:linear-gradient(180deg,rgba(190,205,240,.16),rgba(20,26,44,.05));
+    clip-path:polygon(32% 0,68% 0,78% 18%,72% 34%,82% 100%,18% 100%,28% 34%,22% 18%)}
+  .hero-copy{position:relative;z-index:3;max-width:560px}
+  .hero-copy .eyebrow{font-size:11px;letter-spacing:.4em;color:var(--accent);margin-bottom:18px}
+  .hero-copy h1{font-size:clamp(40px,6vw,64px);font-weight:400;line-height:1.08;letter-spacing:.06em}
+  .hero-copy .sub{font-size:13px;color:var(--sub);line-height:2;margin-top:20px;max-width:430px}
+  .meta{display:flex;gap:34px;margin-top:28px}
+  .meta div{font-size:11px;color:var(--faint);letter-spacing:.08em}
+  .meta strong{display:block;font-size:22px;color:var(--txt);font-weight:400;margin-top:4px}
+
+  /* 档案区（待办作为档案条目） */
+  .archive{display:grid;grid-template-columns:150px minmax(0,1fr);gap:26px;padding:34px 0 70px;border-top:1px solid var(--line)}
+  .tabs{display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--line);padding-right:18px}
+  .tab{text-align:left;padding:13px 14px;font-family:var(--serif);font-size:13px;letter-spacing:.06em;
+    color:var(--sub);background:transparent;border:1px solid transparent;cursor:pointer;position:relative}
+  .tab.on{color:var(--txt);background:rgba(138,166,216,.08);border-color:var(--line)}
+  .tab.on::before{content:"";position:absolute;left:-19px;top:0;bottom:0;width:2px;background:var(--accent2)}
+  .tab small{display:block;font-size:10px;color:var(--faint);margin-top:3px;letter-spacing:0}
+
+  .files{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+  .file{background:var(--panel);border:1px solid var(--line);padding:20px 22px;position:relative;min-height:150px;
+    backdrop-filter:blur(10px);transition:border-color .2s ease,transform .2s ease}
+  .file:hover{border-color:rgba(200,162,74,.5);transform:translateY(-3px)}
+  .file .no{font-size:10px;letter-spacing:.3em;color:var(--accent)}
+  .file h3{font-size:17px;font-weight:400;margin:10px 0 8px;letter-spacing:.04em}
+  .file p{font-size:12px;color:var(--sub);line-height:1.8}
+  .file .state{position:absolute;right:16px;top:16px;font-size:10px;letter-spacing:.1em;color:var(--accent2)}
+  .file.done .state{color:var(--accent)}
+  .file .bar{position:absolute;left:0;bottom:0;height:2px;background:var(--accent2);width:42%}
+  .file.done .bar{background:var(--accent);width:100%}
+
+  footer{border-top:1px solid var(--line);padding:22px 0 34px;text-align:center;font-size:10px;letter-spacing:.4em;color:var(--faint)}
+  @media(max-width:860px){.portrait{opacity:.35;width:100%}.archive{grid-template-columns:1fr}.tabs{flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid var(--line);padding:0 0 10px}.tab.on::before{display:none}.files{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<svg class="sprite"><symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol></svg>
+<div class="vert">N O C T U R N E &nbsp;·&nbsp; D E S I G N</div>
+<header><div class="shell"><div class="nav">
+  <div class="logo">NOCTURNE<small>夜航清单</small></div>
+  <nav class="menu"><a href="#">首页</a><a href="#" class="on">档案</a><a href="#">玩法</a><a href="#">历史</a><a href="#">公告</a></nav>
+  <div class="enter"><svg class="ico"><use href="#i-arrow"/></svg> 开始整理</div>
+</div></div></header>
+
+<div class="shell">
+  <section class="hero">
+    <div class="portrait"><div class="figure"></div></div>
+    <div class="hero-copy">
+      <div class="eyebrow">CHAPTER 01 — THE NIGHT</div>
+      <h1>今夜的<br>待办档案</h1>
+      <p class="sub">把要做的事，当作一段段待解锁的剧情。选定一个身份视角，逐条推进你的夜晚计划。</p>
+      <div class="meta"><div>待办总数<strong>04</strong></div><div>已完成<strong>01</strong></div><div>完成度<strong>25%</strong></div></div>
+    </div>
+  </section>
+
+  <section class="archive">
+    <div class="tabs">
+      <button class="tab on">全部事项<small>04 entries</small></button>
+      <button class="tab">进行中<small>02 entries</small></button>
+      <button class="tab">已完成<small>01 entry</small></button>
+      <button class="tab">已归档<small>01 entry</small></button>
+    </div>
+    <div class="files">
+      <article class="file done"><span class="state">已完成</span><div class="no">FILE 01</div><h3>整理本周日程</h3><p>把散落的安排归位，确认周五前的两件要事。</p><div class="bar"></div></article>
+      <article class="file"><span class="state">进行中</span><div class="no">FILE 02</div><h3>读完《设计心理学》第三章</h3><p>做一页读书笔记，记录今天最有感触的观点。</p><div class="bar"></div></article>
+      <article class="file"><span class="state">进行中</span><div class="no">FILE 03</div><h3>回复三封积压邮件</h3><p>确认对方的时间表与交付范围，给出明确答复。</p><div class="bar"></div></article>
+      <article class="file"><span class="state">待开始</span><div class="no">FILE 04</div><h3>预约周末体检</h3><p>确认套餐与可预约时段，选一个不赶时间的上午。</p><div class="bar"></div></article>
+    </div>
+  </section>
+</div>
+<footer>夜 / 航 / 清 / 单 &nbsp;·&nbsp; 每 一 件 小 事 都 是 一 段 剧 情</footer>
+</body>
+</html>

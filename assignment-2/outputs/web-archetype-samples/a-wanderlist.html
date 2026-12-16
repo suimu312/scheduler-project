@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wanderlist · 旅程清单</title>
+<style>
+  :root{
+    --ink:#374a63; --ink-soft:#6b8299; --sea:#7fc4de; --sky:#cfe9f4;
+    --paper:rgba(255,255,255,.62); --line:rgba(255,255,255,.7);
+    --serif:Georgia,"Songti SC","Noto Serif CJK SC",serif;
+    --hand:"Segoe Script","Bradley Hand","STXingkai",cursive;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:var(--serif); color:var(--ink); min-height:100vh;
+    background:
+      radial-gradient(1200px 500px at 12% -5%, rgba(255,255,255,.95), transparent 60%),
+      radial-gradient(900px 480px at 88% 8%, rgba(196,228,244,.9), transparent 62%),
+      radial-gradient(1000px 600px at 50% 110%, rgba(247,222,232,.75), transparent 60%),
+      linear-gradient(160deg,#eaf5fb 0%,#dceef7 42%,#f6e9ef 100%);
+    background-attachment:fixed;
+  }
+  svg.sprite{position:absolute;width:0;height:0;overflow:hidden}
+  .ico{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.15em}
+  .wrap{max-width:1000px;margin:0 auto;padding:34px 24px 90px}
+
+  /* 顶部胶囊导航 */
+  .top{display:flex;flex-direction:column;align-items:center;gap:26px;margin-bottom:38px}
+  .pillnav{display:inline-flex;align-items:center;gap:4px;padding:5px;border:1px solid rgba(255,255,255,.85);
+    background:rgba(255,255,255,.45);backdrop-filter:blur(14px);border-radius:999px;box-shadow:0 6px 24px rgba(80,130,170,.12)}
+  .pillnav a{padding:9px 26px;border-radius:999px;font-size:13px;color:var(--ink-soft);text-decoration:none;letter-spacing:.04em}
+  .pillnav a.on{background:#fff;color:var(--ink);box-shadow:0 4px 14px rgba(80,130,170,.16)}
+
+  /* 英雄标题 */
+  .hero{text-align:center;position:relative}
+  .hero h1{font-size:clamp(34px,6vw,58px);font-weight:400;letter-spacing:.01em;line-height:1.1}
+  .hero h1 em{font-style:italic;color:#5aa6c4}
+  .hero .kicker{font-family:var(--hand);font-size:15px;color:#8aa7bd;letter-spacing:.06em;margin-top:8px}
+
+  /* 主视觉媒体卡（CSS 渐变模拟水彩风景） */
+  .stage{margin:30px auto 0;position:relative}
+  .frame{position:relative;height:330px;border-radius:20px;overflow:hidden;
+    border:1px solid rgba(255,255,255,.85);box-shadow:0 18px 48px rgba(70,120,160,.22);
+    background:
+      radial-gradient(120px 120px at 74% 30%, rgba(255,246,214,.95), transparent 60%),
+      linear-gradient(180deg,#bfe4f2 0%,#a9d6ea 38%,#7fbcd8 62%,#4e8fb4 100%)}
+  .frame::before{content:"";position:absolute;inset:0;
+    background:
+      radial-gradient(300px 90px at 20% 78%, rgba(255,255,255,.5),transparent 70%),
+      radial-gradient(260px 80px at 70% 86%, rgba(255,255,255,.4),transparent 70%);}
+  .sun{position:absolute;right:16%;top:20%;width:74px;height:74px;border-radius:50%;
+    background:radial-gradient(circle at 40% 40%,#fff8dc,#ffe6a8);box-shadow:0 0 60px 24px rgba(255,228,160,.45)}
+  .hut{position:absolute;left:14%;bottom:24%;width:120px;height:52px}
+  .hut .roof{position:absolute;left:0;top:0;width:120px;height:30px;background:#d9b98f;
+    clip-path:polygon(50% 0,100% 100%,0 100%);border-radius:4px}
+  .hut .deck{position:absolute;left:8px;top:30px;width:104px;height:20px;background:#b98d5e;border-radius:3px}
+  .palm{position:absolute;width:6px;height:74px;background:#6d9d7a;bottom:24%}
+  .palm::before{content:"";position:absolute;top:-14px;left:-26px;width:58px;height:26px;
+    background:radial-gradient(ellipse at 50% 100%,#6fae83,transparent 70%)}
+  .palm.a{left:46%}.palm.b{left:56%;height:56px}
+  .water{position:absolute;left:0;right:0;bottom:0;height:22%;
+    background:linear-gradient(180deg,rgba(93,158,190,.2),rgba(52,116,150,.75))}
+  .water::after{content:"";position:absolute;inset:0;
+    background:repeating-linear-gradient(180deg,rgba(255,255,255,.18) 0 2px,transparent 2px 9px)}
+  .nav-arrow{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;
+    border:1px solid rgba(255,255,255,.8);background:rgba(255,255,255,.4);backdrop-filter:blur(8px);
+    display:grid;place-items:center;cursor:pointer;color:var(--ink)}
+  .nav-arrow.l{left:16px}.nav-arrow.r{right:16px}
+  .season{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:16px;
+    font-size:12px;letter-spacing:.32em;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.3)}
+
+  /* 缩略图切换 */
+  .thumbs{display:flex;justify-content:center;gap:10px;margin:16px 0 6px}
+  .thumb{width:82px;height:52px;border-radius:9px;border:2px solid rgba(255,255,255,.8);cursor:pointer;
+    box-shadow:0 4px 12px rgba(70,120,160,.16);background-size:cover}
+  .thumb.on{border-color:#6fb4d0;transform:translateY(-3px)}
+  .thumb.t1{background:linear-gradient(160deg,#bfe4f2,#4e8fb4)}
+  .thumb.t2{background:linear-gradient(160deg,#f3d9c6,#c98f6e)}
+  .thumb.t3{background:linear-gradient(160deg,#cfe4dd,#6a9f88)}
+
+  /* 蕾丝波浪分隔 */
+  .lace{height:20px;margin:34px 0;background-repeat:repeat-x;background-size:32px 20px;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='20'><path d='M0 10 Q8 22 16 10 Q24 -2 32 10' fill='none' stroke='rgba(255,255,255,.9)' stroke-width='3'/><circle cx='16' cy='10' r='3' fill='none' stroke='rgba(255,255,255,.9)' stroke-width='2'/></svg>")}
+
+  /* 待办日记卡 */
+  .diary{max-width:560px;margin:0 auto;background:var(--paper);backdrop-filter:blur(18px);
+    border:1px solid var(--line);border-radius:22px;padding:34px 38px 30px;text-align:center;
+    box-shadow:0 20px 50px rgba(70,120,160,.18)}
+  .avatar{width:62px;height:62px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;
+    background:linear-gradient(150deg,#f6dfe4,#cfe6f0);border:3px solid #fff;box-shadow:0 6px 18px rgba(120,150,180,.2)}
+  .avatar svg{width:34px;height:34px;stroke:#7a95ad}
+  .diary .hi{font-family:var(--hand);font-size:13px;color:#9ab2c4;letter-spacing:.14em}
+  .diary h2{font-size:26px;font-weight:400;margin:6px 0 10px}
+  .diary .desc{font-size:12.5px;color:var(--ink-soft);line-height:1.9;max-width:400px;margin:0 auto}
+
+  /* 站点清单（待办业务） */
+  .stops{list-style:none;margin:24px 0 0;text-align:left;display:flex;flex-direction:column;gap:10px}
+  .stop{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;
+    background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.8)}
+  .stop .chk{width:20px;height:20px;border-radius:50%;border:1.5px solid #9dbac9;flex:none;display:grid;place-items:center;color:transparent}
+  .stop.done .chk{background:#7fc4de;border-color:#7fc4de;color:#fff}
+  .stop.done .nm{text-decoration:line-through;color:#9fb0bd}
+  .stop .nm{font-size:14px;flex:1}
+  .stop .tag{font-size:10px;padding:3px 10px;border-radius:999px;background:rgba(127,196,222,.18);color:#4e8fb4;letter-spacing:.05em}
+  .stop .tag.sun{background:rgba(246,214,160,.35);color:#a9792f}
+
+  /* 按钮 */
+  .cta{display:inline-block;margin-top:22px;padding:12px 28px;border-radius:999px;cursor:pointer;
+    background:linear-gradient(120deg,#5fa8c6,#7f8ed0);color:#fff;font-size:13px;letter-spacing:.08em;
+    border:0;box-shadow:0 10px 24px rgba(95,168,198,.35)}
+
+  /* 手写引言 */
+  .quote{text-align:center;margin:54px auto 0;font-family:var(--hand);font-style:italic;
+    font-size:clamp(18px,3vw,26px);line-height:1.7;color:#6f8aa2;max-width:640px}
+  .quote .flower{color:#e7a9bd}
+  .foot{text-align:center;font-size:11px;color:#93a9ba;margin-top:16px;letter-spacing:.1em}
+</style>
+</head>
+<body>
+<svg class="sprite"><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol><symbol id="i-face" viewBox="0 0 24 24"><circle cx="12" cy="9" r="5"/><path d="M8 20c0-3 2-5 4-5s4 2 4 5M9 9h.01M15 9h.01"/></symbol><symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12l5 5L19 7"/></symbol></svg>
+<div class="wrap">
+  <div class="top">
+    <nav class="pillnav"><a href="#">About</a><a href="#" class="on">Home</a><a href="#">My List</a></nav>
+    <div class="hero">
+      <h1>Choose a <em>Destination</em></h1>
+      <div class="kicker">— 把待办，走成一场旅行 —</div>
+    </div>
+  </div>
+
+  <section class="stage">
+    <div class="frame">
+      <div class="sun"></div>
+      <div class="hut"><div class="roof"></div><div class="deck"></div></div>
+      <div class="palm a"></div><div class="palm b"></div>
+      <div class="water"></div>
+      <div class="nav-arrow l"><svg class="ico"><use href="#i-arrow" style="transform:rotate(180deg)"/></svg></div>
+      <div class="nav-arrow r"><svg class="ico"><use href="#i-arrow"/></svg></div>
+      <div class="season">‹ &nbsp; SUMMER &nbsp; ›</div>
+    </div>
+    <div class="thumbs"><div class="thumb t1 on"></div><div class="thumb t2"></div><div class="thumb t3"></div></div>
+  </section>
+
+  <div class="lace"></div>
+
+  <section class="diary">
+    <div class="avatar"><svg class="ico"><use href="#i-face"/></svg></div>
+    <div class="hi">GOOD DAY</div>
+    <h2>My Casual Day List</h2>
+    <p class="desc">记录这个夏天想去的地方、要做的事。每完成一站，就在旅程上留一个脚印。</p>
+    <ul class="stops">
+      <li class="stop done"><span class="chk"><svg class="ico"><use href="#i-ok"/></svg></span><span class="nm">给护照拍照存档</span><span class="tag">已抵达</span></li>
+      <li class="stop"><span class="chk"><svg class="ico"><use href="#i-ok"/></svg></span><span class="nm">预订海边的日落民宿</span><span class="tag sun">进行中</span></li>
+      <li class="stop"><span class="chk"><svg class="ico"><use href="#i-ok"/></svg></span><span class="nm">整理夏日歌单</span><span class="tag">待出发</span></li>
+      <li class="stop"><span class="chk"><svg class="ico"><use href="#i-ok"/></svg></span><span class="nm">列一张带去的手账清单</span><span class="tag">待出发</span></li>
+    </ul>
+    <button class="cta">添加新的站点</button>
+  </section>
+
+  <div class="quote">Slow down, breathe deeply,<br>and appreciate the simple joys <span class="flower">✿</span> that make life so beautiful.</div>
+  <div class="foot">WANDELIST · 你的旅程清单</div>
+</div>
+</body>
+</html>
