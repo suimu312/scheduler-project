@@ -19,11 +19,13 @@ import acceptance  # noqa: E402
 import delivery  # noqa: E402
 import evidence  # noqa: E402
 import integrator  # noqa: E402
+import page_kit  # noqa: E402
 from agents import registry  # noqa: E402
 from unittest.mock import patch  # noqa: E402
 
 SPEC_WORDCOUNT = ROOT / "assignment-2" / "samples" / "design-specs" / "wordcount-cli.json"
 SPEC_WEB = ROOT / "assignment-2" / "samples" / "design-specs" / "todo-web.json"
+SPEC_DIR = ROOT / "assignment-2" / "samples"
 
 
 def _web_project(path: Path) -> Path:
@@ -355,6 +357,55 @@ class SpecDrivenWebRenderTest(unittest.TestCase):
                 cwd=str(project), capture_output=True, text=True, encoding="utf-8",
             )
             self.assertEqual(proc.returncode, 0, proc.stderr[-800:])
+
+
+class PageKitReusableWebTest(unittest.TestCase):
+    """P2-11 可复用网页渲染内核：美化是可复用资产，不随内容写死。"""
+
+    def _load(self, name: str) -> dict:
+        p = SPEC_DIR / "page-kit-specs" / name
+        return json.loads(p.read_text(encoding="utf-8"))
+
+    def test_same_theme_different_content_produces_different_pages(self) -> None:
+        todo = page_kit.render(self._load("wander-todo.json"))
+        book = page_kit.render(self._load("bookstore.json"))
+        self.assertNotEqual(todo["index.html"], book["index.html"], "换内容应换页面")
+        self.assertIn("DAYDREAM", todo["index.html"])
+        self.assertIn("纸月书店", book["index.html"])
+        self.assertNotIn("纸月书店", todo["index.html"])
+
+    def test_css_and_js_are_theme_assets_not_from_content(self) -> None:
+        todo = page_kit.render(self._load("wander-todo.json"))
+        book = page_kit.render(self._load("bookstore.json"))
+        self.assertEqual(todo["styles.css"], book["styles.css"], "同一主题的 CSS 必须一致")
+        self.assertEqual(todo["app.js"], book["app.js"], "框架交互脚本必须一致")
+        for token in ("backdrop-filter", "@keyframes float", "scene-dusk", "archetype-gallery"):
+            self.assertIn(token, todo["styles.css"], f"主题资产缺少 {token}")
+
+    def test_archetype_and_scene_driven_by_spec(self) -> None:
+        todo = page_kit.render(self._load("wander-todo.json"))
+        book = page_kit.render(self._load("bookstore.json"))
+        self.assertIn("archetype-journal", todo["index.html"])
+        self.assertIn("archetype-gallery", book["index.html"])
+        self.assertIn("scene-seaside", todo["index.html"])
+        self.assertIn("scene-dusk", book["index.html"])
+
+    def test_invalid_theme_or_archetype_rejected(self) -> None:
+        with self.assertRaises(ValueError):
+            page_kit.render({"theme": "not-a-theme"})
+        with self.assertRaises(ValueError):
+            page_kit.render({"archetype": "not-a-prototype"})
+
+    def test_generated_assets_common_contract(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            page_kit.write_outputs(self._load("bookstore.json"), d)
+            for name in ("index.html", "styles.css", "app.js", "page-model.json"):
+                self.assertTrue((d / name).exists(), f"缺少产物 {name}")
+            html = (d / "index.html").read_text(encoding="utf-8")
+            self.assertIn("<!doctype html>", html)
+            self.assertIn('href="styles.css"', html)
+            self.assertIn('src="app.js"', html)
 
 
 if __name__ == "__main__":

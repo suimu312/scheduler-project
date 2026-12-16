@@ -1,0 +1,78 @@
+{
+  "spec_id": "PK-BOOK-001",
+  "title": "独立书店介绍网页",
+  "theme": "dreamy-journal",
+  "archetype": "gallery",
+  "content": {
+    "brand": "PAPER MOON",
+    "nav": ["关于我们", "本期选书", "到店指南"],
+    "active_nav": 1,
+    "hero": {
+      "headline": "纸月书店",
+      "script": "A quiet corner for curious minds",
+      "caption": "— 在城市一角，留一盏灯给爱书的人 —",
+      "scene": "dusk",
+      "season": "AUTUMN"
+    },
+    "intro": {
+      "title": "本期主题书架",
+      "hint": "每一本，都是我们亲手挑的"
+    },
+    "items": [
+      {
+        "tag": "SHELF · 01 文学",
+        "title": "《克拉拉与太阳》",
+        "desc": "石黑一雄用一台人工智能的眼睛，照见人类最柔软的那一面。",
+        "badge": "店长推荐",
+        "tone": "violet",
+        "cover": "c1",
+        "glyph": "☀",
+        "pill": "v"
+      },
+      {
+        "tag": "SHELF · 02 设计",
+        "title": "《设计中的设计》",
+        "desc": "原研哉谈「无」，留白里藏着东方美学最耐看的部分。",
+        "badge": "新到",
+        "tone": "pink",
+        "cover": "c2",
+        "glyph": "◐",
+        "pill": "p"
+      },
+      {
+        "tag": "SHELF · 03 诗歌",
+        "title": "《二十亿光年的孤独》",
+        "desc": "谷川俊太郎的诗，适合在雨天的窗边慢慢读完。",
+        "badge": "仅剩 2 册",
+        "tone": "sea",
+        "cover": "c3",
+        "glyph": "✧",
+        "pill": "s"
+      },
+      {
+        "tag": "SHELF · 04 随笔",
+        "title": "《一个人在途中》",
+        "desc": "把远方写进日常，给想出发又暂时走不开的人。",
+        "badge": "在架",
+        "tone": "violet",
+        "cover": "c1",
+        "glyph": "❀",
+        "pill": "v"
+      }
+    ],
+    "stats": [
+      { "value": "1200+", "label": "在架藏书", "hint": "文学 · 设计 · 诗歌 · 生活" },
+      { "value": "周二闭店", "label": "营业时间", "hint": "其余 11:00 – 21:00" }
+    ],
+    "mini": [
+      { "label": "地址", "value": "梧桐路 17 号" },
+      { "label": "咖啡", "value": "有" },
+      { "label": "座位", "value": "24" }
+    ],
+    "mood": { "icon": "☕", "title": "今日有阳光", "sub": "窗边位置还空着" },
+    "message": { "title": "店主的话", "text": "书不必读完，遇见就好。", "by": "纸月 · 第三年" },
+    "polaroid": { "caption": "the little bookshop · 2026", "scene": "dusk" },
+    "stamp": ["READ", "SLOWLY", "& STAY"],
+    "quote": "愿你在别处找不到答案时，能在本书架前，慢慢找到自己 ✿"
+  }
+}
