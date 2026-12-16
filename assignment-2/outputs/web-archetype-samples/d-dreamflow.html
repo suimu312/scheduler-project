@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daydream · 漫游清单</title>
+<style>
+  :root{
+    --ink:#4a4668; --ink-soft:#8b86a6; --violet:#8b7fc4; --pink:#e3a6c0; --sea:#8fc9dd;
+    --paper:rgba(255,255,255,.6); --line:rgba(255,255,255,.78);
+    --serif:Georgia,"Songti SC","Noto Serif CJK SC",serif;
+    --hand:"Segoe Script","Bradley Hand","STXingkai",cursive;
+    --sans:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--sans);color:var(--ink);min-height:100vh;
+    background:
+      radial-gradient(1000px 560px at 14% 4%, rgba(255,255,255,.96), transparent 58%),
+      radial-gradient(820px 520px at 86% 12%, rgba(214,224,246,.9), transparent 60%),
+      radial-gradient(900px 640px at 50% 106%, rgba(246,220,232,.85), transparent 60%),
+      linear-gradient(158deg,#eaf2fb 0%,#e6e6f6 44%,#f7e9f0 100%);
+    background-attachment:fixed}
+  svg.sprite{position:absolute;width:0;height:0;overflow:hidden}
+  .ico{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.15em}
+
+  .shell{max-width:1220px;margin:0 auto;padding:26px 26px 80px;display:grid;grid-template-columns:60px minmax(0,1fr) 244px;gap:22px;align-items:start}
+
+  /* 侧边图标栏（来自样本3，改成水彩玻璃） */
+  .rail{position:sticky;top:26px;display:flex;flex-direction:column;gap:8px;align-items:center;
+    background:var(--paper);backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:24px;padding:14px 0;
+    box-shadow:0 12px 30px rgba(120,120,170,.14)}
+  .ricon{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:transparent;border:0;
+    cursor:pointer;color:var(--ink-soft);font-size:18px}
+  .ricon.on{background:linear-gradient(145deg,#cdbfe8,#e6bdd2);color:#fff;box-shadow:0 8px 18px rgba(150,125,190,.35)}
+
+  .main{min-width:0}
+
+  /* 胶囊导航（来自样本1） */
+  .pillnav{display:inline-flex;gap:3px;padding:5px;border:1px solid rgba(255,255,255,.85);background:rgba(255,255,255,.5);
+    backdrop-filter:blur(12px);border-radius:999px;margin-bottom:24px;box-shadow:0 6px 20px rgba(120,120,170,.1)}
+  .pillnav a{padding:8px 22px;border-radius:999px;font-size:12px;color:var(--ink-soft);text-decoration:none;letter-spacing:.06em}
+  .pillnav a.on{background:#fff;color:var(--ink);box-shadow:0 3px 10px rgba(120,120,170,.14)}
+
+  /* 主视觉横幅（样本1海景 + 样本3拱门/大字融合） */
+  .banner{position:relative;height:320px;border-radius:24px;overflow:hidden;margin-bottom:8px;
+    border:1px solid rgba(255,255,255,.85);box-shadow:0 18px 46px rgba(110,120,170,.24);
+    background:
+      radial-gradient(120px 120px at 72% 26%, rgba(255,248,214,.95), transparent 62%),
+      linear-gradient(180deg,#cfe6f2 0%,#bcd6ee 40%,#a8bce2 68%,#8f9fd0 100%)}
+  .sun{position:absolute;right:15%;top:19%;width:66px;height:66px;border-radius:50%;
+    background:radial-gradient(circle at 40% 40%,#fff8dc,#ffe6a8);box-shadow:0 0 58px 22px rgba(255,228,160,.42)}
+  .arch{position:absolute;top:0;bottom:0;width:15%;background:linear-gradient(90deg,rgba(255,248,252,.8),rgba(255,248,252,.2))}
+  .arch.l{left:5%;clip-path:polygon(0 0,100% 0,80% 100%,0 100%)}
+  .arch.r{right:5%;clip-path:polygon(0 0,100% 0,100% 100%,20% 100%)}
+  .hill{position:absolute;left:0;right:0;bottom:0;height:48%;
+    background:linear-gradient(180deg,rgba(238,224,240,.7),rgba(176,168,214,.85));
+    clip-path:polygon(0 100%,0 58%,20% 30%,38% 54%,56% 18%,74% 48%,90% 28%,100% 52%,100% 100%)}
+  .sea{position:absolute;left:0;right:0;bottom:0;height:16%;
+    background:linear-gradient(180deg,rgba(150,180,214,.2),rgba(110,130,186,.6))}
+  .sea::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(180deg,rgba(255,255,255,.16) 0 2px,transparent 2px 9px)}
+  .banner-copy{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  .banner-copy .ring{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.9);margin-bottom:12px}
+  .banner-copy h1{font-family:var(--serif);font-size:clamp(34px,5.4vw,54px);font-weight:400;letter-spacing:.14em;color:#fff;text-shadow:0 2px 16px rgba(90,90,140,.28)}
+  .banner-copy .it{font-family:var(--serif);font-size:17px;font-style:italic;color:rgba(255,255,255,.95);margin-top:6px}
+  .banner-copy .sub{font-family:var(--hand);font-size:12px;color:rgba(255,255,255,.85);margin-top:18px;letter-spacing:.08em}
+  .season{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);font-size:11px;letter-spacing:.3em;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.2)}
+
+  /* 蕾丝波浪分隔（来自样本1） */
+  .lace{height:18px;margin:20px 0 22px;background-repeat:repeat-x;background-size:32px 18px;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='18'><path d='M0 9 Q8 20 16 9 Q24 -2 32 9' fill='none' stroke='rgba(255,255,255,.9)' stroke-width='3'/><circle cx='16' cy='9' r='2.5' fill='none' stroke='rgba(255,255,255,.9)' stroke-width='2'/></svg>")}
+
+  /* 内容流（来自样本3，水彩配色） */
+  .stream-head{display:flex;align-items:baseline;gap:12px;margin-bottom:14px}
+  .stream-head h2{font-family:var(--serif);font-size:21px;font-weight:400;letter-spacing:.04em}
+  .stream-head span{font-size:11px;color:var(--ink-soft)}
+  .stream{display:flex;flex-direction:column;gap:13px}
+  .note{display:grid;grid-template-columns:92px minmax(0,1fr);gap:16px;padding:15px;border-radius:19px;
+    background:var(--paper);backdrop-filter:blur(16px);border:1px solid var(--line);box-shadow:0 10px 26px rgba(120,120,170,.12)}
+  .cover{height:92px;border-radius:13px;position:relative;overflow:hidden;display:grid;place-items:center}
+  .cover span{font-family:var(--serif);font-size:28px;color:rgba(255,255,255,.9)}
+  .cover.c1{background:linear-gradient(150deg,#cfe0f2,#9fb4dc)}
+  .cover.c2{background:linear-gradient(150deg,#f0d5e0,#c6a3c8)}
+  .cover.c3{background:linear-gradient(150deg,#d5e6e8,#9dc4cd)}
+  .note-body{padding:3px 2px}
+  .note-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .note-top .k{font-size:10px;letter-spacing:.16em;color:var(--violet)}
+  .note-top .pill{font-size:10px;padding:3px 10px;border-radius:999px;background:rgba(139,127,196,.14);color:var(--ink-soft)}
+  .note h3{font-family:var(--serif);font-size:16px;font-weight:400;margin:8px 0 6px}
+  .note p{font-size:12px;color:var(--ink-soft);line-height:1.8}
+  .note .chk{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--violet);margin-top:9px;cursor:pointer}
+  .note.done h3{text-decoration:line-through;color:var(--ink-soft)}
+
+  /* 手写引言（来自样本1） */
+  .quote{text-align:center;font-family:var(--hand);font-style:italic;font-size:19px;line-height:1.7;
+    color:#8a86a8;margin:44px auto 0;max-width:600px}
+  .quote .flower{color:var(--pink)}
+
+  /* 右侧信息面板（来自样本3） */
+  .side{position:sticky;top:26px;display:flex;flex-direction:column;gap:16px}
+  .card{background:var(--paper);backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:21px;padding:19px;
+    box-shadow:0 12px 28px rgba(120,120,170,.14)}
+  .card h4{font-family:var(--serif);font-size:13px;font-weight:400;letter-spacing:.08em;margin-bottom:12px}
+  .big{font-family:var(--serif);font-size:36px;font-weight:400;line-height:1;color:var(--violet)}
+  .card .cap{font-size:11px;color:var(--ink-soft);margin-top:6px}
+  .track{height:7px;border-radius:99px;background:rgba(255,255,255,.7);overflow:hidden;margin-top:13px}
+  .track i{display:block;height:100%;width:25%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--pink))}
+  .mini{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--ink-soft);padding:8px 0;border-bottom:1px solid rgba(255,255,255,.7)}
+  .mini:last-child{border-bottom:0}
+  .mini b{font-family:var(--serif);font-size:15px;font-weight:400;color:var(--ink)}
+  .seed{font-family:var(--serif);font-size:34px;color:var(--pink);text-align:center;line-height:1}
+  .seed small{display:block;font-family:var(--hand);font-size:11px;color:var(--ink-soft);margin-top:8px;letter-spacing:.06em}
+
+  @media(max-width:980px){.shell{grid-template-columns:60px minmax(0,1fr)}.side{display:none}}
+  @media(max-width:620px){.shell{grid-template-columns:1fr}.rail{flex-direction:row;position:static;justify-content:center}.note{grid-template-columns:1fr}.cover{height:110px}}
+</style>
+</head>
+<body>
+<svg class="sprite"><symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9a1 1 0 01-1 1H5a1 1 0 01-1-1z"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.8-4.5 4.3 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.4l6.1-.8z"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l4.5 4.5L19 7"/></symbol><symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/></symbol></svg>
+
+<div class="shell">
+  <aside class="rail">
+    <button class="ricon on"><svg class="ico"><use href="#i-home"/></svg></button>
+    <button class="ricon"><svg class="ico"><use href="#i-star"/></svg></button>
+    <button class="ricon"><svg class="ico"><use href="#i-clock"/></svg></button>
+    <button class="ricon"><svg class="ico"><use href="#i-check"/></svg></button>
+    <button class="ricon"><svg class="ico"><use href="#i-pen"/></svg></button>
+  </aside>
+
+  <main class="main">
+    <nav class="pillnav"><a href="#">About</a><a href="#" class="on">Home</a><a href="#">My List</a></nav>
+
+    <section class="banner">
+      <div class="arch l"></div><div class="arch r"></div>
+      <div class="sun"></div><div class="hill"></div><div class="sea"></div>
+      <div class="banner-copy">
+        <div class="ring"></div>
+        <h1>DAYDREAM</h1>
+        <div class="it">Still Wandering</div>
+        <div class="sub">— 把待办，走成一场漫游 —</div>
+      </div>
+      <div class="season">‹ &nbsp; SUMMER &nbsp; ›</div>
+    </section>
+
+    <div class="lace"></div>
+
+    <div class="stream-head"><h2>今日漫游</h2><span>按你的节奏，一件一件来</span></div>
+    <section class="stream">
+      <article class="note"><div class="cover c1"><span>✿</span></div><div class="note-body">
+        <div class="note-top"><span class="k">DAILY NOTE · 01</span><span class="pill" style="font-size:10px;padding:3px 10px;border-radius:999px;background:rgba(139,127,196,.14);color:var(--violet)">进行中</span></div>
+        <h3 style="font-family:var(--serif);font-size:16px;font-weight:400;margin:8px 0 6px">整理这个夏天的目的地</h3>
+        <p style="font-size:12px;color:var(--ink-soft);line-height:1.8">把想去的地方列成清单，查好路线，挑一个不下雨的周末出发。</p>
+      </div></article>
+      <article class="note"><div class="cover c2"><span>☾</span></div><div class="note-body">
+        <div class="note-top"><span class="k">DAILY NOTE · 02</span><span class="pill" style="font-size:10px;padding:3px 10px;border-radius:999px;background:rgba(227,166,192,.16);color:#b4708e">待出发</span></div>
+        <h3 style="font-family:var(--serif);font-size:16px;font-weight:400;margin:8px 0 6px">读《 design 心理学》第三章</h3>
+        <p style="font-size:12px;color:var(--ink-soft);line-height:1.8">做一页读书笔记，记下今天最有感触的那个观点，哪怕只有一句话。</p>
+      </div></article>
+      <article class="note"><div class="cover c3"><span>❋</span></div><div class="note-body">
+        <div class="note-top"><span class="k">DAILY NOTE · 03</span><span class="pill" style="font-size:10px;padding:3px 10px;border-radius:999px;background:rgba(143,201,221,.18);color:#5b93a8">已抵达</span></div>
+        <h3 style="font-family:var(--serif);font-size:16px;font-weight:400;margin:8px 0 6px">预约周末体检</h3>
+        <p style="font-size:12px;color:var(--ink-soft);line-height:1.8">选一个不用赶时间的上午，把这件事稳稳地写进日历里。</p>
+      </div></article>
+    </section>
+
+    <div class="quote" style="text-align:center;margin:40px auto 0;font-family:var(--hand);font-style:italic;font-size:20px;line-height:1.7;color:var(--ink-soft)">
+      Slow down, breathe deeply,<br>and enjoy the little things <span style="color:var(--pink)">✿</span> along the way.
+    </div>
+  </main>
+
+  <aside class="side" style="position:sticky;top:26px;display:flex;flex-direction:column;gap:16px">
+    <div style="background:var(--paper);backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:0 12px 28px rgba(120,120,170,.14)">
+      <h4 style="font-family:var(--serif);font-size:14px;font-weight:400;letter-spacing:.08em;margin-bottom:12px">今日进度</h4>
+      <div style="font-family:var(--serif);font-size:36px;font-weight:400;line-height:1;background:linear-gradient(100deg,var(--violet),var(--pink));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent">25%</div>
+      <div style="font-size:11px;color:var(--ink-soft);margin-top:6px">3 件事里抵达 1 站</div>
+      <div style="height:7px;border-radius:99px;background:rgba(255,255,255,.7);overflow:hidden;margin-top:14px"><i style="display:block;height:100%;width:25%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--pink))"></i></div>
+    </div>
+    <div style="background:var(--paper);backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:0 12px 28px rgba(120,120,170,.14)">
+      <h4 style="font-family:var(--serif);font-size:14px;font-weight:400;letter-spacing:.08em;margin-bottom:10px">一览</h4>
+      <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--ink-soft);padding:9px 0;border-bottom:1px solid rgba(255,255,255,.7)"><span>全部站点</span><b style="font-family:var(--serif);font-size:15px;font-weight:400;color:var(--ink)">3</b></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--ink-soft);padding:9px 0;border-bottom:1px solid rgba(255,255,255,.7)"><span>进行中</span><b style="font-family:var(--serif);font-size:15px;font-weight:400;color:var(--ink)">1</b></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--ink-soft);padding:9px 0"><span>已抵达</span><b style="font-family:var(--serif);font-size:15px;font-weight:400;color:var(--ink)">1</b></div>
+    </div>
+    <div style="background:var(--paper);backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:20px;padding:18px;text-align:center;box-shadow:0 12px 28px rgba(120,120,170,.14)">
+      <div style="font-family:var(--serif);font-size:36px;color:var(--pink)">✿</div>
+      <div style="font-size:10px;color:var(--ink-soft);letter-spacing:.14em;margin-top:6px">温柔地对待今天</div>
+    </div>
+  </aside>
+</div>
+</body>
+</html>
