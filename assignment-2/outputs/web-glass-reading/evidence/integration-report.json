@@ -1,0 +1,135 @@
+{
+  "copied": [
+    "analysis.md",
+    "architecture.md",
+    "index.html",
+    "styles.css",
+    "app.js",
+    "test_web.py",
+    "README.md",
+    "DELIVERY.md"
+  ],
+  "missing": [],
+  "conflicts": [],
+  "interface_checks": [
+    {
+      "name": "resource:styles.css",
+      "passed": true
+    },
+    {
+      "name": "resource:app.js",
+      "passed": true
+    },
+    {
+      "name": "dom-id:board",
+      "passed": true
+    },
+    {
+      "name": "dom-id:crumb-view",
+      "passed": true
+    },
+    {
+      "name": "dom-id:editor-backdrop",
+      "passed": true
+    },
+    {
+      "name": "dom-id:editor-close",
+      "passed": true
+    },
+    {
+      "name": "dom-id:editor-delete",
+      "passed": true
+    },
+    {
+      "name": "dom-id:editor-form",
+      "passed": true
+    },
+    {
+      "name": "dom-id:editor-title",
+      "passed": true
+    },
+    {
+      "name": "dom-id:empty",
+      "passed": true
+    },
+    {
+      "name": "dom-id:export-btn",
+      "passed": true
+    },
+    {
+      "name": "dom-id:f-desc",
+      "passed": true
+    },
+    {
+      "name": "dom-id:f-priority",
+      "passed": true
+    },
+    {
+      "name": "dom-id:f-star",
+      "passed": true
+    },
+    {
+      "name": "dom-id:f-status",
+      "passed": true
+    },
+    {
+      "name": "dom-id:f-title",
+      "passed": true
+    },
+    {
+      "name": "dom-id:filter-priority",
+      "passed": true
+    },
+    {
+      "name": "dom-id:import-file",
+      "passed": true
+    },
+    {
+      "name": "dom-id:list",
+      "passed": true
+    },
+    {
+      "name": "dom-id:new-task",
+      "passed": true
+    },
+    {
+      "name": "dom-id:progress-bar",
+      "passed": true
+    },
+    {
+      "name": "dom-id:search",
+      "passed": true
+    },
+    {
+      "name": "dom-id:stat-active",
+      "passed": true
+    },
+    {
+      "name": "dom-id:stat-done",
+      "passed": true
+    },
+    {
+      "name": "dom-id:stat-rate",
+      "passed": true
+    },
+    {
+      "name": "dom-id:stat-total",
+      "passed": true
+    },
+    {
+      "name": "dom-id:theme-toggle",
+      "passed": true
+    },
+    {
+      "name": "dom-id:toast",
+      "passed": true
+    },
+    {
+      "name": "dom-id:view-title",
+      "passed": true
+    }
+  ],
+  "interface_failures": [],
+  "passed": true,
+  "summary": "集成 8 个文件，缺失 0，冲突 0，接口一致性 29/29"
+}

@@ -1,0 +1,72 @@
+{
+  "sources": [
+    {
+      "task_id": "A1",
+      "source": "template",
+      "source_detail": "",
+      "functional_status": "unknown",
+      "model": null,
+      "status": "done"
+    },
+    {
+      "task_id": "A2",
+      "source": "template",
+      "source_detail": "",
+      "functional_status": "unknown",
+      "model": null,
+      "status": "done"
+    },
+    {
+      "task_id": "A3",
+      "source": "template",
+      "source_detail": "",
+      "functional_status": "unknown",
+      "model": null,
+      "status": "done"
+    },
+    {
+      "task_id": "A4",
+      "source": "template",
+      "source_detail": "",
+      "functional_status": "unknown",
+      "model": null,
+      "status": "done"
+    },
+    {
+      "task_id": "A5",
+      "source": "template",
+      "source_detail": "",
+      "functional_status": "unknown",
+      "model": null,
+      "status": "done"
+    },
+    {
+      "task_id": "A6",
+      "source": "rule",
+      "source_detail": "",
+      "functional_status": "implemented",
+      "model": null,
+      "status": "done"
+    },
+    {
+      "task_id": "A7",
+      "source": "rule",
+      "source_detail": "",
+      "functional_status": "implemented",
+      "model": null,
+      "status": "done"
+    },
+    {
+      "task_id": "A8",
+      "source": "template",
+      "source_detail": "",
+      "functional_status": "unknown",
+      "model": null,
+      "status": "done"
+    }
+  ],
+  "distribution": {
+    "template": 6,
+    "rule": 2
+  }
+}

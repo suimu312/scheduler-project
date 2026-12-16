@@ -334,6 +334,15 @@ class SpecDrivenWebRenderTest(unittest.TestCase):
         for token in ("--accent", "--font-serif", "--shadow-3", '[data-theme="dark"]'):
             self.assertIn(token, css_todo)
 
+    def test_glassmorphism_skeleton_is_deterministic(self) -> None:
+        """玻璃拟态骨架必须来自渲染器：半透明/模糊/渐变/大圆角缺一不可。"""
+        spec = self._load("reading-web.json")
+        css = acceptance.template_for("styles.css", spec)
+        for token in ("backdrop-filter: blur", "rgba(255,255,255,.55)",
+                      "radial-gradient", "linear-gradient", "--glass-blur: 18px",
+                      "--radius: 16px", "--radius-lg: 20px"):
+            self.assertIn(token, css, f"缺少玻璃拟态骨架元素：{token}")
+
     def test_rendered_web_passes_own_test_suite(self) -> None:
         """规格渲染出的网页自带测试当场跑通。"""
         spec = self._load("reading-web.json")

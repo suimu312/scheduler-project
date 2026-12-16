@@ -1,0 +1,311 @@
+{
+  "spec_id": "A2-WEB-READING",
+  "title": "网页版读书清单：规格驱动业务网页的第二份样例",
+  "goal": "用同一套标准化网页骨架，按本规格的 web_app 业务模型渲染出一个读书清单网页，证明换设计规格即换业务内容（应用名、实体、状态、示例数据、存储 key 全部随规格改变）。",
+  "requirements": [
+    "REQ-1 需求分析：梳理读书清单的功能边界、验收点与浏览器本地存储方式，产出 analysis.md",
+    "REQ-2 架构设计：确定静态站点三件套 index.html / styles.css / app.js 的职责与接口约定，产出 architecture.md",
+    "REQ-3 页面结构：按 web_app 业务模型渲染 index.html，包含添加表单、书籍列表容器、统计区与脚本引用，产出 index.html",
+    "REQ-4 页面样式：沿用标准化设计系统 styles.css，完成布局与响应式适配，产出 styles.css",
+    "REQ-5 交互逻辑：按 web_app 渲染 app.js，用 localStorage 完成新增、开始读、读完、删除与导入导出，产出 app.js",
+    "REQ-6 测试验收：编写 test_web.py，验证结构、资源、设计系统与业务内容来自规格，产出 test_web.py",
+    "REQ-7 使用说明：编写 README.md，说明打开方式与验证步骤，产出 README.md",
+    "REQ-8 交付清单：编写 DELIVERY.md，汇总产物、来源标注与验收结论，产出 DELIVERY.md"
+  ],
+  "execution_plan": [
+    {
+      "task_id": "A1",
+      "role": "analyst",
+      "description": "梳理读书清单功能边界与验收点",
+      "inputs": {
+        "spec_id": "A2-WEB-READING",
+        "spec_ref": "REQ-1"
+      },
+      "outputs": [
+        "analysis.md"
+      ],
+      "depends_on": [],
+      "acceptance": [
+        "覆盖添加/开始读/读完/删除/持久化"
+      ],
+      "spec_ref": "REQ-1"
+    },
+    {
+      "task_id": "A2",
+      "role": "architect",
+      "description": "确定三件套职责与引用约定",
+      "inputs": {
+        "spec_id": "A2-WEB-READING",
+        "spec_ref": "REQ-2"
+      },
+      "outputs": [
+        "architecture.md"
+      ],
+      "depends_on": [
+        "A1"
+      ],
+      "acceptance": [
+        "明确静态文件接口约定"
+      ],
+      "spec_ref": "REQ-2"
+    },
+    {
+      "task_id": "A3",
+      "role": "coder",
+      "description": "按 web_app 渲染 index.html",
+      "inputs": {
+        "spec_id": "A2-WEB-READING",
+        "spec_ref": "REQ-3"
+      },
+      "outputs": [
+        "index.html"
+      ],
+      "depends_on": [
+        "A2"
+      ],
+      "acceptance": [
+        "标题与实体来自 web_app",
+        "正确引用静态资源"
+      ],
+      "spec_ref": "REQ-3"
+    },
+    {
+      "task_id": "A4",
+      "role": "coder",
+      "description": "输出标准化设计系统 styles.css",
+      "inputs": {
+        "spec_id": "A2-WEB-READING",
+        "spec_ref": "REQ-4"
+      },
+      "outputs": [
+        "styles.css"
+      ],
+      "depends_on": [
+        "A2"
+      ],
+      "acceptance": [
+        "明暗双主题与设计 token 齐全"
+      ],
+      "spec_ref": "REQ-4"
+    },
+    {
+      "task_id": "A5",
+      "role": "coder",
+      "description": "按 web_app 渲染 app.js 交互逻辑",
+      "inputs": {
+        "spec_id": "A2-WEB-READING",
+        "spec_ref": "REQ-5"
+      },
+      "outputs": [
+        "app.js"
+      ],
+      "depends_on": [
+        "A2"
+      ],
+      "acceptance": [
+        "示例数据来自 web_app.seed",
+        "存储 key 随规格变化"
+      ],
+      "spec_ref": "REQ-5"
+    },
+    {
+      "task_id": "A6",
+      "role": "test-engineer",
+      "description": "编写 test_web.py 验证骨架与业务内容来自规格",
+      "inputs": {
+        "spec_id": "A2-WEB-READING",
+        "spec_ref": "REQ-6"
+      },
+      "outputs": [
+        "test_web.py"
+      ],
+      "depends_on": [
+        "A3",
+        "A4",
+        "A5"
+      ],
+      "acceptance": [
+        "unittest discover 全部通过",
+        "断言业务内容来自规格"
+      ],
+      "spec_ref": "REQ-6"
+    },
+    {
+      "task_id": "A7",
+      "role": "reviewer",
+      "description": "编写 README.md",
+      "inputs": {
+        "spec_id": "A2-WEB-READING",
+        "spec_ref": "REQ-7"
+      },
+      "outputs": [
+        "README.md"
+      ],
+      "depends_on": [
+        "A3",
+        "A4",
+        "A5"
+      ],
+      "acceptance": [
+        "含打开方式与验证步骤"
+      ],
+      "spec_ref": "REQ-7"
+    },
+    {
+      "task_id": "A8",
+      "role": "delivery",
+      "description": "编写 DELIVERY.md 交付清单",
+      "inputs": {
+        "spec_id": "A2-WEB-READING",
+        "spec_ref": "REQ-8"
+      },
+      "outputs": [
+        "DELIVERY.md"
+      ],
+      "depends_on": [
+        "A6",
+        "A7"
+      ],
+      "acceptance": [
+        "汇总产物与来源标注"
+      ],
+      "spec_ref": "REQ-8"
+    }
+  ],
+  "acceptance": [
+    "浏览器打开 index.html 能看到可交互的读书清单",
+    "网页标题为「我的书房」，卡片内容是书籍而非研发任务",
+    "通过 HTTP 服务访问首页时，首页与 CSS/JS 资源均返回 200",
+    "新增、开始读、读完后刷新页面数据仍在",
+    "python -m unittest discover 全部通过",
+    "复制到干净目录后网页仍可访问"
+  ],
+  "web_app": {
+    "name": "我的书房",
+    "brand": "ReadingList",
+    "tagline": "读过与想读，都在这里",
+    "entity": "书",
+    "entity_plural": "书籍",
+    "storage_key": "a2_reading_list_v1",
+    "views": [
+      {
+        "key": "all",
+        "label": "全部书籍",
+        "icon": "i-grid"
+      },
+      {
+        "key": "active",
+        "label": "在读",
+        "icon": "i-clock"
+      },
+      {
+        "key": "done",
+        "label": "已读完",
+        "icon": "i-checkcircle"
+      },
+      {
+        "key": "star",
+        "label": "想读",
+        "icon": "i-star"
+      }
+    ],
+    "columns": [
+      {
+        "key": "todo",
+        "label": "想读"
+      },
+      {
+        "key": "active",
+        "label": "在读"
+      },
+      {
+        "key": "done",
+        "label": "已读完"
+      }
+    ],
+    "priorities": [
+      {
+        "key": "high",
+        "label": "很想读"
+      },
+      {
+        "key": "medium",
+        "label": "一般"
+      },
+      {
+        "key": "low",
+        "label": "以后再说"
+      }
+    ],
+    "stats": [
+      {
+        "key": "total",
+        "label": "藏书总数",
+        "hint": "书单累计"
+      },
+      {
+        "key": "active",
+        "label": "在读",
+        "hint": "正在读",
+        "dot": "warn"
+      },
+      {
+        "key": "done",
+        "label": "已读完",
+        "hint": "已读完",
+        "dot": "ok"
+      },
+      {
+        "key": "rate",
+        "label": "读完率",
+        "hint": ""
+      }
+    ],
+    "new_button": "添加书籍",
+    "search_hint": "书籍",
+    "empty_title": "书单还是空的",
+    "empty_sub": "按 Ctrl + K 或点「添加书籍」记录想读的书",
+    "new_title": "添加书籍",
+    "edit_title": "编辑书籍",
+    "field_title": "书名",
+    "field_desc": "作者 / 备注",
+    "field_priority": "想读程度",
+    "field_status": "阅读状态",
+    "field_star": "标记为想读",
+    "export_name": "reading-list.json",
+    "seed": [
+      {
+        "title": "三体",
+        "desc": "刘慈欣 · 科幻",
+        "priority": "high",
+        "status": "done",
+        "star": true
+      },
+      {
+        "title": "人类简史",
+        "desc": "尤瓦尔·赫拉利",
+        "priority": "medium",
+        "status": "active"
+      },
+      {
+        "title": "置身事内",
+        "desc": "兰小欢 · 中国经济",
+        "priority": "high",
+        "status": "active",
+        "star": true
+      },
+      {
+        "title": "万历十五年",
+        "desc": "黄仁宇",
+        "priority": "medium",
+        "status": "todo"
+      },
+      {
+        "title": "置身事外",
+        "desc": "待确认书名",
+        "priority": "low",
+        "status": "todo"
+      }
+    ]
+  }
+}

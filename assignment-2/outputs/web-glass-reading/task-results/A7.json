@@ -1,0 +1,21 @@
+{
+  "task_id": "A7",
+  "status": "done",
+  "outputs": [
+    "README.md"
+  ],
+  "model_called": false,
+  "model": null,
+  "mode": "offline",
+  "feedback": "",
+  "summary": "reviewer 生成 1 个文件：README.md；来源=规则生成（README.md:规则生成）",
+  "attempts": 1,
+  "duration_s": 0.002,
+  "fatal": false,
+  "source": "rule",
+  "source_detail": "",
+  "functional_status": "implemented",
+  "file_sources": {
+    "README.md": "rule"
+  }
+}
