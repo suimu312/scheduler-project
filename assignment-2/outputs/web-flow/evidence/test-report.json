@@ -73,7 +73,7 @@
           "name": "web-home-http",
           "passed": true,
           "status": 200,
-          "url": "http://127.0.0.1:62568/index.html",
+          "url": "http://127.0.0.1:51261/index.html",
           "error": ""
         },
         {
@@ -102,7 +102,7 @@
         "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py -v",
         "exit_code": 0,
         "stdout": "",
-        "stderr": "test_index_exists_and_is_html (test_web.WebArtifactTest.test_index_exists_and_is_html) ... ok\ntest_referenced_assets_exist (test_web.WebArtifactTest.test_referenced_assets_exist) ... ok\ntest_script_has_logic (test_web.WebArtifactTest.test_script_has_logic) ... ok\n\n----------------------------------------------------------------------\nRan 3 tests in 0.004s\n\nOK\n",
+        "stderr": "test_index_exists_and_is_html (test_web.WebArtifactTest.test_index_exists_and_is_html) ... ok\ntest_referenced_assets_exist (test_web.WebArtifactTest.test_referenced_assets_exist) ... ok\ntest_script_has_logic (test_web.WebArtifactTest.test_script_has_logic) ... ok\n\n----------------------------------------------------------------------\nRan 3 tests in 0.002s\n\nOK\n",
         "case_results": [
           {
             "case": "test_index_exists_and_is_html",

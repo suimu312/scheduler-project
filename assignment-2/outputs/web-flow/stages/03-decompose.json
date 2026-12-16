@@ -4,8 +4,8 @@
   "name": "任务分解",
   "side": "A",
   "status": "done",
-  "started_at": "2026-12-16T17:12:30+08:00",
-  "finished_at": "2026-12-16T17:12:30+08:00",
+  "started_at": "2026-12-16T17:14:55+08:00",
+  "finished_at": "2026-12-16T17:14:55+08:00",
   "duration_s": 0.0,
   "summary": "拆出 8 个任务 → A1:analyst, A2:architect, A3:coder, A4:coder, A5:coder, A6:test-engineer, A7:reviewer, A8:delivery",
   "artifacts": [

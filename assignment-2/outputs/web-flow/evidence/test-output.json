@@ -74,7 +74,7 @@
             "name": "web-home-http",
             "passed": true,
             "status": 200,
-            "url": "http://127.0.0.1:62568/index.html",
+            "url": "http://127.0.0.1:51261/index.html",
             "error": ""
           },
           {
@@ -103,7 +103,7 @@
           "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py -v",
           "exit_code": 0,
           "stdout": "",
-          "stderr": "test_index_exists_and_is_html (test_web.WebArtifactTest.test_index_exists_and_is_html) ... ok\ntest_referenced_assets_exist (test_web.WebArtifactTest.test_referenced_assets_exist) ... ok\ntest_script_has_logic (test_web.WebArtifactTest.test_script_has_logic) ... ok\n\n----------------------------------------------------------------------\nRan 3 tests in 0.004s\n\nOK\n",
+          "stderr": "test_index_exists_and_is_html (test_web.WebArtifactTest.test_index_exists_and_is_html) ... ok\ntest_referenced_assets_exist (test_web.WebArtifactTest.test_referenced_assets_exist) ... ok\ntest_script_has_logic (test_web.WebArtifactTest.test_script_has_logic) ... ok\n\n----------------------------------------------------------------------\nRan 3 tests in 0.002s\n\nOK\n",
           "case_results": [
             {
               "case": "test_index_exists_and_is_html",
@@ -147,14 +147,45 @@
     ],
     "missing": [],
     "conflicts": [],
+    "interface_checks": [
+      {
+        "name": "resource:styles.css",
+        "passed": true
+      },
+      {
+        "name": "resource:app.js",
+        "passed": true
+      },
+      {
+        "name": "dom-id:clear-done",
+        "passed": true
+      },
+      {
+        "name": "dom-id:todo-count",
+        "passed": true
+      },
+      {
+        "name": "dom-id:todo-form",
+        "passed": true
+      },
+      {
+        "name": "dom-id:todo-input",
+        "passed": true
+      },
+      {
+        "name": "dom-id:todo-list",
+        "passed": true
+      }
+    ],
+    "interface_failures": [],
     "passed": true,
-    "summary": "集成 8 个文件，缺失 0，冲突 0"
+    "summary": "集成 8 个文件，缺失 0，冲突 0，接口一致性 7/7"
   },
   "delivery_report": {
     "passed": true,
     "sealed_dir": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\web-flow\\deliverables",
     "zip_path": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\web-flow\\deliverables.zip",
-    "zip_sha256": "bc76cde02158f21901034ef09e2460bc4afa40d039fa5b86eb5a7f8d3f2c66d9",
+    "zip_sha256": "d625445ab95fe2a75f3d5a5f91527586e00ba7253f8d35071214c3e097309cd0",
     "file_count": 8,
     "checks": [
       {
@@ -183,7 +214,7 @@
       "description": "干净目录冷启动复验，只执行本地单测与入口，不调用任何大模型",
       "clean_dir": true
     },
-    "summary": "封存 8 个文件（ZIP SHA bc76cde02158…），干净环境零模型调用复验通过",
+    "summary": "封存 8 个文件（ZIP SHA d625445ab95f…），干净环境零模型调用复验通过",
     "artifacts": [
       "deliverables/",
       "deliverables/MANIFEST.json",

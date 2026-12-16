@@ -17,6 +17,7 @@ sys.path.insert(0, str(SRC))
 import acceptance  # noqa: E402
 import delivery  # noqa: E402
 import evidence  # noqa: E402
+import integrator  # noqa: E402
 from agents import registry  # noqa: E402
 from unittest.mock import patch  # noqa: E402
 
@@ -137,6 +138,21 @@ class WebArtifactAcceptanceTest(unittest.TestCase):
             self.assertTrue(report.get("probe_passed"), "网页本身可访问，探针应通过")
             self.assertFalse(report["passed"], "套件失败时整体必须判失败")
             self.assertFalse(report["suite"]["passed"])
+
+    def test_integration_checks_web_resource_and_dom_contracts(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="a2-web-integration-") as tmp:
+            project = Path(tmp)
+            (project / "index.html").write_text(acceptance.WEB_INDEX_HTML, encoding="utf-8")
+            (project / "app.js").write_text(acceptance.WEB_APP_JS, encoding="utf-8")
+            # 故意缺 styles.css，并在脚本里引用页面不存在的 DOM id
+            (project / "app.js").write_text(
+                acceptance.WEB_APP_JS + "\ndocument.getElementById('ghost');\n",
+                encoding="utf-8",
+            )
+            checks = {c["name"]: c for c in integrator._check_interfaces(project)}
+            self.assertFalse(checks["resource:styles.css"]["passed"])
+            self.assertFalse(checks["dom-id:ghost"]["passed"])
+            self.assertTrue(checks["dom-id:todo-form"]["passed"])
 
     def test_delivery_cold_start_verifies_web_access(self) -> None:
         with tempfile.TemporaryDirectory(prefix="a2-web-deliver-") as tmp:

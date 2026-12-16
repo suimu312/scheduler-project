@@ -2,7 +2,7 @@
   "passed": true,
   "sealed_dir": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\web-flow\\deliverables",
   "zip_path": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\web-flow\\deliverables.zip",
-  "zip_sha256": "bc76cde02158f21901034ef09e2460bc4afa40d039fa5b86eb5a7f8d3f2c66d9",
+  "zip_sha256": "d625445ab95fe2a75f3d5a5f91527586e00ba7253f8d35071214c3e097309cd0",
   "file_count": 8,
   "checks": [
     {
@@ -31,7 +31,7 @@
     "description": "干净目录冷启动复验，只执行本地单测与入口，不调用任何大模型",
     "clean_dir": true
   },
-  "summary": "封存 8 个文件（ZIP SHA bc76cde02158…），干净环境零模型调用复验通过",
+  "summary": "封存 8 个文件（ZIP SHA d625445ab95f…），干净环境零模型调用复验通过",
   "artifacts": [
     "deliverables/",
     "deliverables/MANIFEST.json",

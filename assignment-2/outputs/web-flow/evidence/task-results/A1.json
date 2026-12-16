@@ -10,7 +10,7 @@
   "feedback": "",
   "summary": "需求分析智能体(analyst) 完成 1 个产物：analysis.md；离线模板产出",
   "attempts": 1,
-  "duration_s": 0.003,
+  "duration_s": 0.002,
   "fatal": false,
   "source": "template",
   "source_detail": "",

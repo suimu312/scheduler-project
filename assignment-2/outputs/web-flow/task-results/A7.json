@@ -10,7 +10,7 @@
   "feedback": "",
   "summary": "reviewer 生成 1 个文件：README.md；来源=规则生成（README.md:规则生成）",
   "attempts": 1,
-  "duration_s": 0.003,
+  "duration_s": 0.002,
   "fatal": false,
   "source": "rule",
   "source_detail": "",
