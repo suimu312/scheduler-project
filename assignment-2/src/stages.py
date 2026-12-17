@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 from shared.observability import now_iso
+from verification import unverified_receipt
 
 DECISIONS = ("approve", "reject", "retry", "skip")
 
@@ -41,6 +42,7 @@ class StageState:
     decision: str = "auto"
     attempts: int = 1
     mode: str = "offline"
+    verification: dict[str, Any] = field(default_factory=unverified_receipt)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -57,6 +59,7 @@ class StageState:
             "decision": self.decision,
             "attempts": self.attempts,
             "mode": self.mode,
+            "verification": self.verification,
         }
 
 
@@ -140,10 +143,16 @@ class StageRunner:
                 status = str(payload.get("status", "done"))
                 state.summary = str(payload.get("summary", ""))
                 state.artifacts = [str(x) for x in payload.get("artifacts", [])]
+                # 阶段必须交验证回执；没交就如实标 unverified，不默认为成功。
+                receipt = payload.get("verification")
+                state.verification = receipt if isinstance(receipt, dict) else unverified_receipt()
             except Exception as exc:  # 阶段失败也落盘，不吞异常细节
                 status = "failed"
                 state.summary = f"{type(exc).__name__}: {exc}"
                 state.artifacts = []
+                state.verification = unverified_receipt(
+                    f"阶段执行异常：{type(exc).__name__}: {exc}"
+                )
             state.duration_s = round(time.monotonic() - started, 3)
 
             decision = self._ask(state)

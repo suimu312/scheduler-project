@@ -40,7 +40,7 @@ except Exception:  # pragma: no cover - 独立运行时的兜底
 
 # ================================================================ 可配置口径
 
-# 三层默认权重（business 为主：对公司值不值是核心；技术是可信底座）
+# 三层默认权重（business 为主：对业务值不值是核心；技术是可信底座）
 DEFAULT_LAYER_WEIGHTS: dict[str, float] = {
     "technical": 0.35,
     "business": 0.40,

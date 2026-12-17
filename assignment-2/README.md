@@ -296,6 +296,16 @@ Agent 评测夹在软件工程（CI/CD、单测、回归）和模型训练（ben
 - **离线诚实降级**：`--mode offline` 时 LLM-as-Judge / 小模型都降级为确定性启发式，`mode` 如实写 `offline-heuristic`，绝不把 mock 当成模型评判；live 才真调模型并记 usage。
 - 复现：`python src/pipeline.py --mode offline --output-dir outputs/online-eval-demo` → 看 `online-eval-report.md`；调采样 `--trace-rate 0.1 --trace-seed 7`；单跑 `python src/evaluators.py --case <case.json>` / `python src/traces.py --output-dir <dir>`。
 
+### 节点验证回执 `src/verification.py`（P0：让每个节点可交付、可验证）
+
+课程反馈的核心判据：编排本身不是壁垒，**把模糊标准变成可靠的自动验证体系**才是；真实流程里每个节点都应可交付、可验证。本模块把「验证」从 summary 文字变成节点的一等数据：
+
+- **每阶段交回执**：`checker / inputs(SHA256) / outputs(SHA256) / passed / evidence / detail`，落进 `stages/NN-key.json` 的 `verification` 字段；**没交回执就标 `unverified`**，异常阶段写明原因，绝不默认为成功。
+- **哈希复验**：收尾时把回执哈希刷新到最终态（`hash_scope: final`），`verification-report.json` 汇总 verified/unverified/passed/failed；产物事后被改，`recheck()` 会点名，防止回执自证清白。
+- **诊断与机械分层**：S9/S10 的 `passed` 只证明「评测/处置跑完落盘」，闸门结论写进 detail；`verification`/`evaluation` 的未通过都不改 CLI 退出码。
+- 逐节点检查器见 `节点可验证性-差距与改造方案.md`（含 P1 验收矩阵 / P2 通用契约 / P3 成本隔离的后续路线）。
+- 复现：`python src/pipeline.py --mode offline --output-dir outputs/flow` → `verification-report.json`；单测 `python -m unittest discover -s tests -p "test_verification.py"`。
+
 
 ---
 

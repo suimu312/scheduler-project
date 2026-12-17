@@ -353,7 +353,7 @@
 /* 与 src/evaluation.py 同口径的确定性引擎（演示版） */
 const LAYERS = {
   technical:  {name:"技术层 · 能不能", q:"产物本身干得怎么样", weights:{unit_test_pass_rate:.35,clean_env_verify:.25,content_validation:.25,interface_consistency:.15}},
-  business:   {name:"业务层 · 值不值", q:"对公司到底值不值", weights:{task_completion_rate:.35,artifact_completeness:.30,automation_rate:.20,rework_inverse:.15}},
+  business:   {name:"业务层 · 值不值", q:"对业务到底值不值", weights:{task_completion_rate:.35,artifact_completeness:.30,automation_rate:.20,rework_inverse:.15}},
   experience: {name:"体验层 · 好不好用", q:"用户觉得好不好用", weights:{output_usability:.55,first_pass_rate:.45}},
 };
 const PHASES = {

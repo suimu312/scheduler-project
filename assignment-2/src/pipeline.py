@@ -38,6 +38,7 @@ from shared.llm import get_client, load_dotenv  # noqa: E402
 from events import get_event_log  # noqa: E402
 from review import load_spec, review_spec, write_review_report  # noqa: E402
 from orchestrator import build_plan, run_plan, validate_plan, write_plan  # noqa: E402
+from decomposer import write_task_list  # noqa: E402
 from integrator import integrate  # noqa: E402
 from tester import test_project  # noqa: E402
 from delivery import deliver  # noqa: E402
@@ -54,13 +55,30 @@ from attribution import (  # noqa: E402
     attribute_all, build_regression, check_regression, write_attribution_report,
 )
 from stages import StageRejected, StageRunner  # noqa: E402
+from verification import (  # noqa: E402
+    make_receipt, finalize_receipts, build_verification_report, write_verification_report,
+)
 from main import _resolve_modes  # noqa: E402
 from agents import specialists  # noqa: F401,E402  导入即注册扩展角色
 from agents.registry import dispatch, registered_roles  # noqa: E402
+import decompose_extended as de  # noqa: E402
 from decompose_extended import decompose_extended  # noqa: E402
 
 DEFAULT_SPEC = HERE.parent / "samples" / "design-specs" / "todo-cli-full.json"
 DEFAULT_OUTPUT = HERE.parent / "outputs" / "flow"
+
+
+def _write_reports(output_dir: Path, runner: StageRunner) -> dict[str, Any]:
+    """统一收口：阶段总览 + 节点验证汇总一起落盘，任一出口都不漏。"""
+    report = runner.report()
+    # 收尾统一刷新回执哈希到最终态：events/evidence 会在后续阶段合法变化。
+    finalize_receipts(report["stages"], output_dir)
+    (output_dir / "pipeline-report.json").write_text(
+        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    vreport = build_verification_report(report["stages"])
+    write_verification_report(vreport, output_dir)
+    return report
 
 
 def _load_decisions(path: str | None) -> dict[str, str] | None:
@@ -90,6 +108,13 @@ def _s1(ctx: dict[str, Any]) -> dict[str, Any]:
     return {
         "summary": f"读入规格 {spec.get('spec_id')}，需求 {len(spec.get('requirements', []))} 条",
         "artifacts": [str(ctx["spec_path"]), "input-spec.json"],
+        "verification": make_receipt(
+            "s1.load_spec / json.parse", ctx["output_dir"],
+            inputs=[str(ctx["spec_path"])], outputs=["input-spec.json"],
+            passed=bool(spec) and bool(spec.get("spec_id")),
+            evidence=["input-spec.json"],
+            detail=f"规格 JSON 解析成功，{len(spec.get('requirements', []))} 条需求",
+        ),
     }
 
 
@@ -101,6 +126,14 @@ def _s2(ctx: dict[str, Any]) -> dict[str, Any]:
         "status": "done" if report["conclusion"] == "go" else "failed",
         "summary": f"{report['conclusion']}：{report['summary']}",
         "artifacts": ["review-report.json"],
+        "verification": make_receipt(
+            "s2.review_spec / _rule_review", ctx["output_dir"],
+            inputs=["input-spec.json"], outputs=["review-report.json"],
+            passed=report["conclusion"] == "go",
+            evidence=["review-report.json"],
+            detail=f"规则评审结论 {report['conclusion']}，"
+                   f"blocker {len([f for f in report.get('findings', []) if f.get('severity') == 'blocker'])} 条",
+        ),
     }
 
 
@@ -110,10 +143,19 @@ def _s3(ctx: dict[str, Any]) -> dict[str, Any]:
     tasks = decompose_extended(spec, mode=ctx["planning_mode"], client=client)
     ctx["tasks"] = tasks
     roles = [f"{t.task_id}:{t.role}" for t in tasks]
+    # 任务清单落盘：S3 从此有真实可验的产物（evidence 包也收录它）。
+    write_task_list(tasks, spec, ctx["output_dir"], source=de.LAST_SOURCE)
     return {
         "summary": f"拆出 {len(tasks)} 个任务 → " + ", ".join(roles),
-        "artifacts": ["orchestration-plan.json（S4 生成）"],
+        "artifacts": ["task-list.json"],
         "roles": roles,
+        "verification": make_receipt(
+            "s3.decompose_extended / validate_tasks", ctx["output_dir"],
+            inputs=["input-spec.json"], outputs=["task-list.json"],
+            passed=bool(tasks),
+            evidence=["task-list.json"],
+            detail=f"{len(tasks)} 个任务通过 validate_tasks（唯一/依赖/成环/覆盖/冲突）",
+        ),
     }
 
 
@@ -131,6 +173,13 @@ def _s4(ctx: dict[str, Any]) -> dict[str, Any]:
             f"关键路径 {'→'.join(plan.critical_path)}"
         ),
         "artifacts": ["orchestration-plan.json"],
+        "verification": make_receipt(
+            "s4.orchestrator / validate_plan", ctx["output_dir"],
+            inputs=["task-list.json"], outputs=["orchestration-plan.json"],
+            passed=not errors,
+            evidence=["orchestration-plan.json"],
+            detail=f"DAG 校验通过：{len(plan.waves)} 波次，关键路径 {'→'.join(plan.critical_path)}",
+        ),
     }
 
 
@@ -141,10 +190,19 @@ def _s5(ctx: dict[str, Any]) -> dict[str, Any]:
     )
     ctx["results"] = results
     agents = [f"{r.task_id}:{r.summary[:20]}" for r in results]
+    model_calls = sum(1 for r in results if r.model_called)
     return {
         "summary": f"{len(results)} 个智能体任务执行完成：" + " | ".join(agents[:4]),
         "artifacts": ["task-results/", "workspace/"],
-        "model_calls": sum(1 for r in results if r.model_called),
+        "model_calls": model_calls,
+        "verification": make_receipt(
+            "s5.agents.registry / six-gates+behavior-probe", ctx["output_dir"],
+            inputs=["orchestration-plan.json"], outputs=["task-results/"],
+            passed=bool(results) and all(getattr(r, "status", "done") == "done" for r in results),
+            evidence=["task-results/"],
+            detail=f"{len(results)} 个任务；六道校验 + 行为探针 + 生成测试当场跑；模型调用 {model_calls} 次",
+            model_calls=model_calls,
+        ),
     }
 
 
@@ -155,6 +213,13 @@ def _s6(ctx: dict[str, Any]) -> dict[str, Any]:
         "status": "done" if report.get("passed") else "failed",
         "summary": report["summary"],
         "artifacts": ["test-report.json"],
+        "verification": make_receipt(
+            "s6.tester / test_project", ctx["output_dir"],
+            inputs=["workspace/"], outputs=["test-report.json"],
+            passed=bool(report.get("passed")),
+            evidence=["test-report.json"],
+            detail=report["summary"],
+        ),
     }
 
 
@@ -165,6 +230,13 @@ def _s7(ctx: dict[str, Any]) -> dict[str, Any]:
         "status": "done" if integration.get("passed") else "failed",
         "summary": integration["summary"],
         "artifacts": ["integration-report.json", "final-project/"],
+        "verification": make_receipt(
+            "s7.integrator / interface_checks", ctx["output_dir"],
+            inputs=["workspace/", "task-results/"], outputs=["integration-report.json"],
+            passed=bool(integration.get("passed")),
+            evidence=["integration-report.json"],
+            detail=integration["summary"],
+        ),
     }
 
 
@@ -177,6 +249,14 @@ def _s8(ctx: dict[str, Any]) -> dict[str, Any]:
         "status": "done" if delivery.get("passed") else "failed",
         "summary": delivery["summary"] + f"；证据包：evidence/（{len(evidence['artifacts'])} 项产物 SHA）",
         "artifacts": delivery["artifacts"] + ["evidence/"],
+        "verification": make_receipt(
+            "s8.delivery / deliver+export_evidence", ctx["output_dir"],
+            inputs=["final-project/", "test-report.json", "integration-report.json"],
+            outputs=["delivery-report.json", "evidence/"],
+            passed=bool(delivery.get("passed")),
+            evidence=["delivery-report.json", "evidence/evidence-report.json"],
+            detail=delivery["summary"] + f"；证据包 {len(evidence['artifacts'])} 项 SHA",
+        ),
     }
 
 
@@ -214,6 +294,15 @@ def _s9(ctx: dict[str, Any]) -> dict[str, Any]:
             + ("" if ns["gate_passed"] else " → 已触发 S10 处置")
         ),
         "artifacts": ["evaluation-report.json", "evaluation-report.md", "evaluation-history.jsonl"],
+        "verification": make_receipt(
+            "s9.evaluation / evaluate_run", ctx["output_dir"],
+            inputs=["test-report.json", "integration-report.json", "delivery-report.json"],
+            outputs=["evaluation-report.json"],
+            passed=True,  # 诊断层：回执证明「评测跑完并落盘」；闸门结论见 detail，不改机械状态
+            evidence=["evaluation-report.json"],
+            detail=(f"北极星 {ns['value']}（{ns['grade']}）/ 闸门 "
+                    f"{'通过' if ns['gate_passed'] else '未过'} / 严重错误 {report['severe_errors']['count']}"),
+        ),
     }
 
 
@@ -340,6 +429,13 @@ def _s10(ctx: dict[str, Any]) -> dict[str, Any]:
             f"严重错误 {rr['final_evaluation']['severe_errors']}"
         ),
         "artifacts": ["remediation-report.json", "remediation-report.md"],
+        "verification": make_receipt(
+            "s10.remediation / run_remediation", ctx["output_dir"],
+            inputs=["evaluation-report.json"], outputs=["remediation-report.json"],
+            passed=True,  # 诊断层：回执证明处置闭环跑完；verdict 见 detail
+            evidence=["remediation-report.json"],
+            detail=f"处置 {rr['verdict']}，{rr['cycles']} 轮，最终档位 {rr['final_evaluation']['grade']}",
+        ),
     }
 
 
@@ -428,6 +524,14 @@ def _s11(ctx: dict[str, Any]) -> dict[str, Any]:
         "summary": report["summary"],
         "artifacts": ["trace-sample.json", "online-eval-report.json", "online-eval-report.md",
                       "attribution-report.json", "attribution-report.md", "regression/cases.jsonl"],
+        "verification": make_receipt(
+            "s11.attribution / check_regression", out,
+            inputs=["events.jsonl", "trace-sample.json"],
+            outputs=["online-eval-report.json", "attribution-report.json", "regression/cases.jsonl"],
+            passed=bool(gate.get("passed", True)),  # 回归门禁是真正的上线结论
+            evidence=["online-eval-report.json", "regression/cases.jsonl"],
+            detail=f"上线判定 {report['verdict']}；{gate['summary']}",
+        ),
     }
 
 
@@ -569,24 +673,18 @@ def run_pipeline(argv: list[str] | None = None) -> int:
             )
             if key == "review" and ctx.get("review_report", {}).get("conclusion") == "no-go":
                 print("[流水线] 规格评审未通过，流程停止")
+                _write_reports(output_dir, runner)
                 return 2
             if state.status == "failed":
                 print(f"[流水线] 阶段 {key} 失败，停止后续阶段：{state.summary[:160]}")
-                (output_dir / "pipeline-report.json").write_text(
-                    json.dumps(runner.report(), ensure_ascii=False, indent=2), encoding="utf-8"
-                )
+                _write_reports(output_dir, runner)
                 return 1
     except StageRejected as exc:
         print(f"[流水线] 阶段被人工驳回：{exc}")
-        (output_dir / "pipeline-report.json").write_text(
-            json.dumps(runner.report(), ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+        _write_reports(output_dir, runner)
         return 3
 
-    report_final = runner.report()
-    (output_dir / "pipeline-report.json").write_text(
-        json.dumps(report_final, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    report_final = _write_reports(output_dir, runner)
 
     print("\n=== 阶段总览 ===")
     for state in report_final["stages"]:
@@ -594,7 +692,9 @@ def run_pipeline(argv: list[str] | None = None) -> int:
             f"  S{state['index']:02d} {state['name']:<28} {state['status']:<8} "
             f"决策={state['decision']:<8} {state['duration_s']:.3f}s  {state['summary'][:58]}"
         )
+    vsum = build_verification_report(report_final["stages"])
     print(f"[完成] 阶段报告：{output_dir / 'pipeline-report.json'}")
+    print(f"[完成] 验证汇总：{output_dir / 'verification-report.json'}（{vsum['summary']}）")
     print(f"[完成] 阶段状态：{output_dir / 'stages'}")
     print(f"[完成] 封存成果：{output_dir / 'deliverables'}")
     print(f"[完成] 事件流：{output_dir / 'events.jsonl'}（{ctx['event_log'].count()} 条）")
