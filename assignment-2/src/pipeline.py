@@ -58,6 +58,8 @@ from stages import StageRejected, StageRunner  # noqa: E402
 from verification import (  # noqa: E402
     make_receipt, finalize_receipts, build_verification_report, write_verification_report,
 )
+from usage_ledger import UsageLedger, write_usage_report  # noqa: E402
+from shared.llm import set_usage_collector  # noqa: E402
 from acceptance_matrix import build_acceptance_matrix, write_acceptance_matrix  # noqa: E402
 from main import _resolve_modes  # noqa: E402
 from agents import specialists  # noqa: F401,E402  导入即注册扩展角色
@@ -69,11 +71,17 @@ DEFAULT_SPEC = HERE.parent / "samples" / "design-specs" / "todo-cli-full.json"
 DEFAULT_OUTPUT = HERE.parent / "outputs" / "flow"
 
 
-def _write_reports(output_dir: Path, runner: StageRunner) -> dict[str, Any]:
-    """统一收口：阶段总览 + 节点验证汇总一起落盘，任一出口都不漏。"""
+def _write_reports(
+    output_dir: Path, runner: StageRunner, ledger: Any = None,
+) -> dict[str, Any]:
+    """统一收口：阶段总览 + 节点验证汇总 + 用量汇总一起落盘，任一出口都不漏。"""
     report = runner.report()
     # 收尾统一刷新回执哈希到最终态：events/evidence 会在后续阶段合法变化。
     finalize_receipts(report["stages"], output_dir)
+    if ledger is not None:
+        usage = ledger.summary()
+        write_usage_report(usage, output_dir)
+        report["usage"] = usage
     (output_dir / "pipeline-report.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
     )
@@ -638,6 +646,24 @@ def run_pipeline(argv: list[str] | None = None) -> int:
                 except ValueError:
                     pass
 
+    # P3：在模型调用发生前挂上用量采集器；finally 里清除，避免影响后续/A 侧调用。
+    ledger = UsageLedger()
+    set_usage_collector(ledger.record)
+    try:
+        return _run_pipeline_body(
+            args, decisions, planning_mode, exec_mode, output_dir,
+            spec_path, eval_history, ledger,
+        )
+    finally:
+        set_usage_collector(None)
+
+
+def _run_pipeline_body(
+    args: Any, decisions: Any, planning_mode: str, exec_mode: str,
+    output_dir: Path, spec_path: Path, eval_history: list[dict[str, Any]],
+    ledger: UsageLedger,
+) -> int:
+    """run_pipeline 的实体逻辑，外层已开启用量采集窗口。"""
     runner = StageRunner(
         output_dir, get_event_log(output_dir),
         interactive=args.interactive, decisions=decisions, max_retry=args.max_retry,
@@ -683,18 +709,18 @@ def run_pipeline(argv: list[str] | None = None) -> int:
             )
             if key == "review" and ctx.get("review_report", {}).get("conclusion") == "no-go":
                 print("[流水线] 规格评审未通过，流程停止")
-                _write_reports(output_dir, runner)
+                _write_reports(output_dir, runner, ledger)
                 return 2
             if state.status == "failed":
                 print(f"[流水线] 阶段 {key} 失败，停止后续阶段：{state.summary[:160]}")
-                _write_reports(output_dir, runner)
+                _write_reports(output_dir, runner, ledger)
                 return 1
     except StageRejected as exc:
         print(f"[流水线] 阶段被人工驳回：{exc}")
-        _write_reports(output_dir, runner)
+        _write_reports(output_dir, runner, ledger)
         return 3
 
-    report_final = _write_reports(output_dir, runner)
+    report_final = _write_reports(output_dir, runner, ledger)
 
     print("\n=== 阶段总览 ===")
     for state in report_final["stages"]:

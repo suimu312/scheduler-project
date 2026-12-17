@@ -25,8 +25,6 @@ from __future__ import annotations
 import argparse
 import ast
 import json
-import subprocess
-import sys
 from pathlib import Path
 from typing import Any, Optional
 
@@ -38,20 +36,6 @@ ENTRY_CANDIDATES = (
     "main.py", "app.py", "cli.py", "run.py",
     "todo.py", "wordcount.py",
 )
-
-
-def _sub_run(cmd: list[str], cwd: Path, timeout: int = 30) -> dict[str, Any]:
-    try:
-        proc = subprocess.run(
-            cmd, cwd=str(cwd), capture_output=True, text=True,
-            encoding="utf-8", errors="replace", timeout=timeout,
-        )
-        return {"cmd": " ".join(cmd), "exit_code": proc.returncode,
-                "stdout": proc.stdout[-1200:], "stderr": proc.stderr[-1200:]}
-    except subprocess.TimeoutExpired:
-        return {"cmd": " ".join(cmd), "exit_code": -1, "stdout": "", "stderr": "入口执行超时"}
-    except OSError as exc:
-        return {"cmd": " ".join(cmd), "exit_code": -1, "stdout": "", "stderr": str(exc)}
 
 
 def _find_entry(project_dir: Path, declared: list[str]) -> Optional[Path]:
@@ -136,26 +120,31 @@ def _check_skeleton(project_dir: Path) -> dict[str, Any]:
 
 
 def _check_entry(project_dir: Path, entry: Optional[Path]) -> dict[str, Any]:
-    """检查 2：入口能启动且有非空输出；找不到入口标 N/A。"""
+    """检查 2：入口能启动且有非空输出；找不到入口标 N/A。
+
+    P3：在临时目录副本里执行，未知业务入口的副作用（写文件/改数据）被隔离，
+    不污染原产物。
+    """
     if entry is None:
         return {"name": "entry-runnable", "passed": None, "entry": None,
                 "evidence": "未找到唯一入口脚本，入口检查不适用（N/A）"}
+    from execution_sandbox import run_in_temp_copy  # 延迟导入，降低耦合
     rel = entry.relative_to(project_dir).as_posix()
-    probe = _sub_run([sys.executable, str(entry), "--help"], project_dir)
+    probe = run_in_temp_copy(project_dir, rel, ["--help"])
     if probe["exit_code"] != 0 or not (probe["stdout"] or probe["stderr"]).strip():
-        probe = _sub_run([sys.executable, str(entry)], project_dir)
+        probe = run_in_temp_copy(project_dir, rel, [])
     out = (probe["stdout"] + probe["stderr"]).strip()
     has_output = bool(out)
     passed = probe["exit_code"] == 0 and has_output
     evidence = (
-        f"入口 {rel} 启动成功（exit={probe['exit_code']}，输出 {len(out)} 字符）"
+        f"入口 {rel} 隔离启动成功（exit={probe['exit_code']}，输出 {len(out)} 字符）"
         if passed else
         f"入口 {rel} 未产出有效输出（exit={probe['exit_code']}，输出 {len(out)} 字符）"
         + (f"：{probe['stderr'][:120]}" if probe["stderr"] else "")
     )
     return {"name": "entry-runnable", "passed": passed, "entry": rel,
             "exit_code": probe["exit_code"], "output_chars": len(out),
-            "evidence": evidence}
+            "sandbox": probe.get("sandbox"), "evidence": evidence}
 
 
 def _check_declared(project_dir: Path, declared: list[str]) -> dict[str, Any]:
@@ -182,10 +171,11 @@ def _check_output_shape(entry: Optional[Path], project_dir: Path) -> dict[str, A
     if entry is None:
         return {"name": "output-shape", "passed": None, "json_parseable": None,
                 "evidence": "无入口，输出检查不适用（N/A）"}
+    from execution_sandbox import run_in_temp_copy  # 延迟导入
     rel = entry.relative_to(project_dir).as_posix()
-    probe = _sub_run([sys.executable, str(entry), "--json"], project_dir)
+    probe = run_in_temp_copy(project_dir, rel, ["--json"])
     if probe["exit_code"] != 0 and not probe["stdout"].strip():
-        probe = _sub_run([sys.executable, str(entry)], project_dir)
+        probe = run_in_temp_copy(project_dir, rel, [])
     out = probe["stdout"].strip()
     err = probe["stderr"]
     no_traceback = "Traceback (most recent call last)" not in err

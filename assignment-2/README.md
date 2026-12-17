@@ -303,7 +303,7 @@ Agent 评测夹在软件工程（CI/CD、单测、回归）和模型训练（ben
 - **每阶段交回执**：`checker / inputs(SHA256) / outputs(SHA256) / passed / evidence / detail`，落进 `stages/NN-key.json` 的 `verification` 字段；**没交回执就标 `unverified`**，异常阶段写明原因，绝不默认为成功。
 - **哈希复验**：收尾时把回执哈希刷新到最终态（`hash_scope: final`），`verification-report.json` 汇总 verified/unverified/passed/failed；产物事后被改，`recheck()` 会点名，防止回执自证清白。
 - **诊断与机械分层**：S9/S10 的 `passed` 只证明「评测/处置跑完落盘」，闸门结论写进 detail；`verification`/`evaluation` 的未通过都不改 CLI 退出码。
-- 逐节点检查器见 `节点可验证性-差距与改造方案.md`（含 P1 验收矩阵 / P2 通用契约 / P3 成本隔离的后续路线）。
+- 逐节点检查器见 `节点可验证性-差距与改造方案.md`（P1 验收矩阵 / P2 通用契约 / P3 成本隔离均已实现）。
 - 复现：`python src/pipeline.py --mode offline --output-dir outputs/flow` → `verification-report.json`；单测 `python -m unittest discover -s tests -p "test_verification.py"`。
 
 ### 验收断言矩阵 `src/acceptance_matrix.py`（P1：把模糊标准变成可执行断言）
@@ -324,6 +324,12 @@ Agent 评测夹在软件工程（CI/CD、单测、回归）和模型训练（ben
 - **一票否决**：显式骨架头、语法错、入口起不来、自带测试套件红；空目录因无可验证证据判未通过；
 - **N/A 不当失败**：规格没声明产物就不查齐全度；`detect_kind` 语义不变，机械退出码不变。
 - 复现：`python src/general_verification.py --project-dir <dir> --spec <spec.json> --output <report>`；单测 `python -m unittest discover -s tests -p "test_general_verification.py"`。
+
+### 用量汇总与执行隔离 `src/usage_ledger.py` / `src/execution_sandbox.py`（P3）
+
+- **用量**：`shared.llm` 的调用钩子默认关闭，流水线开跑挂上、结束清除；汇总调用次数 / 按模型 token 到 `usage-report.json` 和 `pipeline-report.json` 的 `usage` 字段；offline 也如实记账，缺 usage 记 0 不猜；
+- **隔离**：通用验证的入口在临时目录副本里执行（副作用不污染产物），统一超时默认 30s、封顶 120s；
+- 复现：流水线跑完看 `usage-report.json`；单测 `python -m unittest discover -s tests -p "test_usage_and_isolation.py"`。
 
 
 ---

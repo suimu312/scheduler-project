@@ -43,6 +43,32 @@ def load_dotenv(path: Optional[str] = None) -> None:
                 os.environ[key] = value
 
 
+# ---------------------------------------------------------------- 用量采集钩子
+# 默认关闭：不设置 collector 时行为与原来完全一致，A/B 两侧互不干扰。
+# 流水线在开跑前 set_usage_collector()，收尾时读取汇总；所有调用都汇聚到
+# LLMClient.call() 这一个入口，因此无需改动 decomposer/review/registry/evaluators。
+_USAGE_COLLECTOR: Optional[Any] = None
+
+
+def set_usage_collector(collector: Optional[Any]) -> None:
+    """设置/清除全局用量采集器（可调用对象，接收一条 usage 记录字典）。
+
+    传 None 清除。采集器内部的异常会被吞掉，绝不影响模型调用本身。
+    """
+    global _USAGE_COLLECTOR
+    _USAGE_COLLECTOR = collector
+
+
+def _emit_usage(record: dict[str, Any]) -> None:
+    collector = _USAGE_COLLECTOR
+    if collector is None:
+        return
+    try:
+        collector(record)
+    except Exception:  # noqa: BLE001 - 记账失败不能影响主流程
+        pass
+
+
 @dataclass
 class LLMResponse:
     text: str
@@ -100,13 +126,19 @@ class LLMClient:
     ) -> LLMResponse:
         """调用模型。offline 模式返回确定性响应，called=False。"""
         if self.mode == "offline":
-            return LLMResponse(
+            response = LLMResponse(
                 text=json.dumps({"offline": True, "echo": prompt[:160]}, ensure_ascii=False),
                 model="offline-mock",
                 mode="offline",
                 called=False,
                 usage={},
             )
+            _emit_usage({
+                "model": response.model, "mode": response.mode,
+                "called": response.called, "usage": {},
+                "prompt_chars": len(prompt),
+            })
+            return response
 
         messages: list[dict[str, str]] = []
         if system:
@@ -159,13 +191,20 @@ class LLMClient:
             raise RuntimeError(f"模型调用失败（网络）：{exc.reason}") from exc
 
         text = body["choices"][0]["message"]["content"]
-        return LLMResponse(
+        usage = body.get("usage", {}) or {}
+        response = LLMResponse(
             text=text,
             model=body.get("model", self.model),
             mode="live",
             called=True,
-            usage=body.get("usage", {}),
+            usage=usage,
         )
+        _emit_usage({
+            "model": response.model, "mode": response.mode,
+            "called": response.called, "usage": usage,
+            "prompt_chars": len(prompt),
+        })
+        return response
 
 
 def get_client(mode: str = "auto", **kwargs: Any) -> LLMClient:
