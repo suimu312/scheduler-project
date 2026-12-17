@@ -1,0 +1,171 @@
+{
+  "generated_at": "2026-12-17T22:00:42+08:00",
+  "spec_id": "A2-FLOW-TODO",
+  "verdict": "ready",
+  "assertions": [
+    {
+      "id": "AC-1",
+      "text": "python todo.py add 写报告 能添加一条待办",
+      "req_ref": "",
+      "kind": "cli-command",
+      "status": "passed",
+      "evidence": {
+        "status": "passed",
+        "source": "test-report.json",
+        "check": "business-acceptance",
+        "cmd": "",
+        "exit_code": 0,
+        "stdout": "",
+        "evidence": "CLI 真跑 add → list，列表必须出现新增任务；测试套件：测试文件 1 个：test_T4.py；unittest discover 退出码 0，用例 2 个，通过 2 个"
+      }
+    },
+    {
+      "id": "AC-2",
+      "text": "python todo.py list 能列出所有待办",
+      "req_ref": "",
+      "kind": "cli-command",
+      "status": "passed",
+      "evidence": {
+        "status": "passed",
+        "source": "test-report.json",
+        "check": "business-acceptance",
+        "cmd": "",
+        "exit_code": 0,
+        "stdout": "",
+        "evidence": "CLI 真跑 add → list，列表必须出现新增任务；测试套件：测试文件 1 个：test_T4.py；unittest discover 退出码 0，用例 2 个，通过 2 个"
+      }
+    },
+    {
+      "id": "AC-3",
+      "text": "python -m unittest discover 全部通过",
+      "req_ref": "",
+      "kind": "unit-test",
+      "status": "passed",
+      "evidence": {
+        "status": "passed",
+        "source": "test-report.json",
+        "check": "unit-test",
+        "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py",
+        "exit_code": 0,
+        "stdout": "",
+        "evidence": ""
+      }
+    },
+    {
+      "id": "AC-4",
+      "text": "复制项目到干净目录后仍可运行",
+      "req_ref": "",
+      "kind": "file-artifact",
+      "status": "passed",
+      "evidence": {
+        "status": "passed",
+        "source": "test-report.json",
+        "check": "business-acceptance",
+        "cmd": "",
+        "exit_code": 0,
+        "stdout": "",
+        "evidence": "CLI 真跑 add → list，列表必须出现新增任务；测试套件：测试文件 1 个：test_T4.py；unittest discover 退出码 0，用例 2 个，通过 2 个"
+      }
+    },
+    {
+      "id": "AC-5",
+      "text": "每一阶段都有独立状态文件与人工决策记录",
+      "req_ref": "",
+      "kind": "file-artifact",
+      "status": "passed",
+      "evidence": {
+        "status": "passed",
+        "source": "test-report.json",
+        "check": "business-acceptance",
+        "cmd": "",
+        "exit_code": 0,
+        "stdout": "",
+        "evidence": "CLI 真跑 add → list，列表必须出现新增任务；测试套件：测试文件 1 个：test_T4.py；unittest discover 退出码 0，用例 2 个，通过 2 个"
+      }
+    }
+  ],
+  "requirements": [
+    {
+      "req_ref": "REQ-1",
+      "tasks": [
+        "A1"
+      ],
+      "task_status": {
+        "A1": "done"
+      },
+      "assertions": [],
+      "verified": true
+    },
+    {
+      "req_ref": "REQ-2",
+      "tasks": [
+        "A2"
+      ],
+      "task_status": {
+        "A2": "done"
+      },
+      "assertions": [],
+      "verified": true
+    },
+    {
+      "req_ref": "REQ-3",
+      "tasks": [
+        "A3"
+      ],
+      "task_status": {
+        "A3": "done"
+      },
+      "assertions": [],
+      "verified": true
+    },
+    {
+      "req_ref": "REQ-4",
+      "tasks": [
+        "A4"
+      ],
+      "task_status": {
+        "A4": "done"
+      },
+      "assertions": [],
+      "verified": true
+    },
+    {
+      "req_ref": "REQ-5",
+      "tasks": [
+        "A5"
+      ],
+      "task_status": {
+        "A5": "done"
+      },
+      "assertions": [],
+      "verified": true
+    },
+    {
+      "req_ref": "REQ-6",
+      "tasks": [
+        "A6"
+      ],
+      "task_status": {
+        "A6": "done"
+      },
+      "assertions": [],
+      "verified": true
+    }
+  ],
+  "coverage": {
+    "acceptance_total": 5,
+    "passed": 5,
+    "failed": 0,
+    "unverifiable": 0,
+    "acceptance_ratio": 1.0,
+    "requirements_total": 6,
+    "requirements_verified": 6,
+    "requirement_ratio": 1.0
+  },
+  "evidence_sources": [
+    "test-report.json",
+    "delivery-report.json",
+    "task-list.json"
+  ],
+  "summary": "5 条验收标准：5 有真实证据通过 / 0 运行失败 / 0 无可绑定证据；需求验证 6/6；判定 ready"
+}

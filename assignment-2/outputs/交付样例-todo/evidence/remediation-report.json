@@ -1,0 +1,60 @@
+{
+  "generated_at": "2026-12-17T22:00:43+08:00",
+  "mode": "live",
+  "initial": {
+    "grade": "excellent",
+    "gate_passed": true,
+    "north_star": 1.0,
+    "severe_codes": [],
+    "action": "accept",
+    "action_label": "放行交付",
+    "reason": "闸门通过且档位为 excellent，无需处置，直接放行",
+    "evidence": [
+      "北极星 1.0",
+      "档位 excellent",
+      "严重错误 0"
+    ]
+  },
+  "timeline": [],
+  "budgets": {
+    "rerun": 2,
+    "regenerate": 1,
+    "human_review": 1
+  },
+  "config": {
+    "improve_eps": 0.02,
+    "stagnation_limit": 1,
+    "max_cycles": 8
+  },
+  "attempts": {},
+  "cycles": 0,
+  "final_action": "accept",
+  "final_action_label": "放行交付",
+  "verdict": "accepted",
+  "final_evaluation": {
+    "grade": "excellent",
+    "north_star": 1.0,
+    "gate_passed": true,
+    "severe_errors": 0
+  },
+  "final_triage": {
+    "grade": "excellent",
+    "gate_passed": true,
+    "north_star": 1.0,
+    "severe_codes": [],
+    "action": "accept",
+    "action_label": "放行交付",
+    "reason": "闸门通过且档位为 excellent，无需处置，直接放行",
+    "evidence": [
+      "北极星 1.0",
+      "档位 excellent",
+      "严重错误 0"
+    ]
+  },
+  "method": {
+    "triage": "严重错误码分诊 + 最低维度分流，多错取最重动作",
+    "escalation": "rerun → regenerate → human_review → block，预算耗尽/连续停滞即升级",
+    "improvement": "严重错误数↓ 或 档位↑ 或 北极星提升≥阈值，三者之一即算改善",
+    "human_gate": "human_review 由调用方接人工门（approve/reject/retry），本模块不自行放行"
+  }
+}

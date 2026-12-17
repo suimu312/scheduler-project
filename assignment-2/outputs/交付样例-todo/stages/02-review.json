@@ -1,0 +1,35 @@
+{
+  "index": 2,
+  "key": "review",
+  "name": "规格评审",
+  "side": "A",
+  "status": "done",
+  "started_at": "2026-12-17T22:00:41+08:00",
+  "finished_at": "2026-12-17T22:00:41+08:00",
+  "duration_s": 0.003,
+  "summary": "go：规格完整，可进入任务拆解",
+  "artifacts": [
+    "review-report.json"
+  ],
+  "decision": "approve",
+  "attempts": 1,
+  "mode": "offline",
+  "verification": {
+    "status": "verified",
+    "checker": "s2.review_spec / _rule_review",
+    "version": "a2-v1",
+    "inputs": {
+      "input-spec.json": "180376acbf2efb8db54bfb4461fa3f68005f5736436bdaf0c8012d8f8f7d5e31"
+    },
+    "outputs": {
+      "review-report.json": "63d81b6d8d40e25aade1d78f83346bfe2fd3133284c733e31d01f5def1c71521"
+    },
+    "passed": true,
+    "evidence": [
+      "review-report.json"
+    ],
+    "detail": "规则评审结论 go，blocker 0 条",
+    "model_calls": 0,
+    "verified_at": "2026-12-17T22:00:41+08:00"
+  }
+}

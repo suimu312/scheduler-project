@@ -1,0 +1,37 @@
+{
+  "generated_at": "2026-12-17T22:00:42+08:00",
+  "source": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\交付样例-todo\\final-project",
+  "file_count": 6,
+  "files": [
+    {
+      "path": "analysis.md",
+      "bytes": 274,
+      "sha256": "a0e88aa9b6b59724ebfd6b4f7e0722d89f18f35ff7380d7f25d3ecb3b9a1de41"
+    },
+    {
+      "path": "architecture.md",
+      "bytes": 330,
+      "sha256": "b8c68e3678c09a6250e53dacc61fb7f1b0bbad5f66b0fe9bacd4e4c1192f0693"
+    },
+    {
+      "path": "DELIVERY.md",
+      "bytes": 309,
+      "sha256": "e46cdc324a56ec9058901e3692a42b90706f184510bbc0bbe5c419b70fc0276c"
+    },
+    {
+      "path": "README.md",
+      "bytes": 353,
+      "sha256": "8836b46e86ee2ac0b0bddb704439a59726a1cd2e6e669e708e11ad0f536461e1"
+    },
+    {
+      "path": "test_T4.py",
+      "bytes": 2083,
+      "sha256": "8f7cc62f1df891597987a304b8296cd1757cc26c9a8db7fc1cf61d4e70876f67"
+    },
+    {
+      "path": "todo.py",
+      "bytes": 2188,
+      "sha256": "e3f4fe481585e974fac0c167d3a886b3005c0991d18e0a80410a32f635bcda3c"
+    }
+  ]
+}

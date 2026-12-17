@@ -1,0 +1,35 @@
+{
+  "index": 3,
+  "key": "decompose",
+  "name": "任务分解",
+  "side": "A",
+  "status": "done",
+  "started_at": "2026-12-17T22:00:41+08:00",
+  "finished_at": "2026-12-17T22:00:41+08:00",
+  "duration_s": 0.003,
+  "summary": "拆出 6 个任务 → A1:analyst, A2:architect, A3:coder, A4:test-engineer, A5:reviewer, A6:delivery",
+  "artifacts": [
+    "task-list.json"
+  ],
+  "decision": "approve",
+  "attempts": 1,
+  "mode": "offline",
+  "verification": {
+    "status": "verified",
+    "checker": "s3.decompose_extended / validate_tasks",
+    "version": "a2-v1",
+    "inputs": {
+      "input-spec.json": "180376acbf2efb8db54bfb4461fa3f68005f5736436bdaf0c8012d8f8f7d5e31"
+    },
+    "outputs": {
+      "task-list.json": "73f7abf9c5987cbc45007105dc60792dc5380cc6a06441f83a78ec5f9d37c0cd"
+    },
+    "passed": true,
+    "evidence": [
+      "task-list.json"
+    ],
+    "detail": "6 个任务通过 validate_tasks（唯一/依赖/成环/覆盖/冲突）",
+    "model_calls": 0,
+    "verified_at": "2026-12-17T22:00:41+08:00"
+  }
+}

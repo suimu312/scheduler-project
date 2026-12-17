@@ -1,0 +1,13 @@
+{
+  "calls": 0,
+  "live_calls": 0,
+  "offline_calls": 0,
+  "tokens": {
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "total_tokens": 0
+  },
+  "token_reported_calls": 0,
+  "by_model": {},
+  "note": "token 为 0 且 token_reported_calls=0 表示模型服务未返回 usage 字段，非表示免费；offline 调用无 token。"
+}
