@@ -1,0 +1,138 @@
+{
+  "$schema_note": "可视化阶段命名的唯一权威来源（single source of truth）。前端渲染阶段名/编号/短标签/侧别必须读本文件，禁止在页面里另起名称。后端 src/pipeline.py 的 STAGES 与本文件由 tests/test_visual_contract.py 校验一致；改阶段名必须先改 pipeline.py 再同步本文件，否则测试不过。",
+  "contract_version": "1.0.0",
+  "authority": "assignment-2/src/pipeline.py :: STAGES",
+  "pipeline_name": "作业2完整阶段化流程",
+  "total_stages": 11,
+  "deprecated_names": {
+    "$note": "以下名称/编号是历史旧口径，禁止在新可视化中使用。旧文档《流程说明.md》曾是八阶段口径，已作废；样板 HTML 里的 input/deliver 等 key 也是旧的，以本契约为准。",
+    "八阶段": "已作废，现为 11 阶段（新增独立的测试/集成/输出拆分 + S9-S11 评测三段）",
+    "input": "规范名为 S1 key=intake（规格读入与校验）",
+    "deliver": "规范名为 S8 key=output（成果封存与复验）",
+    "输出成果": "规范名为「成果封存与复验」",
+    "交付": "阶段名里不要用「交付」，规范名见 S8「成果封存与复验」"
+  },
+  "side_legend": {
+    "A": "规划编排侧：规格评审、任务分解、编排器",
+    "B": "执行交付侧：智能体执行、测试、集成、封存、评测、处置、线上评测"
+  },
+  "stages": [
+    {
+      "id": "S1",
+      "key": "intake",
+      "name": "规格读入与校验",
+      "short": "规格读入",
+      "side": "A",
+      "state_file": "stages/01-intake.json",
+      "artifacts": ["input-spec.json"],
+      "display_hint": "显示规格标题、需求条数、验收标准条数"
+    },
+    {
+      "id": "S2",
+      "key": "review",
+      "name": "规格评审",
+      "short": "规格评审",
+      "side": "A",
+      "state_file": "stages/02-review.json",
+      "artifacts": ["review-report.json"],
+      "display_hint": "conclusion=go/no-go 用状态色；scores 四维雷达；findings 列表"
+    },
+    {
+      "id": "S3",
+      "key": "decompose",
+      "name": "任务分解",
+      "short": "任务分解",
+      "side": "A",
+      "state_file": "stages/03-decompose.json",
+      "artifacts": ["task-list.json"],
+      "display_hint": "任务表（角色/依赖/spec_ref/来源）+ 需求覆盖矩阵"
+    },
+    {
+      "id": "S4",
+      "key": "orchestrate",
+      "name": "编排计划（DAG/波次/关键路径）",
+      "short": "编排计划",
+      "side": "A",
+      "state_file": "stages/04-orchestrate.json",
+      "artifacts": ["orchestration-plan.json", "orchestration-plan.md"],
+      "display_hint": "DAG 连线读 dag；波次读 waves；关键路径红框读 critical_path"
+    },
+    {
+      "id": "S5",
+      "key": "execute",
+      "name": "多智能体分工执行",
+      "short": "智能体执行",
+      "side": "B",
+      "state_file": "stages/05-execute.json",
+      "artifacts": ["task-results/", "workspace/", "run-state.json"],
+      "display_hint": "按波次展示角色卡；来源看 source（llm/rule/template/human）；校验看 verify.passed"
+    },
+    {
+      "id": "S6",
+      "key": "test",
+      "name": "自动化测试（独立阶段）",
+      "short": "自动化测试",
+      "side": "B",
+      "state_file": "stages/06-test.json",
+      "artifacts": ["test-report.json"],
+      "display_hint": "checks[] 逐项显示命令/退出码；脚本可编辑重跑；functional_status 如实显示"
+    },
+    {
+      "id": "S7",
+      "key": "integrate",
+      "name": "集成各智能体产出（独立阶段）",
+      "short": "集成",
+      "side": "B",
+      "state_file": "stages/07-integrate.json",
+      "artifacts": ["integration-report.json", "final-project/"],
+      "display_hint": "copied/missing/conflicts 三组；passed 状态色"
+    },
+    {
+      "id": "S8",
+      "key": "output",
+      "name": "成果封存与复验（独立阶段）",
+      "short": "成果封存",
+      "side": "B",
+      "state_file": "stages/08-output.json",
+      "artifacts": ["delivery-report.json", "deliverables.zip", "deliverables/", "evidence/", "acceptance-matrix.json"],
+      "display_hint": "证据包 SHA 数量；验收矩阵 verdict=ready/hold；可下载 deliverables.zip"
+    },
+    {
+      "id": "S9",
+      "key": "evaluate",
+      "name": "三层评测（技术/业务/体验 + 严重错误闸门）",
+      "short": "三层评测",
+      "side": "B",
+      "state_file": "stages/09-evaluate.json",
+      "artifacts": ["evaluation-report.json", "evaluation-report.md", "evaluation-history.jsonl"],
+      "display_hint": "三层得分/权重；N/A 不画 0；严重错误一票否决优先于 gate"
+    },
+    {
+      "id": "S10",
+      "key": "remediate",
+      "name": "评测后处置（分诊/升级/复评闭环）",
+      "short": "评测后处置",
+      "side": "B",
+      "state_file": "stages/10-remediate.json",
+      "artifacts": ["remediation-report.json", "remediation-report.md"],
+      "display_hint": "timeline 分诊→升级→复评；final_action 五级阶梯；诊断层不画成流程失败"
+    },
+    {
+      "id": "S11",
+      "key": "online-eval",
+      "name": "线上评测（trace采样→评估器→归因→回归沉淀）",
+      "short": "线上评测",
+      "side": "B",
+      "state_file": "stages/11-online-eval.json",
+      "artifacts": ["online-eval-report.json", "online-eval-report.md", "trace-sample.json", "attribution-report.json", "regression/cases.jsonl"],
+      "display_hint": "flow 7 步按数组顺序联动；verdict=hold 标禁止上线；回归集空显示无需验证"
+    }
+  ],
+  "cross_cutting_reports": {
+    "$note": "不属于单一阶段、贯穿全流程的汇总报告，作为独立视图展示。",
+    "verification-report.json": "节点验证回执汇总（P0）：每阶段验没验、拿什么验；all_passed / unverified_stages / failed_stages",
+    "usage-report.json": "模型用量汇总（P3）：calls / by_model / tokens；token=0 且 token_reported_calls=0 表示服务未返回 usage，非免费",
+    "pipeline-report.json": "全流程总览：stages[] 各阶段状态 + verification 回执 + usage 汇总",
+    "events.jsonl": "事件流：公共字段 ts/run_id/seq/stage/actor/action/result/model_called/model/mode，可按 stage 过滤回放"
+  }
+}
