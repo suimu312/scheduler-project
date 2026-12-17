@@ -293,14 +293,27 @@ def business_check(project_dir: Path, spec: dict[str, Any]) -> dict[str, Any]:
             "checks": [],
         }
     if kind == "skeleton":
+        # P2：未知业务不再一律判死——改跑通用验证契约（工程层面可交付可验证）。
+        # 真实现能过通用四件套就认；显式骨架标记 / 语法错 / 入口起不来仍一票否决。
+        import general_verification  # 延迟导入，避免与 acceptance 循环依赖
+        general = general_verification.verify(project_dir, spec)
+        # 有测试套件时真跑一遍：套件失败则整体失败，与已知业务同口径。
+        suite = run_test_suite(project_dir)
+        suite_failed = suite["executed"] and suite["passed"] is False
+        passed = bool(general["passed"]) and not suite_failed
+        evidence = "规格业务未识别，按通用验证契约验收：" + general["evidence"]
+        if suite["executed"]:
+            evidence += f"；测试套件：{suite['evidence']}"
         return {
             "name": "business-acceptance",
-            "passed": False,
+            "passed": passed,
             "kind": kind,
-            "status": "功能未完成",
-            "exit_code": -1,
-            "evidence": "规格业务无法识别，离线只生成了骨架（可启动但无业务逻辑）",
-            "checks": [],
+            "status": "通用验证通过" if passed else "功能未完成",
+            "exit_code": 0 if passed else 1,
+            "evidence": evidence,
+            "checks": [general],
+            "general_verification": general,
+            "suite": suite,
         }
 
     # P0-5：真实跑一遍项目自带的测试套件，退出码/用例/原始输出作为证据。

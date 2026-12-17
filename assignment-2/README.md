@@ -316,6 +316,15 @@ Agent 评测夹在软件工程（CI/CD、单测、回归）和模型训练（ben
 - 不造假关联：验收文本没写 REQ 编号就留空，不按序号硬对齐。
 - 复现：`python src/acceptance_matrix.py --spec samples/design-specs/todo-cli-full.json --output-dir outputs/flow`；单测 `python -m unittest discover -s tests -p "test_acceptance_matrix.py"`。
 
+### 通用验证契约 `src/general_verification.py`（P2：未知业务也能验证）
+
+老师反馈的落点：`detect_kind` 认不出的业务不再一律判死，改跑与业务无关的通用验证契约（接入 `acceptance.business_check` 的 skeleton 分支）：
+
+- **四件套**：语法可编译 / 入口能启动 / 声明产物齐全 / 输出结构自洽；倡导 JSON 但不强制，避免把 todo 口径套到所有业务；
+- **一票否决**：显式骨架头、语法错、入口起不来、自带测试套件红；空目录因无可验证证据判未通过；
+- **N/A 不当失败**：规格没声明产物就不查齐全度；`detect_kind` 语义不变，机械退出码不变。
+- 复现：`python src/general_verification.py --project-dir <dir> --spec <spec.json> --output <report>`；单测 `python -m unittest discover -s tests -p "test_general_verification.py"`。
+
 
 ---
 
