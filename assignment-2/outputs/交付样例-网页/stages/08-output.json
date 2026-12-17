@@ -1,0 +1,48 @@
+{
+  "index": 8,
+  "key": "output",
+  "name": "成果封存与复验（独立阶段）",
+  "side": "B",
+  "status": "done",
+  "started_at": "2026-12-17T22:06:44+08:00",
+  "finished_at": "2026-12-17T22:06:45+08:00",
+  "duration_s": 0.891,
+  "summary": "封存 8 个文件（ZIP SHA 377f3c2b1799…），干净环境零模型调用复验通过；证据包：evidence/（14 项产物 SHA）；验收矩阵：4/6 条有真实证据",
+  "artifacts": [
+    "deliverables/",
+    "deliverables/MANIFEST.json",
+    "deliverables.zip",
+    "delivery-report.json",
+    "evidence/",
+    "acceptance-matrix.json"
+  ],
+  "decision": "approve",
+  "attempts": 1,
+  "mode": "offline",
+  "verification": {
+    "status": "verified",
+    "checker": "s8.delivery / deliver+export_evidence+acceptance_matrix",
+    "version": "a2-v1",
+    "inputs": {
+      "final-project/": "f1154e3eae3791cc51b83101d5df5ad4e7d2b6c0fad3f86a02badf378647bfac",
+      "test-report.json": "fff21cbc92239f5823c6ebea9261e3df0234f6d389fbbe0b1a5f37b75fe11b74",
+      "integration-report.json": "70d23b6cfa38b396b33860a80d8de89ed88065a85d8859441b2a779716d75efe",
+      "delivery-report.json": "0964d23671388d2afedc398f8eb8e34873f0f8c3cb752f182ff3b5617d4feb21",
+      "task-list.json": "34a44fd0804a65438160ee4ef5ce28a81f7560ddb8a5d9281c20e8ff71b1acb7"
+    },
+    "outputs": {
+      "delivery-report.json": "0964d23671388d2afedc398f8eb8e34873f0f8c3cb752f182ff3b5617d4feb21",
+      "acceptance-matrix.json": "6cb50caf0e59d80f8b07073c3aa8bbe1bf8b06750b1b35233d6bc933be840c43",
+      "evidence/": "3a6f719a0e4ba5412771fa31c27d202a9c30bc1485d6102338a75cfeb32aec80"
+    },
+    "passed": true,
+    "evidence": [
+      "delivery-report.json",
+      "acceptance-matrix.json",
+      "evidence/evidence-report.json"
+    ],
+    "detail": "封存 8 个文件（ZIP SHA 377f3c2b1799…），干净环境零模型调用复验通过；证据包 14 项 SHA；验收矩阵判定 hold",
+    "model_calls": 0,
+    "verified_at": "2026-12-17T22:06:45+08:00"
+  }
+}

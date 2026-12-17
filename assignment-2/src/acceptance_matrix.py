@@ -276,7 +276,7 @@ def matrix_receipt(matrix: dict[str, Any], output_dir: str | Path) -> dict[str, 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="P1：验收标准 → 可执行断言矩阵")
-    parser.add_argument("--spec", default="samples/design-specs/todo-cli-full.json")
+    parser.add_argument("--spec", default="samples/design-specs/todo-web.json")
     parser.add_argument("--output-dir", default="outputs/flow")
     args = parser.parse_args(argv)
     spec_path = Path(args.spec)

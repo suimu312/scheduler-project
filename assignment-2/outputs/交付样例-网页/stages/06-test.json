@@ -1,0 +1,35 @@
+{
+  "index": 6,
+  "key": "test",
+  "name": "自动化测试（独立阶段）",
+  "side": "B",
+  "status": "done",
+  "started_at": "2026-12-17T22:06:43+08:00",
+  "finished_at": "2026-12-17T22:06:44+08:00",
+  "duration_s": 1.632,
+  "summary": "4 项检查全部通过（业务验收：功能已完成）",
+  "artifacts": [
+    "test-report.json"
+  ],
+  "decision": "approve",
+  "attempts": 1,
+  "mode": "offline",
+  "verification": {
+    "status": "verified",
+    "checker": "s6.tester / test_project",
+    "version": "a2-v1",
+    "inputs": {
+      "workspace/": "f1154e3eae3791cc51b83101d5df5ad4e7d2b6c0fad3f86a02badf378647bfac"
+    },
+    "outputs": {
+      "test-report.json": "fff21cbc92239f5823c6ebea9261e3df0234f6d389fbbe0b1a5f37b75fe11b74"
+    },
+    "passed": true,
+    "evidence": [
+      "test-report.json"
+    ],
+    "detail": "4 项检查全部通过（业务验收：功能已完成）",
+    "model_calls": 0,
+    "verified_at": "2026-12-17T22:06:44+08:00"
+  }
+}

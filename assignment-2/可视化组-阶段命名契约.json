@@ -3,6 +3,13 @@
   "contract_version": "1.0.0",
   "authority": "assignment-2/src/pipeline.py :: STAGES",
   "pipeline_name": "作业2完整阶段化流程",
+  "default_product": {
+    "$note": "默认交付物是可在浏览器打开的静态网页，不是命令行工具。CLI 仅在显式 --spec 指定命令行规格时出现，前端不应预设产物是 .py 脚本。",
+    "kind": "web",
+    "entry": "final-project/index.html",
+    "assets": ["styles.css", "app.js"],
+    "reference_run": "outputs/交付样例-网页/"
+  },
   "total_stages": 11,
   "deprecated_names": {
     "$note": "以下名称/编号是历史旧口径，禁止在新可视化中使用。旧文档《流程说明.md》曾是八阶段口径，已作废；样板 HTML 里的 input/deliver 等 key 也是旧的，以本契约为准。",

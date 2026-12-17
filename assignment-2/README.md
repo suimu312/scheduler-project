@@ -87,8 +87,9 @@ python assignment-2/visual/server.py --port 8765
 
 ## 独立性要求（演示重点）
 
-- **不依赖作业 1**：`samples/design-specs/todo-cli.json` 是一份完整成品规格，从评审一路跑到最终项目；
-- **换规格也能跑**：`wordcount-cli.json` 是另一份不同领域的规格，同一入口、同一套代码跑到底；
+- **默认产物是网页**：不传 `--spec` 时按 `todo-web.json` 跑，交付可在浏览器打开的静态站点（`index.html` + `styles.css` + `app.js`）；`reading-web.json` 是第二份网页样例；
+- **不依赖作业 1**：`samples/design-specs/todo-web.json` 是一份完整成品规格，从评审一路跑到最终网页；
+- **CLI 是显式可选能力**：`todo-cli.json` / `wordcount-cli.json` 仅在显式 `--spec` 时验证命令行产物，不是默认交付物；同一入口、同一套代码跑到底；
 - **也能接作业 1**：`--spec assignment-1/outputs/design-spec.json`，只是输入路径不同，没有第二条代码路径；
 - 组间只读契约文件，不读对方源码。
 
@@ -314,7 +315,7 @@ Agent 评测夹在软件工程（CI/CD、单测、回归）和模型训练（ben
 - **动态绑定**（S8 封存后）：每条断言按类型找 `test-report.json` / `delivery-report.json` 里的真实 check（含嵌套 CLI 探针），记录命令、退出码、通过状态；无证据标 `unverifiable` 不当通过；
 - **`acceptance-matrix.json`**：验收断言表 + 需求覆盖表（用任务真实执行状态判定），`verdict=hold` 表示有失败/无证据断言或需求未全验证；不放宽机械退出码；
 - 不造假关联：验收文本没写 REQ 编号就留空，不按序号硬对齐。
-- 复现：`python src/acceptance_matrix.py --spec samples/design-specs/todo-cli-full.json --output-dir outputs/flow`；单测 `python -m unittest discover -s tests -p "test_acceptance_matrix.py"`。
+- 复现：`python src/acceptance_matrix.py --spec samples/design-specs/todo-web.json --output-dir outputs/flow`；单测 `python -m unittest discover -s tests -p "test_acceptance_matrix.py"`。
 
 ### 通用验证契约 `src/general_verification.py`（P2：未知业务也能验证）
 

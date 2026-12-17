@@ -35,7 +35,8 @@ ROLE_PRIORITY: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("test-engineer", ("测试", "验收", "test", "pytest", "unittest"), "test_impl.py"),
     ("reviewer", ("说明文档", "使用说明", "评审", "readme"), "README.md"),
     ("delivery", ("交付", "输出清单", "复验", "部署", "delivery"), "DELIVERY.md"),
-    ("coder", ("实现", "编码", "核心", "todo"), "todo.py"),
+    # 默认产物是网页：需求文本没写产物名时兜底给 index.html，不再硬塞命令行脚本。
+    ("coder", ("实现", "编码", "核心", "页面", "网页", "前端", "todo"), "index.html"),
 )
 
 
@@ -47,7 +48,7 @@ def _spec_ref(text: str, spec_id: str, index: int) -> str:
 def _infer_task(raw: Any, spec_id: str, index: int) -> TaskEnvelope:
     text = raw if isinstance(raw, str) else str(raw)
     lowered = text.lower()
-    role, output = "coder", "todo.py"
+    role, output = "coder", "index.html"
     for candidate, keywords, filename in ROLE_PRIORITY:
         if any(word in lowered for word in keywords):
             role, output = candidate, filename

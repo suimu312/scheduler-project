@@ -1,0 +1,217 @@
+{
+  "generated_at": "2026-12-17T22:06:48+08:00",
+  "run_id": "20261217-220643-A2-WEB-TODO",
+  "status": "done",
+  "mode": "offline",
+  "conclusion": {
+    "run_passed": true,
+    "integration_passed": true,
+    "test_passed": true,
+    "delivery_passed": true,
+    "functional_status": "功能已完成",
+    "evaluation_grade": "excellent",
+    "evaluation_north_star": 1.0,
+    "severe_error_count": 0
+  },
+  "source_distribution": {
+    "template": 6,
+    "rule": 2
+  },
+  "model_called_tasks": 0,
+  "artifacts": [
+    {
+      "path": "input-spec.json",
+      "bytes": 8913,
+      "sha256": "42f16d15fce960d7ce254f78f4bba9630ade3b98731c44aa6a10a5e778ef2e11"
+    },
+    {
+      "path": "review-report.json",
+      "bytes": 1396,
+      "sha256": "74a5eeee6807fb21f25f955857ebe0f9739c62423796f1ea0c711a9f7b1fae3c"
+    },
+    {
+      "path": "task-list.json",
+      "bytes": 5359,
+      "sha256": "34a44fd0804a65438160ee4ef5ce28a81f7560ddb8a5d9281c20e8ff71b1acb7"
+    },
+    {
+      "path": "orchestration-plan.json",
+      "bytes": 9380,
+      "sha256": "103249e23baaf8f10580859c4cb4341bfe5ede1ccc1bef1c914b749a11e7f646"
+    },
+    {
+      "path": "run-state.json",
+      "bytes": 8594,
+      "sha256": "1901b49b6efa22b49bec9ed4eb17aa5ed0db013286f6dd52e55c3c2c8ef44a8f"
+    },
+    {
+      "path": "integration-report.json",
+      "bytes": 2475,
+      "sha256": "70d23b6cfa38b396b33860a80d8de89ed88065a85d8859441b2a779716d75efe"
+    },
+    {
+      "path": "test-report.json",
+      "bytes": 7358,
+      "sha256": "fff21cbc92239f5823c6ebea9261e3df0234f6d389fbbe0b1a5f37b75fe11b74"
+    },
+    {
+      "path": "acceptance-matrix.json",
+      "bytes": 5915,
+      "sha256": "6cb50caf0e59d80f8b07073c3aa8bbe1bf8b06750b1b35233d6bc933be840c43"
+    },
+    {
+      "path": "evaluation-report.json",
+      "bytes": 11292,
+      "sha256": "5a697e56dc4272dbbdb66a59c253c3625807b9d964488b2bcd87db751a733691"
+    },
+    {
+      "path": "remediation-report.json",
+      "bytes": 1714,
+      "sha256": "fc107219ce34ca5628e684c5808a4423f7292919b6b44bc7f450ecf6d30e6bdc"
+    },
+    {
+      "path": "trace-sample.json",
+      "bytes": 58365,
+      "sha256": "d609311c168c2ca90763d3eed188bfd4df1b7318a2ee78811af5d42f30a91a63"
+    },
+    {
+      "path": "attribution-report.json",
+      "bytes": 111,
+      "sha256": "0fd5213c54ff3706484f7de2740d31032348b17eb02aeae0c50e230281a69e10"
+    },
+    {
+      "path": "online-eval-report.json",
+      "bytes": 2036,
+      "sha256": "2be7241470b72165faeb66fbd1d669cd8563dc880936c6fb6051c3feb68f4a71"
+    },
+    {
+      "path": "events.jsonl",
+      "bytes": 21824,
+      "sha256": "ae47e5dbfc0bcdb44723fbf2379dd470ba5e47ba4c2818a6bc8ae6b4f162eed8"
+    }
+  ],
+  "task_result_hashes": [
+    {
+      "path": "task-results/A1.json",
+      "sha256": "57f24bfbb6d042d50774d0265c0216df87b3d0e89fe4c29654d18cb71d5aa1fa"
+    },
+    {
+      "path": "task-results/A2.json",
+      "sha256": "81c0810b8ad148f80a658f1aa9be406804d16a08333960568f2687d451dd7491"
+    },
+    {
+      "path": "task-results/A3.json",
+      "sha256": "fc1ea0d0ebb9e0a430255eb57994a1efc2c9a6db4d2b86d85b9a4fc9d06520de"
+    },
+    {
+      "path": "task-results/A4.json",
+      "sha256": "93fcd1e62d72728b483c483b404bdfa17013009835b20ad3301d7ce9f5cfe4a8"
+    },
+    {
+      "path": "task-results/A5.json",
+      "sha256": "a2ea2ea046613ca302f6088611a550099b18408fb5e321ec63eb84d8da637065"
+    },
+    {
+      "path": "task-results/A6.json",
+      "sha256": "d61ad301892b509a8e26da907b13ea89ea70f8fa0503f16fc47cc20a5fad7367"
+    },
+    {
+      "path": "task-results/A7.json",
+      "sha256": "147f353c567d3d1a4836084e63743cd5a59a3fcc3e2ccceaa2740365f7c97549"
+    },
+    {
+      "path": "task-results/A8.json",
+      "sha256": "9379bd321704b60d9ee28e370f18b511566afff05270cd59fe4486befa30990b"
+    }
+  ],
+  "task_sources": [
+    {
+      "task_id": "A1",
+      "source": "template",
+      "source_detail": "",
+      "functional_status": "unknown",
+      "model": null,
+      "status": "done"
+    },
+    {
+      "task_id": "A2",
+      "source": "template",
+      "source_detail": "",
+      "functional_status": "unknown",
+      "model": null,
+      "status": "done"
+    },
+    {
+      "task_id": "A3",
+      "source": "template",
+      "source_detail": "",
+      "functional_status": "unknown",
+      "model": null,
+      "status": "done"
+    },
+    {
+      "task_id": "A4",
+      "source": "template",
+      "source_detail": "",
+      "functional_status": "unknown",
+      "model": null,
+      "status": "done"
+    },
+    {
+      "task_id": "A5",
+      "source": "template",
+      "source_detail": "",
+      "functional_status": "unknown",
+      "model": null,
+      "status": "done"
+    },
+    {
+      "task_id": "A6",
+      "source": "rule",
+      "source_detail": "",
+      "functional_status": "implemented",
+      "model": null,
+      "status": "done"
+    },
+    {
+      "task_id": "A7",
+      "source": "rule",
+      "source_detail": "",
+      "functional_status": "implemented",
+      "model": null,
+      "status": "done"
+    },
+    {
+      "task_id": "A8",
+      "source": "template",
+      "source_detail": "",
+      "functional_status": "unknown",
+      "model": null,
+      "status": "done"
+    }
+  ],
+  "copied_files": [
+    "input-spec.json",
+    "review-report.json",
+    "task-list.json",
+    "orchestration-plan.json",
+    "run-state.json",
+    "integration-report.json",
+    "test-report.json",
+    "acceptance-matrix.json",
+    "evaluation-report.json",
+    "remediation-report.json",
+    "trace-sample.json",
+    "attribution-report.json",
+    "online-eval-report.json",
+    "events.jsonl"
+  ],
+  "evidence_files": [
+    "evidence-report.json",
+    "events.jsonl",
+    "task-sources.json",
+    "test-output.json",
+    "evaluation-report.json"
+  ],
+  "note": "证据包为只读副本；SHA256 可用于核对产物是否被改动。缺文件在 artifacts 中标记 missing。"
+}

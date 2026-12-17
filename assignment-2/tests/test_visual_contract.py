@@ -74,6 +74,13 @@ class VisualContractTest(unittest.TestCase):
         self.assertEqual(sides[:4], ["A"] * 4, "S1–S4 为规划侧")
         self.assertEqual(sides[4:], ["B"] * 7, "S5–S11 为执行侧")
 
+    def test_default_product_is_web(self) -> None:
+        prod = self.contract["default_product"]
+        self.assertEqual(prod["kind"], "web", "默认产物必须是网页")
+        self.assertEqual(prod["entry"], "final-project/index.html")
+        self.assertIn("styles.css", prod["assets"])
+        self.assertIn("app.js", prod["assets"])
+
     def test_cross_cutting_reports_declared(self) -> None:
         cross = self.contract["cross_cutting_reports"]
         for name in ("verification-report.json", "usage-report.json",

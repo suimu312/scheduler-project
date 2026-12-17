@@ -1,0 +1,9 @@
+{
+  "version": "v1",
+  "path": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\交付样例-网页\\regression\\cases.jsonl",
+  "total_before": 0,
+  "added": 0,
+  "total_after": 0,
+  "duplicate_skipped": 0,
+  "summary": "回归集 cases.jsonl：新增 0 条，去重跳过 0 条，累计 0 条"
+}

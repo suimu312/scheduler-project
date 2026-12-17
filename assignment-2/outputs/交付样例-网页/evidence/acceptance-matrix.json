@@ -1,0 +1,209 @@
+{
+  "generated_at": "2026-12-17T22:06:45+08:00",
+  "spec_id": "A2-WEB-TODO",
+  "verdict": "hold",
+  "assertions": [
+    {
+      "id": "AC-1",
+      "text": "浏览器打开 index.html 能看到可交互的待办清单",
+      "req_ref": "",
+      "kind": "unverifiable",
+      "status": "unverifiable",
+      "evidence": {
+        "status": "unverifiable",
+        "source": null,
+        "check": null,
+        "cmd": "",
+        "exit_code": null,
+        "stdout": "",
+        "evidence": ""
+      }
+    },
+    {
+      "id": "AC-2",
+      "text": "通过 HTTP 服务访问首页时，首页与 CSS/JS 资源均返回 200",
+      "req_ref": "",
+      "kind": "output-match",
+      "status": "passed",
+      "evidence": {
+        "status": "passed",
+        "source": "test-report.json",
+        "check": "business-acceptance",
+        "cmd": "",
+        "exit_code": 0,
+        "stdout": "",
+        "evidence": "首页 HTTP 200，含 HTML 文档结构=True；交互标记 交互表单=有, 任务容器=有, 脚本引用=有, 设计系统=有, 明暗主题=有, 看板三视图=有, 持久化与快捷键=有, 线性图标库=有, 衬线与质感=有；静态资源 2 个，全部可访问=True；测试套件：测试文件 1 个：test_web.py；unittest discover 退出码 0，用例 6 个，通过 6 个"
+      }
+    },
+    {
+      "id": "AC-3",
+      "text": "添加、勾选完成、删除后刷新页面数据仍在",
+      "req_ref": "",
+      "kind": "unverifiable",
+      "status": "unverifiable",
+      "evidence": {
+        "status": "unverifiable",
+        "source": null,
+        "check": null,
+        "cmd": "",
+        "exit_code": null,
+        "stdout": "",
+        "evidence": ""
+      }
+    },
+    {
+      "id": "AC-4",
+      "text": "python -m unittest discover 全部通过",
+      "req_ref": "",
+      "kind": "unit-test",
+      "status": "passed",
+      "evidence": {
+        "status": "passed",
+        "source": "test-report.json",
+        "check": "unit-test",
+        "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py",
+        "exit_code": 0,
+        "stdout": "",
+        "evidence": ""
+      }
+    },
+    {
+      "id": "AC-5",
+      "text": "复制到干净目录后网页仍可访问",
+      "req_ref": "",
+      "kind": "file-artifact",
+      "status": "passed",
+      "evidence": {
+        "status": "passed",
+        "source": "test-report.json",
+        "check": "business-acceptance",
+        "cmd": "",
+        "exit_code": 0,
+        "stdout": "",
+        "evidence": "首页 HTTP 200，含 HTML 文档结构=True；交互标记 交互表单=有, 任务容器=有, 脚本引用=有, 设计系统=有, 明暗主题=有, 看板三视图=有, 持久化与快捷键=有, 线性图标库=有, 衬线与质感=有；静态资源 2 个，全部可访问=True；测试套件：测试文件 1 个：test_web.py；unittest discover 退出码 0，用例 6 个，通过 6 个"
+      }
+    },
+    {
+      "id": "AC-6",
+      "text": "每一阶段都有独立状态文件与人工决策记录",
+      "req_ref": "",
+      "kind": "file-artifact",
+      "status": "passed",
+      "evidence": {
+        "status": "passed",
+        "source": "test-report.json",
+        "check": "business-acceptance",
+        "cmd": "",
+        "exit_code": 0,
+        "stdout": "",
+        "evidence": "首页 HTTP 200，含 HTML 文档结构=True；交互标记 交互表单=有, 任务容器=有, 脚本引用=有, 设计系统=有, 明暗主题=有, 看板三视图=有, 持久化与快捷键=有, 线性图标库=有, 衬线与质感=有；静态资源 2 个，全部可访问=True；测试套件：测试文件 1 个：test_web.py；unittest discover 退出码 0，用例 6 个，通过 6 个"
+      }
+    }
+  ],
+  "requirements": [
+    {
+      "req_ref": "REQ-1",
+      "tasks": [
+        "A1"
+      ],
+      "task_status": {
+        "A1": "done"
+      },
+      "assertions": [],
+      "verified": true
+    },
+    {
+      "req_ref": "REQ-2",
+      "tasks": [
+        "A2"
+      ],
+      "task_status": {
+        "A2": "done"
+      },
+      "assertions": [],
+      "verified": true
+    },
+    {
+      "req_ref": "REQ-3",
+      "tasks": [
+        "A3"
+      ],
+      "task_status": {
+        "A3": "done"
+      },
+      "assertions": [],
+      "verified": true
+    },
+    {
+      "req_ref": "REQ-4",
+      "tasks": [
+        "A4"
+      ],
+      "task_status": {
+        "A4": "done"
+      },
+      "assertions": [],
+      "verified": true
+    },
+    {
+      "req_ref": "REQ-5",
+      "tasks": [
+        "A5"
+      ],
+      "task_status": {
+        "A5": "done"
+      },
+      "assertions": [],
+      "verified": true
+    },
+    {
+      "req_ref": "REQ-6",
+      "tasks": [
+        "A6"
+      ],
+      "task_status": {
+        "A6": "done"
+      },
+      "assertions": [],
+      "verified": true
+    },
+    {
+      "req_ref": "REQ-7",
+      "tasks": [
+        "A7"
+      ],
+      "task_status": {
+        "A7": "done"
+      },
+      "assertions": [],
+      "verified": true
+    },
+    {
+      "req_ref": "REQ-8",
+      "tasks": [
+        "A8"
+      ],
+      "task_status": {
+        "A8": "done"
+      },
+      "assertions": [],
+      "verified": true
+    }
+  ],
+  "coverage": {
+    "acceptance_total": 6,
+    "passed": 4,
+    "failed": 0,
+    "unverifiable": 2,
+    "acceptance_ratio": 0.667,
+    "requirements_total": 8,
+    "requirements_verified": 8,
+    "requirement_ratio": 1.0
+  },
+  "evidence_sources": [
+    "test-report.json",
+    "delivery-report.json",
+    "task-list.json"
+  ],
+  "summary": "6 条验收标准：4 有真实证据通过 / 0 运行失败 / 2 无可绑定证据；需求验证 8/8；判定 hold"
+}

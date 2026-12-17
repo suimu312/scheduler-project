@@ -67,7 +67,9 @@ from agents.registry import dispatch, registered_roles  # noqa: E402
 import decompose_extended as de  # noqa: E402
 from decompose_extended import decompose_extended  # noqa: E402
 
-DEFAULT_SPEC = HERE.parent / "samples" / "design-specs" / "todo-cli-full.json"
+# 默认产物是网页：不传 --spec 时应交付可在浏览器打开的静态站点，而非命令行工具。
+# CLI 规格（todo-cli-full.json / wordcount-cli.json）仍保留，供显式 --spec 时验证 CLI 能力。
+DEFAULT_SPEC = HERE.parent / "samples" / "design-specs" / "todo-web.json"
 DEFAULT_OUTPUT = HERE.parent / "outputs" / "flow"
 
 

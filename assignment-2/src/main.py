@@ -50,7 +50,8 @@ from evidence import export_evidence  # noqa: E402
 from evaluation import evaluate_run, write_evaluation_report  # noqa: E402
 from remediation import triage, write_remediation_report  # noqa: E402
 
-DEFAULT_SPEC = HERE.parent / "samples" / "design-specs" / "todo-cli.json"
+# 默认交付网页产物（todo-web.json）；CLI 规格仅在显式 --spec 时使用。
+DEFAULT_SPEC = HERE.parent / "samples" / "design-specs" / "todo-web.json"
 DEFAULT_OUTPUT = HERE.parent / "outputs"
 
 # --fresh 只清本次运行的产物，不动同级的其它 run 目录（演示证据要留着）

@@ -47,16 +47,21 @@ def _run(cmd: list[str], cwd: Path, timeout: int = 120) -> dict[str, Any]:
 
 
 def detect_entry(project_dir: Path) -> str:
-    """按优先级探测可运行的 CLI 入口：todo.py → wordcount.py → 第一个非测试脚本。"""
+    """探测运行入口：网页优先（index.html），其次 CLI 脚本，最后第一个非测试脚本。
+
+    注意：deliver() 已先用 is_web 处理网页；本函数仅在非网页产物时调用。
+    """
     project_dir = Path(project_dir)
-    for name in ("todo.py", "wordcount.py", "main.py", "app.py", "cli.py"):
+    if (project_dir / "index.html").is_file():
+        return "index.html"
+    for name in ("wordcount.py", "main.py", "app.py", "cli.py", "todo.py"):
         if (project_dir / name).is_file():
             return name
     candidates = sorted(
         path.name for path in project_dir.glob("*.py")
         if not path.name.lower().startswith("test_")
     )
-    return candidates[0] if candidates else "todo.py"
+    return candidates[0] if candidates else "index.html"
 
 
 def deliver(
