@@ -48,6 +48,7 @@ from tester import test_project  # noqa: E402
 from delivery import deliver  # noqa: E402
 from evidence import export_evidence  # noqa: E402
 from evaluation import evaluate_run, write_evaluation_report  # noqa: E402
+from remediation import triage, write_remediation_report  # noqa: E402
 
 DEFAULT_SPEC = HERE.parent / "samples" / "design-specs" / "todo-cli.json"
 DEFAULT_OUTPUT = HERE.parent / "outputs"
@@ -339,6 +340,16 @@ def _execute_and_deliver(
         f"严重错误 {evaluation['severe_errors']['count']}",
         mode=exec_mode,
     )
+    # 评测后处置：一键入口产出处置计划（分诊 + 升级链），完整重跑闭环在 pipeline.py S10。
+    disposition = triage(evaluation)
+    from remediation import run_remediation as _run_remediation  # 局部导入避免循环
+    remediation_report = _run_remediation(evaluation)
+    remediation_paths = write_remediation_report(remediation_report, output_dir)
+    event_log.emit(
+        "remediation", "operator", "评测后处置分诊",
+        f"{disposition['action']}（{disposition['action_label']}）：{disposition['reason']}",
+        mode=exec_mode,
+    )
     evidence_report = export_evidence(output_dir)
     event_log.emit(
         "evidence", "operator", "导出运行证据包",
@@ -351,6 +362,8 @@ def _execute_and_deliver(
     print(f"      封存：{delivery_report['summary']}")
     print(f"      评测：北极星 {evaluation['north_star']['value']}（{evaluation['north_star']['grade']}），"
           f"严重错误 {evaluation['severe_errors']['count']}")
+    print(f"      处置：{disposition['action']}（{disposition['action_label']}）→ "
+          f"{remediation_report['verdict']}（{remediation_paths['md'].name}）")
     print(f"      证据：evidence/（{len(evidence_report['artifacts'])} 项产物 SHA）")
     print(f"[完成] 最终成果：{output_dir / 'final-project'}")
     print(f"[完成] 事件流：{output_dir / 'events.jsonl'}")

@@ -164,6 +164,41 @@
     border:1px solid var(--stroke);padding:9px 12px;border-radius:10px;line-height:1.6}
   .trigger b{color:var(--v1)}
 
+  /* 评测后处置 */
+  .rem-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 14px}
+  .rem-verdict{padding:7px 15px;border-radius:99px;font-size:12px;font-weight:700;color:#fff;
+    background:linear-gradient(120deg,var(--v1),var(--v2))}
+  .rem-verdict.bad{background:linear-gradient(120deg,#e2566b,#f0829a)}
+  .rem-verdict.ok{background:linear-gradient(120deg,#2fa98c,#37c6c9)}
+  .rem-triage{font-size:12px;color:var(--ink-soft)}
+  .rem-triage b{color:var(--v1)}
+  .ladder{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;margin:4px 0 14px}
+  .lad-step{flex:1;min-width:132px;border:1px solid var(--stroke);border-radius:var(--r-sm);
+    background:var(--glass-2);padding:10px 12px;position:relative;transition:.2s}
+  .lad-step.on{background:linear-gradient(135deg,rgba(124,108,240,.16),rgba(55,198,201,.12));
+    border-color:rgba(124,108,240,.45);box-shadow:var(--shadow-sm)}
+  .lad-step.past{opacity:.5}
+  .lad-step .lad-n{font-size:10px;color:var(--ink-faint);letter-spacing:.1em}
+  .lad-step .lad-t{font-size:13px;font-weight:700;margin:3px 0;color:var(--ink)}
+  .lad-step.on .lad-t{color:var(--v1)}
+  .lad-step .lad-d{font-size:10px;color:var(--ink-faint);line-height:1.5}
+  .lad-step .lad-b{font-size:10px;color:var(--v2);margin-top:5px}
+  .lad-arrow{align-self:center;color:var(--ink-faint);font-size:15px}
+  .rem-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .rem-box{border:1px solid var(--stroke);border-radius:var(--r-sm);background:var(--glass-2);padding:12px 14px}
+  .rem-box h4{font-size:12px;margin:0 0 8px;color:var(--v1);letter-spacing:.02em}
+  .route-row{display:flex;justify-content:space-between;gap:8px;font-size:11px;padding:4px 0;
+    border-bottom:1px dashed rgba(124,108,240,.12)}
+  .route-row:last-child{border-bottom:none}
+  .route-row code{font-size:10px;color:var(--ink)}
+  .route-row em{font-style:normal;font-size:10px;font-weight:700;padding:1px 8px;border-radius:99px;color:#fff}
+  .tag-rerun{background:var(--v2)}.tag-regenerate{background:var(--v1)}
+  .tag-human_review{background:var(--v4)}.tag-block{background:var(--bad)}.tag-accept{background:var(--ok)}
+  .rem-note{font-size:11px;color:var(--ink-soft);line-height:1.7}
+  .rem-note b{color:var(--v1)}
+  .impulse{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .impulse span{font-size:10px;padding:3px 9px;border-radius:99px;background:rgba(124,108,240,.1);color:var(--v1)}
+
   .foot{text-align:center;font-size:11px;color:var(--ink-faint);margin-top:28px;line-height:1.8}
   .foot code{background:rgba(124,108,240,.08);padding:2px 6px;border-radius:5px;color:var(--v1)}
   @media(max-width:900px){
@@ -238,9 +273,31 @@
     <div class="trigger" id="trigger"></div>
   </div>
 
+  <div class="panel" style="margin-top:18px">
+    <div class="kicker">After Evaluation · 评测后处置闭环</div>
+    <h2>评测不通过之后怎么办：分诊 → 升级 → 复评</h2>
+    <p class="sub">评测只说「好不好」，这里决定「不好之后怎么办」。不是笼统重跑一遍，也不是一刀切转人工——按错误类型分诊，逐级升级，每轮重新评测判是否改善。</p>
+    <div class="rem-head">
+      <span class="rem-verdict" id="remVerdict">—</span>
+      <span class="rem-triage" id="remTriage"></span>
+    </div>
+    <div class="ladder" id="ladder"></div>
+    <div class="rem-grid">
+      <div class="rem-box">
+        <h4>分诊表：错误类型 → 处置手段（节选）</h4>
+        <div id="routeTable"></div>
+      </div>
+      <div class="rem-box">
+        <h4>本场景推演</h4>
+        <div class="rem-note" id="remNote"></div>
+        <div class="impulse" id="remImpulse"></div>
+      </div>
+    </div>
+  </div>
+
   <div class="foot">
     真实数据来源：<code>outputs/eval-demo/evaluation-report.json</code>（离线流水线实跑，北极星 1.0 / 严重错误 0）<br>
-    本页内嵌与 <code>src/evaluation.py</code> 同口径的确定性引擎，场景切换实时重算；零依赖、双击即开。
+    本页内嵌与 <code>src/evaluation.py</code> / <code>src/remediation.py</code> 同口径的确定性引擎，场景切换实时重算；零依赖、双击即开。
   </div>
 </div>
 
@@ -273,6 +330,68 @@ const METRIC_NAMES = {
   task_completion_rate:"任务完成率",artifact_completeness:"产物齐全度",automation_rate:"自动化率",rework_inverse:"无返工率",
   output_usability:"产出可用率",first_pass_rate:"首轮通过率",
 };
+/* 与 src/remediation.py 同口径的处置引擎（演示版） */
+const SEVERE_ROUTE = {
+  TEST_SUITE_FAILED:"rerun", UNIT_TEST_FAILED:"rerun", CLEAN_ENV_FAILED:"rerun", DELIVERY_FAILED:"rerun", RUN_INCOMPLETE:"rerun",
+  UNIT_TEST_CASE_FAILED:"regenerate", INTERFACE_MISMATCH:"regenerate", MODULE_TEST_MISMATCH:"regenerate",
+  FUNCTIONAL_INCOMPLETE:"regenerate", BUSINESS_INCOMPLETE:"regenerate", ARTIFACT_MISSING:"regenerate",
+  CORE_FILE_MISSING:"regenerate", INTEGRATION_FAILED:"regenerate", REVIEW_NO_GO:"human_review",
+};
+const ACTION_W = {rerun:1,regenerate:2,human_review:3,block:4};
+const LADDER = [
+  {k:"rerun",t:"原样重跑",d:"执行/环境/交付类偶发失败：不动产物，重跑测试→集成→交付再复评",b:"预算 2 次"},
+  {k:"regenerate",t:"回喂重生",d:"内容/产物质量类：错误原文回喂，重派智能体重新生成",b:"预算 1 次"},
+  {k:"human_review",t:"人工审核",d:"需求/规格类或主观低分：转人工门裁决，机器不自行放行",b:"人工门"},
+  {k:"block",t:"终止",d:"预算耗尽仍不达标：输出诊断包收口",b:"兜底"},
+];
+const ROUTE_SHOW = ["TEST_SUITE_FAILED","CLEAN_ENV_FAILED","BUSINESS_INCOMPLETE","ARTIFACT_MISSING","CORE_FILE_MISSING","INTERFACE_MISMATCH","REVIEW_NO_GO"];
+function triage(d){
+  const codes=d.m.severe.map(x=>x.tag);
+  if(codes.length){
+    const mapped=codes.map(c=>SEVERE_ROUTE[c]||"regenerate");
+    const action=mapped.reduce((a,b)=>ACTION_W[b]>ACTION_W[a]?b:a,"rerun");
+    return {action,reason:`命中 ${codes.length} 项严重错误，取最重处置`,codes,mapped};
+  }
+  if(d.gate&&(d.grade==="pass"||d.grade==="excellent"))
+    return {action:"accept",reason:`闸门通过、档位 ${d.grade}，直接放行`,codes:[],mapped:[]};
+  if(d.grade==="fail"||d.grade==="pass-with-risks"){
+    const entries=Object.keys(d.layers).filter(k=>d.layers[k]!==null).map(k=>[k,d.layers[k]]).sort((a,b)=>a[1]-b[1]);
+    const low=entries[0];
+    const action=low&&low[0]==="technical"?"rerun":"human_review";
+    return {action,reason:`无严重错误但档位 ${d.grade}，最低维度 ${low?low[0]:"—"}=${low?low[1]:"—"}`,codes:[],mapped:[]};
+  }
+  return {action:"human_review",reason:"数据不足，空值不当成功，转人工",codes:[],mapped:[]};
+}
+function renderRemediation(s,d){
+  const t=triage(d);
+  const v=document.getElementById("remVerdict");
+  v.textContent=(t.action==="accept"?"放行交付":"启动处置")+" → "+({rerun:"原样重跑",regenerate:"回喂重生",human_review:"人工审核",block:"终止",accept:"放行"}[t.action]);
+  v.className="rem-verdict"+(t.action==="accept"?" ok":t.action==="block"?" bad":"");
+  document.getElementById("remTriage").innerHTML=`<b>${t.action}</b> · ${t.reason}`;
+
+  const activeIdx=t.action==="accept"?-1:LADDER.findIndex(x=>x.k===t.action);
+  document.getElementById("ladder").innerHTML=LADDER.map((x,i)=>{
+    const cls=i===activeIdx?" on":(activeIdx>=0&&i<activeIdx?" past":"");
+    return (i?'<span class="lad-arrow">→</span>':'')+
+      `<div class="lad-step${cls}"><div class="lad-n">STEP ${i+1}</div><div class="lad-t">${x.t}</div><div class="lad-d">${x.d}</div><div class="lad-b">${x.b}</div></div>`;
+  }).join("");
+
+  document.getElementById("routeTable").innerHTML=ROUTE_SHOW.map(c=>
+    `<div class="route-row"><code>${c}</code><em class="tag-${SEVERE_ROUTE[c]}">${({rerun:"重跑",regenerate:"重生",human_review:"人工"}[SEVERE_ROUTE[c]])}</em></div>`
+  ).join("");
+
+  let note="";
+  if(t.action==="accept"){
+    note="本场景闸门通过、三层达标，处置闭环判定 <b>accepted</b>，0 轮直接交付——不做多余重跑。";
+  }else if(t.action==="human_review"){
+    note="命中需求/规格类错误（REVIEW_NO_GO）或主观低分，机器无权自行放行 → 转 <b>人工审核门</b> approve/reject；approve 才放行，reject 升级到终止。";
+  }else{
+    const seq=[]; for(let i=activeIdx;i<LADDER.length;i++) seq.push(LADDER[i].t);
+    note=`执行 <b>${LADDER[activeIdx].t}</b> 后重新评测：若严重错误数↓ / 档位↑ / 北极星 +0.02 任一改善，则同级再试；连续 1 轮无改善或预算耗尽，沿 <b>${seq.join(" → ")}</b> 升级。`;
+  }
+  document.getElementById("remNote").innerHTML=note;
+  document.getElementById("remImpulse").innerHTML=["严重错误数↓","档位↑","北极星 +0.02"].map(x=>`<span>${x}</span>`).join("");
+}
 
 function metricSet(s){
   if(s==="normal"||s==="offline") return {
@@ -387,6 +506,8 @@ function render(s){
   document.getElementById("streakTxt").innerHTML=`本次条件${allMet?"全部达标":"未达标"} · 连续达标 <b>${streak}/${need}</b> 次 → ${can?`可切换到「${PHASES[d.cfg.next].label}」`:"保持当前阶段"}`;
   document.getElementById("streakDots").innerHTML=Array.from({length:need},(_,i)=>`<i class="${i<streak?"fill":""}"></i>`).join("");
   document.getElementById("trigger").innerHTML=`<b>触发机制：${d.cfg.trigger}</b><br>类型写死为「数据达标 + 连续次数（非时间驱动）」。历史存 evaluation-history.jsonl，靠数据累积判定——不是时间到了就切，也不靠拍脑袋。`;
+
+  renderRemediation(s,d);
 }
 
 document.getElementById("scn").addEventListener("click",e=>{

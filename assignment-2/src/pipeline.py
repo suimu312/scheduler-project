@@ -6,6 +6,7 @@
     → S5 多智能体执行（按波次派发给不同角色）
     → S6 测试（独立） → S7 集成（独立） → S8 输出封存（独立）
     → S9 三层评测（技术/业务/体验 + 严重错误闸门 + 阶段切换）
+    → S10 评测后处置（分诊 → 升级 → 复评闭环：重跑/回喂重生/人工审核/终止）
 
 与 src/main.py 的关系：main.py 是精简一键入口，保持原样不动；
 本入口复用它的评审、分解、编排、执行、集成、测试模块，把流程拆成
@@ -41,6 +42,9 @@ from tester import test_project  # noqa: E402
 from delivery import deliver  # noqa: E402
 from evidence import export_evidence  # noqa: E402
 from evaluation import evaluate_run, write_evaluation_report  # noqa: E402
+from remediation import (  # noqa: E402
+    run_remediation, write_remediation_report, ACTION_LABELS,
+)
 from stages import StageRejected, StageRunner  # noqa: E402
 from main import _resolve_modes  # noqa: E402
 from agents import specialists  # noqa: F401,E402  导入即注册扩展角色
@@ -190,7 +194,8 @@ def _s9(ctx: dict[str, Any]) -> dict[str, Any]:
         fh.write(json.dumps(report, ensure_ascii=False) + "\n")
     ns = report["north_star"]
     return {
-        "status": "done" if ns["gate_passed"] else "failed",
+        # 评测是诊断层，永远 done；闸门结论交给 S10 处置，不在本阶段阻断流程。
+        "status": "done",
         "summary": (
             f"三层评测：北极星 {ns['value']}（{ns['grade']}），"
             f"技术 {report['layers']['technical']['score']} / "
@@ -198,8 +203,135 @@ def _s9(ctx: dict[str, Any]) -> dict[str, Any]:
             f"体验 {report['layers']['experience']['score']}，"
             f"严重错误 {report['severe_errors']['count']}；"
             f"阶段 {report['phase']['label']}"
+            + ("" if ns["gate_passed"] else " → 已触发 S10 处置")
         ),
         "artifacts": ["evaluation-report.json", "evaluation-report.md", "evaluation-history.jsonl"],
+    }
+
+
+def _build_remediation_executor(ctx: dict[str, Any], runner: StageRunner):
+    """构造真实处置执行器：rerun 真重跑检查阶段，regenerate 真重派智能体，
+    human_review 走人工门。每个动作后重新评测，把新报告交回内核判定是否改善。
+
+    这是"评测不通过之后怎么办"的落地：不是笼统重跑，而是按分诊结果执行对应手段。
+    """
+    def _re_evaluate() -> dict[str, Any]:
+        fresh = evaluate_run(ctx["output_dir"], history=ctx.get("eval_history") or [])
+        write_evaluation_report(fresh, ctx["output_dir"])
+        ctx["evaluation"] = fresh
+        return fresh
+
+    def _recheck() -> None:
+        """重跑机械检查链：测试 → 集成 → 交付封存（不动智能体产物）。"""
+        test = test_project(ctx["workspace"], ctx["output_dir"])
+        ctx["test_report"] = test
+        integration = integrate(ctx.get("results", []), ctx["workspace"], ctx["output_dir"])
+        ctx["integration"] = integration
+        delivery = deliver(ctx["output_dir"] / "final-project", ctx["output_dir"])
+        ctx["delivery"] = delivery
+
+    def executor(action: str, state: dict[str, Any]) -> dict[str, Any]:
+        detail = ""
+        if action == "rerun":
+            _recheck()
+            fresh = _re_evaluate()
+            detail = (
+                f"原样重跑测试/集成/交付，复评档位 {fresh['north_star']['grade']}"
+            )
+        elif action == "regenerate":
+            # 真重派：把编排计划里的任务重新交给各角色生成（live 走模型，offline 走模板），
+            # 再把回喂后的错误原文记到事件流，供人工追溯。
+            envelope = ctx.get("plan")
+            if envelope is not None:
+                results = run_plan(
+                    envelope, dispatch, ctx["workspace"], ctx["output_dir"],
+                    ctx["event_log"], mode=ctx["exec_mode"],
+                )
+                ctx["results"] = results
+            detail = f"回喂错误原文，重新派发 {len(ctx.get('results', []))} 个智能体任务重生成"
+            _recheck()
+            fresh = _re_evaluate()
+            detail += f"，复评档位 {fresh['north_star']['grade']}"
+        elif action == "human_review":
+            # 人工门：优先用预置决策 → 交互询问 → 默认放行（无 tty 避免卡死）。
+            approve = True
+            decisions = ctx.get("decisions") or {}
+            if "remediate" in decisions:
+                approve = decisions["remediate"] == "approve"
+            elif ctx.get("interactive"):
+                try:
+                    answer = input("[处置人工门] 严重错误需人工裁决，放行(y)/终止(n) [n]: ").strip().lower()
+                    approve = answer in ("y", "yes")
+                except EOFError:
+                    approve = False
+            else:
+                # 无交互、无预置决策：严重错误不擅自放行，交由 block 收口
+                approve = False
+            ctx["event_log"].emit(
+                "remediation", "human", "人工审核门",
+                "approve" if approve else "reject", mode=ctx["exec_mode"],
+            )
+            if approve:
+                fresh = _re_evaluate()
+                detail = "人工审核放行"
+            else:
+                fresh = ctx.get("evaluation") or _re_evaluate()
+                detail = "人工审核未通过，升级到终止"
+            # 人工放行时把闸门视作通过（人承担风险），其余动作不改变报告
+            if approve:
+                fresh = dict(fresh)
+                fresh["north_star"] = dict(fresh["north_star"])
+                fresh["north_star"]["gate_passed"] = True
+                fresh["north_star"]["grade"] = (
+                    fresh["north_star"]["grade"]
+                    if fresh["north_star"]["grade"] in ("pass", "excellent")
+                    else "pass-with-risks"
+                )
+                ctx["evaluation"] = fresh
+        else:  # block / accept 不应进入 executor，兜底
+            fresh = ctx.get("evaluation") or _re_evaluate()
+            detail = f"{ACTION_LABELS.get(action, action)}：无额外执行"
+
+        export_evidence(ctx["output_dir"])  # 处置后刷新证据包
+        return {"report": fresh, "detail": detail}
+
+    def event_hook(payload: dict[str, Any]) -> None:
+        ctx["event_log"].emit(
+            "remediation", "operator", payload.get("event", "remediation"),
+            json.dumps(payload, ensure_ascii=False), mode=ctx["exec_mode"],
+        )
+
+    return executor, event_hook
+
+
+def _s10(ctx: dict[str, Any]) -> dict[str, Any]:
+    """S10 评测后处置：分诊 → 升级 → 复评闭环。
+
+    这才是评测的收口：评测只说'好不好'，本阶段决定'不好之后怎么办'——
+    rerun / regenerate / human_review / block，每种手段由确定性规则选择。
+    """
+    report = ctx.get("evaluation")
+    if report is None:
+        report = evaluate_run(ctx["output_dir"], history=ctx.get("eval_history") or [])
+    executor, event_hook = _build_remediation_executor(ctx, ctx["runner"])
+    rr = run_remediation(
+        report, executor=executor,
+        event=event_hook,
+        config=ctx.get("remediation_config"),
+    )
+    write_remediation_report(rr, ctx["output_dir"])
+    ctx["remediation"] = rr
+    ctx["evidence"] = export_evidence(ctx["output_dir"])
+    return {
+        # 处置失败不阻断机械流程；结论看 verdict，作业 3 据此展示
+        "status": "done",
+        "summary": (
+            f"处置闭环：{rr['verdict']}（{rr['cycles']} 轮），"
+            f"{rr['initial']['action_label']} → {rr['final_action_label']}；"
+            f"最终档位 {rr['final_evaluation']['grade']}，"
+            f"严重错误 {rr['final_evaluation']['severe_errors']}"
+        ),
+        "artifacts": ["remediation-report.json", "remediation-report.md"],
     }
 
 
@@ -213,6 +345,7 @@ STAGES: tuple[tuple[str, str, str, Any], ...] = (
     ("integrate", "集成各智能体产出（独立阶段）", "B", _s7),
     ("output", "成果封存与复验（独立阶段）", "B", _s8),
     ("evaluate", "三层评测（技术/业务/体验 + 严重错误闸门）", "B", _s9),
+    ("remediate", "评测后处置（分诊/升级/复评闭环）", "B", _s10),
 )
 
 
@@ -226,6 +359,8 @@ def run_pipeline(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-retry", type=int, default=1, help="单阶段最多重试次数")
     parser.add_argument("--eval-phase", choices=("offline-template", "model-connected", "full-verification"),
                         help="覆盖三层评测的阶段判定（默认按 mode/产物自动推断）")
+    parser.add_argument("--remediation-rerun", type=int, help="处置：原样重跑的最大次数")
+    parser.add_argument("--remediation-regenerate", type=int, help="处置：回喂重生的最大次数")
     args = parser.parse_args(argv)
 
     decisions = _load_decisions(args.decisions)
@@ -249,20 +384,29 @@ def run_pipeline(argv: list[str] | None = None) -> int:
                 except ValueError:
                     pass
 
+    runner = StageRunner(
+        output_dir, get_event_log(output_dir),
+        interactive=args.interactive, decisions=decisions, max_retry=args.max_retry,
+    )
     ctx: dict[str, Any] = {
         "output_dir": output_dir,
         "spec_path": spec_path,
-        "event_log": get_event_log(output_dir),
+        "event_log": runner.event_log,
         "workspace": output_dir / "workspace",
         "planning_mode": planning_mode,
         "exec_mode": exec_mode,
         "eval_history": eval_history,
         "eval_phase": args.eval_phase,
+        "runner": runner,
+        "decisions": decisions or {},
+        "interactive": args.interactive,
+        "remediation_config": (
+            {"budgets": {"rerun": args.remediation_rerun,
+                         "regenerate": args.remediation_regenerate}}
+            if (args.remediation_rerun is not None or args.remediation_regenerate is not None)
+            else None
+        ),
     }
-    runner = StageRunner(
-        output_dir, ctx["event_log"],
-        interactive=args.interactive, decisions=decisions, max_retry=args.max_retry,
-    )
 
     print(
         f"[流水线] 规格={spec_path}  产物={output_dir}  "

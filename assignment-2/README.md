@@ -230,6 +230,8 @@ stateDiagram-v2
 - `src/evaluation.py`：**三层评测体系**（流水线 S9 / 一键入口都会跑）：技术层（能不能）/ 业务层（值不值）/ 体验层（好不好用）三层打分，
   北极星指标「交付可信度」自上而下拆成指标树，严重错误单独加权一票否决，阶段切换由「数据达标 + 连续次数」量化触发。
   产出 `evaluation-report.json` + `evaluation-report.md`，证据包会自动收录。
+- `src/remediation.py`：**评测后处置闭环**（流水线 S10）：对评测不通过的结果分诊（rerun/regenerate/human_review/block），
+  沿升级链逐级处理并复评，产出 `remediation-report.json` + `remediation-report.md`。执行器由流水线注入，内核零依赖可单测。
 
 > 提示词里会带本轮设计规格的标题 / 目标 / 需求清单（读 `outputs/<run>/input-spec.json`），
 > 否则模型容易凭空想象业务——比如把「命令行待办工具」写成一套带 API 网关和 PostgreSQL 的微服务架构。
@@ -261,6 +263,17 @@ B 侧细节以 `src/agents/registry.py` 文件头注释为准。
 - 复现：`python src/pipeline.py --mode offline --output-dir outputs/eval-demo`，看 `evaluation-report.json/.md`；
   单跑评测 `python src/evaluation.py --output-dir <dir> --history <history.jsonl>`。
   权重/阈值可配：`evaluate_run(..., layer_weights=..., metric_weights=...)` 与模块级 `PHASES`。
+
+### 评测后处置闭环 `src/remediation.py`（答辩重点：评测不通过之后怎么办）
+
+评测只说"好不好"，处置闭环决定"不好之后怎么办"。答案不是笼统重跑、也不是一刀切转人工，而是**分诊 + 升级 + 复评**：
+
+- **5 种处置**：`accept` 放行 / `rerun` 原样重跑 / `regenerate` 错误回喂重生 / `human_review` 人工审核 / `block` 终止。
+- **分诊规则**：14 种严重错误码各有初始处置（`SEVERE_ROUTE`）——执行/环境类 → rerun，内容/产物质量类 → regenerate，需求/规格类（no-go）→ human_review；多个错误取最重动作；无严重错误但低分按最低维度分流；数据不足 → human_review。未知错误保守按 regenerate，绝不误放行。
+- **升级链**：`rerun`（预算 2）→ `regenerate`（1）→ `human_review` → `block`。每轮执行后重新评测，**量化判改善**（严重错误↓ 或 档位↑ 或 北极星 +0.02），改善则同级重试、连续停滞或预算耗尽则升级；最大 8 轮护栏。预算/阈值/分诊表全部可配。
+- **真实接入**：`pipeline.py` 的 **S10** 是执行器——rerun 真重跑测试→集成→交付，regenerate 真重派智能体，human_review 接人工门；S9 改为纯诊断不阻断。每轮发 `remediation-*` 事件，作业 3 可回放。`main.py` 一键入口出处置计划。
+- **可独立测试**：内核只做决策与记账、动作由调用方注入（`executor`），`executor=None` 时 dry-run 只出计划。
+- 复现：`python src/pipeline.py --mode offline --output-dir outputs/remediate-demo` 看 `remediation-report.json/.md`；单看分诊 `python src/remediation.py --report <evaluation-report.json>`；调预算 `--remediation-rerun 3`。
 
 ---
 
