@@ -226,12 +226,41 @@ stateDiagram-v2
   任何一道不过 → 把报错原文回喂给模型让它自己修一版 → 仍不过才回退模板，并在任务摘要里写清原因。
   探针的意义：静态检查看不出「delete 只标记不删除」这类逻辑错，只有真跑才知道。
 - `src/integrator.py`：合并产出、记录缺失与冲突；
-- `src/tester.py`：跑 `unittest discover`、真实执行入口、复制到临时目录做干净环境复验，只看退出码。
+- `src/tester.py`：跑 `unittest discover`、真实执行入口、复制到临时目录做干净环境复验，只看退出码；
+- `src/evaluation.py`：**三层评测体系**（流水线 S9 / 一键入口都会跑）：技术层（能不能）/ 业务层（值不值）/ 体验层（好不好用）三层打分，
+  北极星指标「交付可信度」自上而下拆成指标树，严重错误单独加权一票否决，阶段切换由「数据达标 + 连续次数」量化触发。
+  产出 `evaluation-report.json` + `evaluation-report.md`，证据包会自动收录。
 
 > 提示词里会带本轮设计规格的标题 / 目标 / 需求清单（读 `outputs/<run>/input-spec.json`），
 > 否则模型容易凭空想象业务——比如把「命令行待办工具」写成一套带 API 网关和 PostgreSQL 的微服务架构。
 
 B 侧细节以 `src/agents/registry.py` 文件头注释为准。
+
+### 三层评测体系 `src/evaluation.py`（答辩重点：评测怎么搭）
+
+评测不再只看「测试过没过」，而是立体分三层，把「能不能 / 值不值 / 好不好用」分开看：
+
+| 层 | 三级指标 | 数据来源 |
+|---|---|---|
+| 技术层 · 能不能 | 单测通过率、干净环境复验、生成内容校验、接口一致性 | `test-report.json` / `integration-report.json` / `task-results/` |
+| 业务层 · 值不值 | 任务完成率、产物齐全度、自动化率（省人工）、无返工率 | `run-state.json` / `task-results/` / `delivery-report.json` |
+| 体验层 · 好不好用 | 产出可用率、首轮通过率（NPS 对内部工具标 N/A） | `test-report.json` business-acceptance |
+
+- **北极星指标**：交付可信度 = 三层按阶段权重加权 − 严重错误扣分；`metric_tree` 字段给出「北极星 → 三层 → 12 项三级指标」的完整拆解。
+- **严重错误一票否决**：测试失败 / 用例 FAIL / 产物缺失 / 功能仅骨架 / 主模块与测试脚本对不上 / 接口不一致 / 评审 no-go 等单独标记，权重 0.15/个且触发 `gate_passed=false`、档位 `blocked`，**不与普通小瑕疵平均**。评测刻意不改 CLI 机械通过契约——它是诊断层，作业 3 读报告展示。
+- **动态阶段切换（可量化，回答「什么时候切」）**：
+
+  | 切换 | 条件 | 连续次数 |
+  |---|---|---|
+  | 离线模板链路 → 接入模型 | 技术层 ≥ 0.90 且严重错误 = 0 | 2 次 |
+  | 接入模型 → 全流程复测 | 业务层 ≥ 0.85 且任务完成率 = 100% 且严重错误 = 0 | 2 次 |
+  | 全流程 → 常态化 | 北极星 ≥ 0.90 且严重错误 = 0 且返工率 ≤ 10% | 3 次 |
+
+  触发类型写死为「数据达标 + 连续次数（非时间驱动）」，历史存 `evaluation-history.jsonl`，避免拍脑袋。
+
+- 复现：`python src/pipeline.py --mode offline --output-dir outputs/eval-demo`，看 `evaluation-report.json/.md`；
+  单跑评测 `python src/evaluation.py --output-dir <dir> --history <history.jsonl>`。
+  权重/阈值可配：`evaluate_run(..., layer_weights=..., metric_weights=...)` 与模块级 `PHASES`。
 
 ---
 

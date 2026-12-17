@@ -27,6 +27,7 @@ EVIDENCE_FILES = (
     "run-state.json",
     "integration-report.json",
     "test-report.json",
+    "evaluation-report.json",
     "events.jsonl",
 )
 
@@ -105,6 +106,7 @@ def export_evidence(output_dir: Path) -> dict[str, Any]:
     test_report = _read_json(output_dir / "test-report.json") or {}
     integration = _read_json(output_dir / "integration-report.json") or {}
     delivery = _read_json(output_dir / "delivery-report.json") or {}
+    evaluation = _read_json(output_dir / "evaluation-report.json") or {}
     source_counts: dict[str, int] = {}
     for item in sources:
         key = str(item.get("source", "unknown"))
@@ -122,6 +124,9 @@ def export_evidence(output_dir: Path) -> dict[str, Any]:
             "test_passed": bool(test_report.get("passed")),
             "delivery_passed": bool(delivery.get("passed")) if delivery else None,
             "functional_status": test_report.get("functional_status", "unknown"),
+            "evaluation_grade": evaluation.get("conclusion", {}).get("grade") if evaluation else None,
+            "evaluation_north_star": (evaluation.get("north_star", {}) or {}).get("value") if evaluation else None,
+            "severe_error_count": (evaluation.get("severe_errors", {}) or {}).get("count") if evaluation else None,
         },
         "source_distribution": source_counts,
         "model_called_tasks": llm_tasks,
@@ -131,6 +136,7 @@ def export_evidence(output_dir: Path) -> dict[str, Any]:
         "copied_files": copied,
         "evidence_files": [
             "evidence-report.json", "events.jsonl", "task-sources.json", "test-output.json",
+            "evaluation-report.json",
         ],
         "note": "证据包为只读副本；SHA256 可用于核对产物是否被改动。缺文件在 artifacts 中标记 missing。",
     }

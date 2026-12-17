@@ -1,0 +1,162 @@
+{
+  "generated_at": "2026-12-17T16:33:24+08:00",
+  "run_id": "20261217-163321-A2-FLOW-TODO",
+  "status": "done",
+  "mode": "offline",
+  "conclusion": {
+    "run_passed": true,
+    "integration_passed": true,
+    "test_passed": true,
+    "delivery_passed": true,
+    "functional_status": "功能已完成",
+    "evaluation_grade": "excellent",
+    "evaluation_north_star": 1.0,
+    "severe_error_count": 0
+  },
+  "source_distribution": {
+    "template": 3,
+    "rule": 3
+  },
+  "model_called_tasks": 0,
+  "artifacts": [
+    {
+      "path": "input-spec.json",
+      "bytes": 3478,
+      "sha256": "180376acbf2efb8db54bfb4461fa3f68005f5736436bdaf0c8012d8f8f7d5e31"
+    },
+    {
+      "path": "review-report.json",
+      "bytes": 1023,
+      "sha256": "6b5dd65c4c240ef4b68ad449aab58a353ff28d995b3d2a3a5dde226548162b5c"
+    },
+    {
+      "path": "task-list.json",
+      "missing": true,
+      "sha256": null
+    },
+    {
+      "path": "orchestration-plan.json",
+      "bytes": 6771,
+      "sha256": "e30ca079446a8ea375f8dae5cfe41b7bfbdfdddd881a6e645da1d649935c3cf6"
+    },
+    {
+      "path": "run-state.json",
+      "bytes": 6664,
+      "sha256": "00a022134bcaf9026d50d3a94ea0f515736f6c9eca9cad06a423045b0953eb33"
+    },
+    {
+      "path": "integration-report.json",
+      "bytes": 333,
+      "sha256": "50ad64c1a89bf28212bdd21a6755f7053ccb9e59be54a441f5f91b2a0d6fb399"
+    },
+    {
+      "path": "test-report.json",
+      "bytes": 4867,
+      "sha256": "a44a6d2a3aaac8335d1e868613bfbc579de7c2d9b4340cbedea7b84931b7c0ad"
+    },
+    {
+      "path": "evaluation-report.json",
+      "bytes": 11357,
+      "sha256": "3728ca67372722cce0f0a9d56f923cddd153ac626d6774beb0e68b654334f9e8"
+    },
+    {
+      "path": "events.jsonl",
+      "bytes": 16049,
+      "sha256": "3a351d8d92870dc771ca4a44235ad139a42c7f8cbab514300e19ed4cc76f6612"
+    }
+  ],
+  "task_result_hashes": [
+    {
+      "path": "task-results/A1.json",
+      "sha256": "6b41821ab404bdd231e7e052223730222079e6387c9199fe8e659d95dbd79d22"
+    },
+    {
+      "path": "task-results/A2.json",
+      "sha256": "81c0810b8ad148f80a658f1aa9be406804d16a08333960568f2687d451dd7491"
+    },
+    {
+      "path": "task-results/A3.json",
+      "sha256": "df7175f718a9780c29375907ed75634f9ff700633aee3c51e5abbe71c1eed51c"
+    },
+    {
+      "path": "task-results/A4.json",
+      "sha256": "2d83d1f5eb2fec4310e938a4e3c96e5bfc843d9e37d937c36b978bc3067e1e14"
+    },
+    {
+      "path": "task-results/A5.json",
+      "sha256": "63c6ec5ebbec37ff1815882768498d6da7291b7f7d1e98b43f8695c1a10e51f2"
+    },
+    {
+      "path": "task-results/A6.json",
+      "sha256": "7b47ad66fbe3a5aeb2bab56e9a39588b1aab9aeb40c57080a137698af8b3ca06"
+    }
+  ],
+  "task_sources": [
+    {
+      "task_id": "A1",
+      "source": "template",
+      "source_detail": "",
+      "functional_status": "unknown",
+      "model": null,
+      "status": "done"
+    },
+    {
+      "task_id": "A2",
+      "source": "template",
+      "source_detail": "",
+      "functional_status": "unknown",
+      "model": null,
+      "status": "done"
+    },
+    {
+      "task_id": "A3",
+      "source": "rule",
+      "source_detail": "",
+      "functional_status": "implemented",
+      "model": null,
+      "status": "done"
+    },
+    {
+      "task_id": "A4",
+      "source": "rule",
+      "source_detail": "",
+      "functional_status": "implemented",
+      "model": null,
+      "status": "done"
+    },
+    {
+      "task_id": "A5",
+      "source": "rule",
+      "source_detail": "",
+      "functional_status": "implemented",
+      "model": null,
+      "status": "done"
+    },
+    {
+      "task_id": "A6",
+      "source": "template",
+      "source_detail": "",
+      "functional_status": "unknown",
+      "model": null,
+      "status": "done"
+    }
+  ],
+  "copied_files": [
+    "input-spec.json",
+    "review-report.json",
+    "orchestration-plan.json",
+    "run-state.json",
+    "integration-report.json",
+    "test-report.json",
+    "evaluation-report.json",
+    "events.jsonl"
+  ],
+  "evidence_files": [
+    "evidence-report.json",
+    "events.jsonl",
+    "task-sources.json",
+    "test-output.json",
+    "evaluation-report.json"
+  ],
+  "note": "证据包为只读副本；SHA256 可用于核对产物是否被改动。缺文件在 artifacts 中标记 missing。"
+}

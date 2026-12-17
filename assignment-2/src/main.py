@@ -47,6 +47,7 @@ from integrator import integrate  # noqa: E402
 from tester import test_project  # noqa: E402
 from delivery import deliver  # noqa: E402
 from evidence import export_evidence  # noqa: E402
+from evaluation import evaluate_run, write_evaluation_report  # noqa: E402
 
 DEFAULT_SPEC = HERE.parent / "samples" / "design-specs" / "todo-cli.json"
 DEFAULT_OUTPUT = HERE.parent / "outputs"
@@ -328,6 +329,16 @@ def _execute_and_deliver(
     # P2-3/P0-6：CLI 路径同样封存交付并导出证据包（此前只有阶段化页面路径有）
     delivery_report = deliver(output_dir / "final-project", output_dir)
     event_log.emit("delivery", "delivery", "成果封存与复验", delivery_report["summary"], mode=exec_mode)
+
+    # 三层评测：技术/业务/体验 + 严重错误一票否决 + 阶段切换诊断（只读产物，不改产物）
+    evaluation = evaluate_run(output_dir)
+    write_evaluation_report(evaluation, output_dir)
+    event_log.emit(
+        "evaluation", "operator", "三层评测",
+        f"北极星 {evaluation['north_star']['value']}（{evaluation['north_star']['grade']}），"
+        f"严重错误 {evaluation['severe_errors']['count']}",
+        mode=exec_mode,
+    )
     evidence_report = export_evidence(output_dir)
     event_log.emit(
         "evidence", "operator", "导出运行证据包",
@@ -338,9 +349,13 @@ def _execute_and_deliver(
     print(f"[6/6] 集成：{integration['summary']}")
     print(f"      测试：{test_report['summary']}")
     print(f"      封存：{delivery_report['summary']}")
+    print(f"      评测：北极星 {evaluation['north_star']['value']}（{evaluation['north_star']['grade']}），"
+          f"严重错误 {evaluation['severe_errors']['count']}")
     print(f"      证据：evidence/（{len(evidence_report['artifacts'])} 项产物 SHA）")
     print(f"[完成] 最终成果：{output_dir / 'final-project'}")
     print(f"[完成] 事件流：{output_dir / 'events.jsonl'}")
+    # 评测是诊断层：严重错误已在 evaluation-report 里一票否决（gate_passed=false / grade=blocked），
+    # 不改变 CLI 的机械通过/失败契约（该契约由 test + delivery 决定）。作业 3 直接读评测报告展示。
     return 0 if test_report.get("passed") and delivery_report.get("passed") else 1
 
 

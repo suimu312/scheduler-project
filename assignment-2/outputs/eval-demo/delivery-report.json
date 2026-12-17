@@ -1,0 +1,36 @@
+{
+  "passed": true,
+  "sealed_dir": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\eval-demo\\deliverables",
+  "zip_path": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\eval-demo\\deliverables.zip",
+  "zip_sha256": "36b45f25e93d91f61b6514cb0f0a5e33a2f878eebb7de46c4d88c03b4ed3b6d7",
+  "file_count": 6,
+  "checks": [
+    {
+      "name": "clean-env-unit-test",
+      "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "...\n----------------------------------------------------------------------\nRan 3 tests in 0.036s\n\nOK\n"
+    },
+    {
+      "name": "clean-env-run-entry",
+      "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe C:\\Users\\suimu\\AppData\\Local\\Temp\\a2-delivery-td8odkml\\project\\todo.py list",
+      "exit_code": 0,
+      "stdout": "[]\n",
+      "stderr": ""
+    }
+  ],
+  "reverification": {
+    "mode": "cold-start",
+    "model_calls": 0,
+    "description": "干净目录冷启动复验，只执行本地单测与入口，不调用任何大模型",
+    "clean_dir": true
+  },
+  "summary": "封存 6 个文件（ZIP SHA 36b45f25e93d…），干净环境零模型调用复验通过",
+  "artifacts": [
+    "deliverables/",
+    "deliverables/MANIFEST.json",
+    "deliverables.zip",
+    "delivery-report.json"
+  ]
+}

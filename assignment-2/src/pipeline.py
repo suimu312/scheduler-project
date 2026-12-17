@@ -5,6 +5,7 @@
     S1 规格读入 → S2 规格评审 → S3 任务分解 → S4 编排计划
     → S5 多智能体执行（按波次派发给不同角色）
     → S6 测试（独立） → S7 集成（独立） → S8 输出封存（独立）
+    → S9 三层评测（技术/业务/体验 + 严重错误闸门 + 阶段切换）
 
 与 src/main.py 的关系：main.py 是精简一键入口，保持原样不动；
 本入口复用它的评审、分解、编排、执行、集成、测试模块，把流程拆成
@@ -39,6 +40,7 @@ from integrator import integrate  # noqa: E402
 from tester import test_project  # noqa: E402
 from delivery import deliver  # noqa: E402
 from evidence import export_evidence  # noqa: E402
+from evaluation import evaluate_run, write_evaluation_report  # noqa: E402
 from stages import StageRejected, StageRunner  # noqa: E402
 from main import _resolve_modes  # noqa: E402
 from agents import specialists  # noqa: F401,E402  导入即注册扩展角色
@@ -166,6 +168,41 @@ def _s8(ctx: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _s9(ctx: dict[str, Any]) -> dict[str, Any]:
+    """三层评测：技术/业务/体验 + 严重错误一票否决 + 阶段切换诊断。
+
+    这是 B 侧评测环节的收口阶段。所有数字来自前面阶段的真实产物，
+    评测本身只读、不改产物；评审结论由确定性权重与闸门给出，模型不参与打分。
+    """
+    history = ctx.get("eval_history") or []
+    report = evaluate_run(
+        ctx["output_dir"],
+        phase=ctx.get("eval_phase"),
+        history=history,
+    )
+    write_evaluation_report(report, ctx["output_dir"])
+    ctx["evaluation"] = report
+    # 评测报告落盘后刷新证据包，让它带上三层评测结论（SHA + 档位 + 严重错误数）
+    ctx["evidence"] = export_evidence(ctx["output_dir"])
+    # 把本次报告追加到历史，供后续运行做「连续达标」判定（数据驱动切换）
+    history_path = ctx["output_dir"] / "evaluation-history.jsonl"
+    with history_path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(report, ensure_ascii=False) + "\n")
+    ns = report["north_star"]
+    return {
+        "status": "done" if ns["gate_passed"] else "failed",
+        "summary": (
+            f"三层评测：北极星 {ns['value']}（{ns['grade']}），"
+            f"技术 {report['layers']['technical']['score']} / "
+            f"业务 {report['layers']['business']['score']} / "
+            f"体验 {report['layers']['experience']['score']}，"
+            f"严重错误 {report['severe_errors']['count']}；"
+            f"阶段 {report['phase']['label']}"
+        ),
+        "artifacts": ["evaluation-report.json", "evaluation-report.md", "evaluation-history.jsonl"],
+    }
+
+
 STAGES: tuple[tuple[str, str, str, Any], ...] = (
     ("intake", "规格读入与校验", "A", _s1),
     ("review", "规格评审", "A", _s2),
@@ -175,6 +212,7 @@ STAGES: tuple[tuple[str, str, str, Any], ...] = (
     ("test", "自动化测试（独立阶段）", "B", _s6),
     ("integrate", "集成各智能体产出（独立阶段）", "B", _s7),
     ("output", "成果封存与复验（独立阶段）", "B", _s8),
+    ("evaluate", "三层评测（技术/业务/体验 + 严重错误闸门）", "B", _s9),
 )
 
 
@@ -186,6 +224,8 @@ def run_pipeline(argv: list[str] | None = None) -> int:
     parser.add_argument("--interactive", action="store_true", help="终端逐阶段人工确认")
     parser.add_argument("--decisions", help="预置决策 JSON，用于无 tty 演示交互")
     parser.add_argument("--max-retry", type=int, default=1, help="单阶段最多重试次数")
+    parser.add_argument("--eval-phase", choices=("offline-template", "model-connected", "full-verification"),
+                        help="覆盖三层评测的阶段判定（默认按 mode/产物自动推断）")
     args = parser.parse_args(argv)
 
     decisions = _load_decisions(args.decisions)
@@ -198,6 +238,17 @@ def run_pipeline(argv: list[str] | None = None) -> int:
     if not spec_path.exists():
         spec_path = (REPO_ROOT / args.spec).resolve()
 
+    # 读取历史评测报告，供 S9 做「连续达标」阶段切换判定（数据驱动，非时间驱动）
+    eval_history: list[dict[str, Any]] = []
+    history_path = output_dir / "evaluation-history.jsonl"
+    if history_path.exists():
+        for line in history_path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                try:
+                    eval_history.append(json.loads(line))
+                except ValueError:
+                    pass
+
     ctx: dict[str, Any] = {
         "output_dir": output_dir,
         "spec_path": spec_path,
@@ -205,6 +256,8 @@ def run_pipeline(argv: list[str] | None = None) -> int:
         "workspace": output_dir / "workspace",
         "planning_mode": planning_mode,
         "exec_mode": exec_mode,
+        "eval_history": eval_history,
+        "eval_phase": args.eval_phase,
     }
     runner = StageRunner(
         output_dir, ctx["event_log"],
