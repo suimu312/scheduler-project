@@ -201,10 +201,39 @@
 
   .foot{text-align:center;font-size:11px;color:var(--ink-faint);margin-top:28px;line-height:1.8}
   .foot code{background:rgba(124,108,240,.08);padding:2px 6px;border-radius:5px;color:var(--v1)}
+  /* 线上评测 7 步流程 */
+  .oe-flow{display:flex;gap:7px;align-items:stretch;flex-wrap:wrap;margin:6px 0 16px}
+  .oe-step{flex:1;min-width:118px;border:1px solid var(--stroke);border-radius:var(--r-sm);
+    background:var(--glass-2);padding:11px 10px;position:relative;transition:.2s}
+  .oe-step:hover{transform:translateY(-3px);box-shadow:var(--shadow-sm)}
+  .oe-step.hl{border-color:rgba(124,108,240,.5);background:rgba(124,108,240,.10)}
+  .oe-step .n{font-size:10px;font-weight:800;color:var(--v1);letter-spacing:.06em}
+  .oe-step .t{font-size:12px;font-weight:700;margin:4px 0 3px;color:var(--ink)}
+  .oe-step .d{font-size:10px;color:var(--ink-soft);line-height:1.5}
+  .oe-chevron{align-self:center;color:var(--v1);font-size:16px;opacity:.5}
+  .oe-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:12px}
+  .oe-box{border:1px solid var(--stroke);border-radius:var(--r-sm);background:var(--glass-2);padding:13px 15px}
+  .oe-box h4{font-size:12px;margin:0 0 10px;color:var(--v1);letter-spacing:.02em}
+  .oe-eval-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;padding:6px 0;border-bottom:1px solid rgba(140,144,180,.12)}
+  .oe-eval-row:last-child{border-bottom:none}
+  .oe-eval-row .kind{font-size:10px;font-weight:700;padding:2px 8px;border-radius:99px;color:#fff;white-space:nowrap}
+  .k-rule{background:linear-gradient(120deg,#5b8def,#37c6c9)}
+  .k-judge{background:linear-gradient(120deg,#7c6cf0,#9d8cff)}
+  .k-small{background:linear-gradient(120deg,#e0a03a,#f0829a)}
+  .oe-eval-row .meta{color:var(--ink-soft);font-size:10px;text-align:right}
+  .oe-attr{display:flex;flex-direction:column;gap:7px}
+  .oe-attr-row{font-size:11px}
+  .oe-attr-row .lbl{display:flex;justify-content:space-between;margin-bottom:3px}
+  .oe-attr-row .lbl b{color:var(--ink)}
+  .oe-gate{margin-top:12px;padding:10px 14px;border-radius:var(--r-sm);font-size:11px;line-height:1.6;
+    border:1px solid rgba(47,169,140,.35);background:rgba(47,169,140,.10);color:#1c7a63}
+  .oe-gate.hold{border-color:rgba(226,86,107,.4);background:rgba(226,86,107,.10);color:#b93b50}
+  .oe-gate b{font-weight:800}
   @media(max-width:900px){
     .hero,.grid2{grid-template-columns:1fr}.layers{grid-template-columns:1fr}
     .phase{margin-right:0;margin-bottom:10px}.arrow{display:none}
-    .north-score b{font-size:60px}
+    .north-score b{font-size:60px}.oe-grid{grid-template-columns:1fr}
+    .oe-step{min-width:100%}.oe-chevron{display:none}
   }
 </style>
 </head>
@@ -291,6 +320,25 @@
         <h4>本场景推演</h4>
         <div class="rem-note" id="remNote"></div>
         <div class="impulse" id="remImpulse"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:20px">
+    <div class="sec-head"><span class="sec-n">05</span><div>
+      <h2>线上评测完整流程 <span style="font-size:12px;font-weight:400;color:var(--ink-faint)">Agent 评测系列 · 第一期</span></h2>
+      <p class="sub">Agent 评测夹在软件工程（CI/CD、单测、回归）与模型训练（benchmark、数据集）之间。三层评测解决「离线产物好不好」，这里补齐「线上评测怎么跑」的 7 步闭环——跟随上方场景切换实时联动。</p>
+    </div></div>
+    <div class="oe-flow" id="oeFlow"></div>
+    <div class="oe-grid">
+      <div class="oe-box">
+        <h4>评估器族：3 种评估方式组成评测包（EvalPack）</h4>
+        <div id="oeEvaluators"></div>
+      </div>
+      <div class="oe-box">
+        <h4>出错归因：bad case 定位到哪一环</h4>
+        <div class="oe-attr" id="oeAttr"></div>
+        <div class="oe-gate" id="oeGate"></div>
       </div>
     </div>
   </div>
@@ -443,6 +491,58 @@ function compute(s){
 function gradeCls(g){return g==="excellent"?"g-excellent":g==="pass"?"g-pass":g==="pass-with-risks"?"g-risk":"g-blocked";}
 function gradeTxt(g){return {excellent:"excellent 优秀",pass:"pass 通过","pass-with-risks":"pass-with-risks 有风险",blocked:"blocked 一票否决",fail:"fail 未达标"}[g]||g;}
 
+/* 线上评测 7 步 + 评估器族 + 归因（与 src/evaluators.py / traces.py / attribution.py 同口径） */
+const OE_FLOW=[
+  {t:"采集 traces",d:"事件流还原行为轨迹 + 多轮 history"},
+  {t:"筛选采样",d:"小数据全量 · 大数据 5–10% · 高价值强留"},
+  {t:"评测包",d:"规则 / LLM-as-Judge / 小模型组合"},
+  {t:"收 bad case",d:"好 case 影响小，重点抓坏案例"},
+  {t:"出错归因",d:"工具/记忆/计划/反思/观察/内容/环境"},
+  {t:"沉淀回归",d:"坏案例+归因入回归集，指纹去重"},
+  {t:"回归门禁",d:"原判坏评估器转好才放行上线"},
+];
+const OE_EVALUATORS=[
+  {name:"rule-*（规则评估）",kind:"rule",meta:"4 项 · 测试/产物/工具/记忆 · 可挂 sandbox"},
+  {name:"judge-faithfulness / relevance",kind:"judge",meta:"LLM-as-Judge · 忠实度/相关性 · 主流"},
+  {name:"small-tool-gate（小模型快评）",kind:"small",meta:"轻量二值预判 · 便宜降本"},
+];
+// 各场景的归因分布（与 attribution.attribute_all 同口径：按 bad case 主因聚合）
+const OE_ATTR={
+  normal:{empty:true,gate:"回归集为空 → vacuous pass，verdict=ready（无需回归即可上线）",hold:false},
+  severe:{dist:{environment:2,content:1},gate:"11 条高价值 trace 全保留 → 归因后沉淀回归集 → 门禁 blocked（仍有 bad），禁止上线",hold:true},
+  rework:{dist:{environment:2,planning:1},gate:"技术满分也拦不住：业务/体验坏案例被归因并沉淀，回归门禁暂缓上线，等修复后复评",hold:true},
+  offline:{empty:true,gate:"离线阶段：高价值案例（模型调用/失败）强制保留，无 bad case，无需回归",hold:false},
+};
+const CAP_LABEL={environment:"环境/交付/测试",content:"内容质量/忠实度",planning:"计划/分解",tool:"工具调用",memory:"多轮记忆",reflection:"反思",observation:"观察轨迹",unknown:"归因不明"};
+function renderOnlineEval(s,d){
+  // 场景决定高亮哪几步：正常全程轻量，坏场景高亮 收坏case→归因→回归
+  const bad=d.m.severe.length>0||d.grade==="blocked"||d.grade==="fail";
+  document.getElementById("oeFlow").innerHTML=OE_FLOW.map((x,i)=>{
+    const hl=bad&&i>=3; // 坏场景高亮后半程（归因与回归闭环真正启动）
+    return (i?'<span class="oe-chevron">›</span>':'')+
+      `<div class="oe-step${hl?" hl":""}"><div class="n">STEP ${i+1}</div><div class="t">${x.t}</div><div class="d">${x.d}</div></div>`;
+  }).join("");
+  document.getElementById("oeEvaluators").innerHTML=OE_EVALUATORS.map(e=>{
+    const c=e.kind==="rule"?"k-rule":e.kind==="judge"?"k-judge":"k-small";
+    const tag=e.kind==="rule"?"规则":e.kind==="judge"?"LLM-as-Judge":"小模型";
+    return `<div class="oe-eval-row"><span class="kind ${c}">${tag}</span><span>${e.name}</span><span class="meta">${e.meta}</span></div>`;
+  }).join("");
+  const cfg=OE_ATTR[s]||OE_ATTR.normal;
+  const attrEl=document.getElementById("oeAttr");
+  if(cfg.empty){
+    attrEl.innerHTML=`<div class="oe-attr-row"><div class="lbl"><span>本场景无 bad case</span><b>0 条</b></div><div class="bar"><i style="width:0%"></i></div></div>`;
+  }else{
+    const total=Object.values(cfg.dist).reduce((a,b)=>a+b,0);
+    attrEl.innerHTML=Object.entries(cfg.dist).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{
+      const pct=Math.round(v/total*100);
+      return `<div class="oe-attr-row"><div class="lbl"><span>${CAP_LABEL[k]||k}</span><b>${v} 条 · ${pct}%</b></div><div class="bar"><i style="width:${pct}%"></i></div></div>`;
+    }).join("");
+  }
+  const gate=document.getElementById("oeGate");
+  gate.className="oe-gate"+(cfg.hold?" hold":"");
+  gate.innerHTML=`<b>回归门禁：${cfg.hold?"暂缓上线":"通过"}</b><br>${cfg.gate}`;
+}
+
 function render(s){
   const d=compute(s);
   document.getElementById("scnNote").textContent=SCENARIOS[s].note;
@@ -508,6 +608,7 @@ function render(s){
   document.getElementById("trigger").innerHTML=`<b>触发机制：${d.cfg.trigger}</b><br>类型写死为「数据达标 + 连续次数（非时间驱动）」。历史存 evaluation-history.jsonl，靠数据累积判定——不是时间到了就切，也不靠拍脑袋。`;
 
   renderRemediation(s,d);
+  renderOnlineEval(s,d);
 }
 
 document.getElementById("scn").addEventListener("click",e=>{

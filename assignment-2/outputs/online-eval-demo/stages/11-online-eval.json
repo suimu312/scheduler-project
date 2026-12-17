@@ -1,0 +1,22 @@
+{
+  "index": 11,
+  "key": "online-eval",
+  "name": "线上评测（trace采样→评估器→归因→回归沉淀）",
+  "side": "B",
+  "status": "done",
+  "started_at": "2026-12-17T19:27:36+08:00",
+  "finished_at": "2026-12-17T19:27:36+08:00",
+  "duration_s": 0.822,
+  "summary": "线上评测：10 条 trace → 采样 10 → 评估 70 次（bad 0）→ 归因 0 条 → 回归集 0 条；上线结论 回归集为空，无需回归验证（vacuous pass）",
+  "artifacts": [
+    "trace-sample.json",
+    "online-eval-report.json",
+    "online-eval-report.md",
+    "attribution-report.json",
+    "attribution-report.md",
+    "regression/cases.jsonl"
+  ],
+  "decision": "approve",
+  "attempts": 1,
+  "mode": "offline"
+}

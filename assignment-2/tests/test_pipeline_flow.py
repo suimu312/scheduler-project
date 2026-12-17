@@ -115,7 +115,7 @@ class FullFlowTest(unittest.TestCase):
         keys = [stage["key"] for stage in report["stages"]]
         self.assertEqual(keys, [
             "intake", "review", "decompose", "orchestrate",
-            "execute", "test", "integrate", "output", "evaluate", "remediate",
+            "execute", "test", "integrate", "output", "evaluate", "remediate", "online-eval",
         ])
         self.assertTrue(all(stage["status"] == "done" for stage in report["stages"]))
         for stage in report["stages"]:

@@ -7,6 +7,7 @@
     → S6 测试（独立） → S7 集成（独立） → S8 输出封存（独立）
     → S9 三层评测（技术/业务/体验 + 严重错误闸门 + 阶段切换）
     → S10 评测后处置（分诊 → 升级 → 复评闭环：重跑/回喂重生/人工审核/终止）
+    → S11 线上评测（trace 采集 → 分层采样 → 评估器族 → 出错归因 → bad case 沉淀回归）
 
 与 src/main.py 的关系：main.py 是精简一键入口，保持原样不动；
 本入口复用它的评审、分解、编排、执行、集成、测试模块，把流程拆成
@@ -44,6 +45,13 @@ from evidence import export_evidence  # noqa: E402
 from evaluation import evaluate_run, write_evaluation_report  # noqa: E402
 from remediation import (  # noqa: E402
     run_remediation, write_remediation_report, ACTION_LABELS,
+)
+from evaluators import default_pack, EvalPack, EVALUATOR_TYPES  # noqa: E402
+from traces import (  # noqa: E402
+    collect_traces, sample_traces, to_eval_cases, write_trace_sample,
+)
+from attribution import (  # noqa: E402
+    attribute_all, build_regression, check_regression, write_attribution_report,
 )
 from stages import StageRejected, StageRunner  # noqa: E402
 from main import _resolve_modes  # noqa: E402
@@ -335,6 +343,134 @@ def _s10(ctx: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _s11(ctx: dict[str, Any]) -> dict[str, Any]:
+    """S11 线上评测闭环：采集 traces → 分层采样 → 评估器族 → 归因 → 沉淀回归。
+
+    对应 Agent 评测系列第一期的线上流程：
+    1 采集 traces（从事件流还原行为轨迹 + 多轮 history）
+    2 筛选 traces（小数据全量 / 大数据 5%–10% 抽样，高价值案例强制保留）
+    3 组织评测任务（评估器包：规则 / LLM-as-Judge / 小模型快评）
+    4 跑评估器、收集 bad case
+    5 归因（工具/记忆/计划/反思/观察/内容/环境）
+    6 沉淀回归数据集（内容指纹去重，供下版本回归）
+    7 回归通过才上线（本阶段给出回归门禁结论）
+
+    本阶段只读产物、不改被测项目；回归门禁结论写进报告，不阻断机械流程。
+    """
+    out = ctx["output_dir"]
+    cfg = ctx.get("online_eval_config") or {}
+    evlog = ctx["event_log"]
+    mode = ctx["exec_mode"]
+
+    def emit(action: str, result: str) -> None:
+        evlog.emit("online-eval", "operator", action, result, mode=mode)
+
+    # 1+2. 采集与采样
+    traces = collect_traces(out)
+    sample = sample_traces(
+        traces,
+        rate=float(cfg.get("sample_rate", 0.08)),
+        seed=int(cfg.get("sample_seed", 42)),
+    )
+    write_trace_sample(sample, out)
+    emit("采集 traces", f"{sample['total']} 条轨迹，采样 {sample['sampled']} 条")
+
+    # 3+4. 评测包跑采样 case，收 bad case
+    cases = to_eval_cases(sample)
+    pack = default_pack(mode="live" if mode == "live" else "offline")
+    results = pack.run(cases, client=ctx.get("judge_client")) if cases else []
+    summary = EvalPack.summary(results)
+    emit("跑评估器", f"{summary['total']} 次评估，bad {summary['bad']} 条，"
+                    f"方式分布 {summary['by_kind']}")
+
+    # 5. 归因
+    attr = attribute_all(results, cases)
+    write_attribution_report(attr, out)
+    emit("出错归因", attr["summary"])
+
+    # 6. 沉淀回归数据集（坏 case + 归因，内容指纹去重）
+    build = build_regression(attr, cases, output_dir=out, version=str(cfg.get("regression_version", "v1")))
+    emit("沉淀回归", build["summary"])
+
+    # 7. 回归门禁：用同一评测包对回归集里的 case 复评
+    #    offline 演示里把「当前结果」当作修复后结果——若仍有 bad 就是未修复，禁止上线。
+    regression_file = out / "regression" / "cases.jsonl"
+    gate = check_regression(regression_file, pack, results)
+    emit("回归门禁", gate["summary"])
+
+    report = {
+        "flow": ["collect-traces", "sample-traces", "run-evaluators",
+                 "collect-bad-cases", "attribute", "build-regression", "regression-gate"],
+        "trace_sample": {
+            k: v for k, v in sample.items() if k not in ("selected", "excluded")
+        },
+        "evaluator_summary": summary,
+        "evaluator_types": EVALUATOR_TYPES,
+        "attribution": attr,
+        "regression": build,
+        "regression_gate": gate,
+        "verdict": "hold" if not gate.get("passed", True) else "ready",
+        "summary": (
+            f"线上评测：{sample['total']} 条 trace → 采样 {sample['sampled']} → "
+            f"评估 {summary['total']} 次（bad {summary['bad']}）→ "
+            f"归因 {len(attr['attributed'])} 条 → 回归集 {build['total_after']} 条；"
+            f"上线结论 {gate['summary']}"
+        ),
+    }
+    (out / "online-eval-report.json").write_text(
+        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    (out / "online-eval-report.md").write_text(_render_online_eval_md(report), encoding="utf-8")
+    ctx["online_eval"] = report
+    ctx["evidence"] = export_evidence(out)
+    return {
+        # 线上评测是诊断 + 门禁建议层，不阻断机械流程；verdict 供作业 3 展示
+        "status": "done",
+        "summary": report["summary"],
+        "artifacts": ["trace-sample.json", "online-eval-report.json", "online-eval-report.md",
+                      "attribution-report.json", "attribution-report.md", "regression/cases.jsonl"],
+    }
+
+
+def _render_online_eval_md(report: dict[str, Any]) -> str:
+    lines = [
+        "# 线上评测报告（Agent 评测流程 7 步）",
+        "",
+        report["summary"],
+        "",
+        "## 流程与产物",
+        "",
+        "1. 采集 traces → `events.jsonl`（含多轮 history）",
+        "2. 筛选采样 → `trace-sample.json`（高价值强制保留）",
+        "3. 评测任务 → 评估器包（规则 / LLM-as-Judge / 小模型）",
+        "4. 收集 bad case → 评测结果清单",
+        "5. 出错归因 → `attribution-report.json/.md`",
+        "6. 沉淀回归 → `regression/cases.jsonl`（内容指纹去重）",
+        "7. 回归门禁 → 通过才允许上线",
+        "",
+        "## 采样",
+        "",
+        f"- trace 总数：{report['trace_sample']['total']}，采样：{report['trace_sample']['sampled']}",
+        f"- 比例：{report['trace_sample']['rate']:.0%}，seed：{report['trace_sample']['seed']}",
+        f"- 高价值：{report['trace_sample']['high_value_total']} 条",
+        "",
+        "## 评估器",
+        "",
+        f"- 评估次数：{report['evaluator_summary']['total']}，"
+        f"bad：{report['evaluator_summary']['bad']}，不适用：{report['evaluator_summary']['na']}",
+        f"- 评估方式：{report['evaluator_summary']['by_kind']}",
+        "",
+        "## 归因",
+        "",
+        report["attribution"].get("summary", "无 bad case"),
+        "",
+        "## 回归门禁",
+        "",
+        f"- 结论：{report['regression_gate']['summary']}",
+        f"- 上线判定：{'通过' if report['regression_gate'].get('passed', True) else '暂缓'}",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 STAGES: tuple[tuple[str, str, str, Any], ...] = (
     ("intake", "规格读入与校验", "A", _s1),
     ("review", "规格评审", "A", _s2),
@@ -346,6 +482,7 @@ STAGES: tuple[tuple[str, str, str, Any], ...] = (
     ("output", "成果封存与复验（独立阶段）", "B", _s8),
     ("evaluate", "三层评测（技术/业务/体验 + 严重错误闸门）", "B", _s9),
     ("remediate", "评测后处置（分诊/升级/复评闭环）", "B", _s10),
+    ("online-eval", "线上评测（trace采样→评估器→归因→回归沉淀）", "B", _s11),
 )
 
 
@@ -361,6 +498,9 @@ def run_pipeline(argv: list[str] | None = None) -> int:
                         help="覆盖三层评测的阶段判定（默认按 mode/产物自动推断）")
     parser.add_argument("--remediation-rerun", type=int, help="处置：原样重跑的最大次数")
     parser.add_argument("--remediation-regenerate", type=int, help="处置：回喂重生的最大次数")
+    parser.add_argument("--trace-rate", type=float, default=0.08,
+                        help="线上评测采样比例 0~1（视频建议 5%%–10%%，小数据自动全量）")
+    parser.add_argument("--trace-seed", type=int, default=42, help="线上评测采样种子（可复现）")
     args = parser.parse_args(argv)
 
     decisions = _load_decisions(args.decisions)
@@ -406,6 +546,10 @@ def run_pipeline(argv: list[str] | None = None) -> int:
             if (args.remediation_rerun is not None or args.remediation_regenerate is not None)
             else None
         ),
+        "online_eval_config": {
+            "sample_rate": args.trace_rate,
+            "sample_seed": args.trace_seed,
+        },
     }
 
     print(

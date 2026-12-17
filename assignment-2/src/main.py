@@ -350,6 +350,35 @@ def _execute_and_deliver(
         f"{disposition['action']}（{disposition['action_label']}）：{disposition['reason']}",
         mode=exec_mode,
     )
+    # 线上评测：trace 采集 → 采样 → 评估器族 → 归因 → 回归沉淀（完整 7 步在 pipeline.py S11）。
+    # 一键入口同样产出报告，保证两条入口的评测产物一致。
+    from traces import collect_traces, sample_traces, to_eval_cases, write_trace_sample  # 局部导入避免循环
+    from evaluators import default_pack, EvalPack  # noqa: F401
+    from attribution import attribute_all, build_regression, check_regression, write_attribution_report
+    _traces = collect_traces(output_dir)
+    _sample = sample_traces(_traces)
+    write_trace_sample(_sample, output_dir)
+    _cases = to_eval_cases(_sample)
+    _pack = default_pack(mode="live" if exec_mode == "live" else "offline")
+    _results = _pack.run(_cases) if _cases else []
+    _attr = attribute_all(_results, _cases)
+    write_attribution_report(_attr, output_dir)
+    _build = build_regression(_attr, _cases, output_dir=output_dir)
+    _gate = check_regression(output_dir / "regression" / "cases.jsonl", _pack, _results)
+    _online = {
+        "trace_sample": {k: v for k, v in _sample.items() if k not in ("selected", "excluded")},
+        "evaluator_summary": EvalPack.summary(_results),
+        "attribution": _attr, "regression": _build, "regression_gate": _gate,
+        "verdict": "hold" if not _gate.get("passed", True) else "ready",
+    }
+    (output_dir / "online-eval-report.json").write_text(
+        json.dumps(_online, ensure_ascii=False, indent=2), encoding="utf-8")
+    event_log.emit(
+        "online-eval", "operator", "线上评测闭环",
+        f"{_sample['total']} 条 trace → bad {_online['evaluator_summary']['bad']} → "
+        f"回归 {_build['total_after']} 条 → {_gate['summary']}",
+        mode=exec_mode,
+    )
     evidence_report = export_evidence(output_dir)
     event_log.emit(
         "evidence", "operator", "导出运行证据包",
@@ -364,6 +393,8 @@ def _execute_and_deliver(
           f"严重错误 {evaluation['severe_errors']['count']}")
     print(f"      处置：{disposition['action']}（{disposition['action_label']}）→ "
           f"{remediation_report['verdict']}（{remediation_paths['md'].name}）")
+    print(f"      线上评测：{_sample['total']} 条 trace → bad {_online['evaluator_summary']['bad']} "
+          f"→ 上线判定 {_online['verdict']}")
     print(f"      证据：evidence/（{len(evidence_report['artifacts'])} 项产物 SHA）")
     print(f"[完成] 最终成果：{output_dir / 'final-project'}")
     print(f"[完成] 事件流：{output_dir / 'events.jsonl'}")

@@ -1,0 +1,113 @@
+{
+  "spec_id": "A2-FLOW-TODO",
+  "title": "命令行待办清单（完整多智能体流程演示规格）",
+  "goal": "用多智能体分工实现一个可在命令行增删改查、JSON 文件持久化的待办工具，并交付可复验的项目成果",
+  "requirements": [
+    "REQ-1 需求分析：梳理命令行待办工具的功能边界与验收口径，产出需求规格说明 analysis.md",
+    "REQ-2 架构设计：确定模块划分、数据持久化方案与接口约定，产出架构说明 architecture.md",
+    "REQ-3 实现核心模块：编码实现 todo.py，支持 add/list/done/delete 四个命令并持久化到 JSON 文件",
+    "REQ-4 测试验收：编写自动化测试 test_T2.py，覆盖添加、列表、完成、删除的完整流程",
+    "REQ-5 使用说明：编写 README.md，包含命令行用法、测试命令与交互说明",
+    "REQ-6 交付与验收：汇总交付清单、说明干净环境复验方法，产出 DELIVERY.md"
+  ],
+  "tasks": [],
+  "execution_plan": [
+    {
+      "task_id": "A1",
+      "role": "analyst",
+      "description": "梳理需求边界与验收口径，产出 analysis.md",
+      "outputs": [
+        "analysis.md"
+      ],
+      "depends_on": [],
+      "acceptance": [
+        "覆盖全部 REQ 条目"
+      ],
+      "spec_ref": "REQ-1"
+    },
+    {
+      "task_id": "A2",
+      "role": "architect",
+      "description": "设计模块划分、数据持久化与接口约定，产出 architecture.md",
+      "outputs": [
+        "architecture.md"
+      ],
+      "depends_on": [
+        "A1"
+      ],
+      "acceptance": [
+        "说明模块边界与数据格式"
+      ],
+      "spec_ref": "REQ-2"
+    },
+    {
+      "task_id": "A3",
+      "role": "coder",
+      "description": "实现 todo.py，支持 add/list/done/delete 并持久化到 JSON",
+      "outputs": [
+        "todo.py"
+      ],
+      "depends_on": [
+        "A2"
+      ],
+      "acceptance": [
+        "四个命令可执行",
+        "数据持久化"
+      ],
+      "spec_ref": "REQ-3"
+    },
+    {
+      "task_id": "A4",
+      "role": "test-engineer",
+      "description": "编写自动化测试，覆盖添加、列表、完成、删除流程",
+      "outputs": [
+        "test_T4.py"
+      ],
+      "depends_on": [
+        "A3"
+      ],
+      "acceptance": [
+        "unittest discover 通过"
+      ],
+      "spec_ref": "REQ-4"
+    },
+    {
+      "task_id": "A5",
+      "role": "reviewer",
+      "description": "编写 README.md 使用说明与测试命令",
+      "outputs": [
+        "README.md"
+      ],
+      "depends_on": [
+        "A3"
+      ],
+      "acceptance": [
+        "包含命令行用法与测试命令"
+      ],
+      "spec_ref": "REQ-5"
+    },
+    {
+      "task_id": "A6",
+      "role": "delivery",
+      "description": "汇总交付清单与干净环境复验方法，产出 DELIVERY.md",
+      "outputs": [
+        "DELIVERY.md"
+      ],
+      "depends_on": [
+        "A4",
+        "A5"
+      ],
+      "acceptance": [
+        "包含交付清单与复验步骤"
+      ],
+      "spec_ref": "REQ-6"
+    }
+  ],
+  "acceptance": [
+    "python todo.py add 写报告 能添加一条待办",
+    "python todo.py list 能列出所有待办",
+    "python -m unittest discover 全部通过",
+    "复制项目到干净目录后仍可运行",
+    "每一阶段都有独立状态文件与人工决策记录"
+  ]
+}

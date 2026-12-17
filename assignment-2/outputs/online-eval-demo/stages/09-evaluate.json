@@ -1,0 +1,19 @@
+{
+  "index": 9,
+  "key": "evaluate",
+  "name": "三层评测（技术/业务/体验 + 严重错误闸门）",
+  "side": "B",
+  "status": "done",
+  "started_at": "2026-12-17T19:27:34+08:00",
+  "finished_at": "2026-12-17T19:27:35+08:00",
+  "duration_s": 0.827,
+  "summary": "三层评测：北极星 1.0（excellent），技术 1.0 / 业务 1.0 / 体验 1.0，严重错误 0；阶段 阶段一 · 离线模板链路",
+  "artifacts": [
+    "evaluation-report.json",
+    "evaluation-report.md",
+    "evaluation-history.jsonl"
+  ],
+  "decision": "approve",
+  "attempts": 1,
+  "mode": "offline"
+}

@@ -28,6 +28,10 @@ EVIDENCE_FILES = (
     "integration-report.json",
     "test-report.json",
     "evaluation-report.json",
+    "remediation-report.json",
+    "trace-sample.json",
+    "attribution-report.json",
+    "online-eval-report.json",
     "events.jsonl",
 )
 

@@ -232,6 +232,9 @@ stateDiagram-v2
   产出 `evaluation-report.json` + `evaluation-report.md`，证据包会自动收录。
 - `src/remediation.py`：**评测后处置闭环**（流水线 S10）：对评测不通过的结果分诊（rerun/regenerate/human_review/block），
   沿升级链逐级处理并复评，产出 `remediation-report.json` + `remediation-report.md`。执行器由流水线注入，内核零依赖可单测。
+- `src/evaluators.py`：**评估器族**（流水线 S11）：规则 / LLM-as-Judge / 小模型快评三种评估方式，9 类评估器（多轮记忆、忠实度防幻觉、工具选择、计划、反思、观察和回答相关性等），`EvalPack` 把多个评估器组合成评测包；离线降级为确定性启发式并如实标注，不伪称调用模型。
+- `src/traces.py`：**trace 采集与筛选**：从事件流还原行为轨迹并转成多轮 `history` 输入，确定性分层采样（小数据全量、大数据 5%–10%，严重错误/失败/低分高价值案例强制保留）。
+- `src/attribution.py`：**出错归因 + 回归沉淀**：bad case 归因到工具/记忆/计划/反思/观察/内容/环境，沉淀 `regression/cases.jsonl`（内容指纹去重），回归门禁按「原判坏的评估器必须转好」验收。
 
 > 提示词里会带本轮设计规格的标题 / 目标 / 需求清单（读 `outputs/<run>/input-spec.json`），
 > 否则模型容易凭空想象业务——比如把「命令行待办工具」写成一套带 API 网关和 PostgreSQL 的微服务架构。
@@ -274,6 +277,25 @@ B 侧细节以 `src/agents/registry.py` 文件头注释为准。
 - **真实接入**：`pipeline.py` 的 **S10** 是执行器——rerun 真重跑测试→集成→交付，regenerate 真重派智能体，human_review 接人工门；S9 改为纯诊断不阻断。每轮发 `remediation-*` 事件，作业 3 可回放。`main.py` 一键入口出处置计划。
 - **可独立测试**：内核只做决策与记账、动作由调用方注入（`executor`），`executor=None` 时 dry-run 只出计划。
 - 复现：`python src/pipeline.py --mode offline --output-dir outputs/remediate-demo` 看 `remediation-report.json/.md`；单看分诊 `python src/remediation.py --report <evaluation-report.json>`；调预算 `--remediation-rerun 3`。
+
+### 线上评测完整流程 `src/evaluators.py` + `src/traces.py` + `src/attribution.py`（流水线 S11）
+
+Agent 评测夹在软件工程（CI/CD、单测、回归）和模型训练（benchmark、训练/测试集）之间，评测器是核心。三层评测（S9）和处置（S10）解决"离线产物好不好 / 不好怎么办"，S11 补齐"线上评测怎么跑"的 7 步闭环：
+
+1. **采集 traces**：从 `events.jsonl` 还原行为轨迹，事件转成多轮 `history`[{role,content,ts}] 输入格式；
+2. **筛选 traces**：≤20 条全量纳入，量大按 5%–10% 抽样（`--trace-rate`），严重错误/失败/低分/闸门驳回/模型调用的高价值案例**强制保留**，稳定哈希 + seed 可复现；
+3. **评测任务**：`EvalPack` 把多个评估器组合成一套评测包，支持三种评估方式——
+   - 规则：写死判定，复杂场景可挂 sandbox 回调（规则评估的拓展）；
+   - LLM-as-Judge：判多轮记忆、工具选择、忠实度这类规则不好覆盖的，走 `shared/llm` 统一客户端；
+   - 小模型快评：用便宜的小 model（`LLM_SMALL_MODEL`）快速二值预判，降本；
+4. **收 bad case**：好 case 影响不大，重点收 bad case；缺基准信号判 N/A、不当成功；
+5. **归因**：按评估器类型 + 错误码 + 理由关键词确定性打分，定位工具/记忆/计划/反思/观察/内容/环境，给主因 + 次因 + 证据 + 置信度；
+6. **沉淀回归**：bad case 连同归因写入 `regression/cases.jsonl`，内容指纹去重、带版本号；
+7. **回归门禁**：按「当初判坏的那个评估器必须转好」验收（堵住"别的评估器通过就算修复"的假阳性），通过才 `verdict=ready` 上线。
+
+- **离线诚实降级**：`--mode offline` 时 LLM-as-Judge / 小模型都降级为确定性启发式，`mode` 如实写 `offline-heuristic`，绝不把 mock 当成模型评判；live 才真调模型并记 usage。
+- 复现：`python src/pipeline.py --mode offline --output-dir outputs/online-eval-demo` → 看 `online-eval-report.md`；调采样 `--trace-rate 0.1 --trace-seed 7`；单跑 `python src/evaluators.py --case <case.json>` / `python src/traces.py --output-dir <dir>`。
+
 
 ---
 

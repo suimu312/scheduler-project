@@ -1,0 +1,1527 @@
+{
+  "total": 10,
+  "sampled": 10,
+  "rate": 0.08,
+  "seed": 42,
+  "high_value_total": 0,
+  "high_value_kept": 0,
+  "selected": [
+    {
+      "trace_id": "stage:gate",
+      "decision": "include",
+      "reason": "full-small-dataset",
+      "tags": [],
+      "trace": {
+        "trace_id": "stage:gate",
+        "run_id": "",
+        "task_id": null,
+        "history": [
+          {
+            "role": "assistant",
+            "content": "[gate] 阶段决策：approve → 读入规格 A2-FLOW-TODO，需求 6 条",
+            "ts": "2026-12-17T19:27:32+08:00",
+            "seq": 2
+          },
+          {
+            "role": "assistant",
+            "content": "[gate] 阶段决策：approve → go：规格完整，可进入任务拆解",
+            "ts": "2026-12-17T19:27:32+08:00",
+            "seq": 5
+          },
+          {
+            "role": "assistant",
+            "content": "[gate] 阶段决策：approve → 拆出 6 个任务 → A1:analyst, A2:architect, A3:coder, A4:test-engineer, A5:reviewer, A6:delivery",
+            "ts": "2026-12-17T19:27:32+08:00",
+            "seq": 8
+          },
+          {
+            "role": "assistant",
+            "content": "[gate] 阶段决策：approve → 6 任务 / 5 波次 / 关键路径 A1→A2→A3→A4→A6",
+            "ts": "2026-12-17T19:27:32+08:00",
+            "seq": 11
+          },
+          {
+            "role": "assistant",
+            "content": "[gate] 阶段决策：approve → 6 个智能体任务执行完成：A1:需求分析智能体(analyst) 完成  | A2:架构设计智能体(architect) 完 | A3:编码智能体(coder) / coder | A4:测试工程智能体(test-enginee",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 43
+          },
+          {
+            "role": "assistant",
+            "content": "[gate] 阶段决策：approve → 4 项检查全部通过（业务验收：功能已完成）",
+            "ts": "2026-12-17T19:27:34+08:00",
+            "seq": 46
+          },
+          {
+            "role": "assistant",
+            "content": "[gate] 阶段决策：approve → 集成 6 个文件，缺失 0，冲突 0，接口一致性 0/0",
+            "ts": "2026-12-17T19:27:34+08:00",
+            "seq": 49
+          },
+          {
+            "role": "assistant",
+            "content": "[gate] 阶段决策：approve → 封存 6 个文件（ZIP SHA 2f850093f71d…），干净环境零模型调用复验通过；证据包：evidence/（13 项产物 SHA）",
+            "ts": "2026-12-17T19:27:34+08:00",
+            "seq": 52
+          },
+          {
+            "role": "assistant",
+            "content": "[gate] 阶段决策：approve → 三层评测：北极星 1.0（excellent），技术 1.0 / 业务 1.0 / 体验 1.0，严重错误 0；阶段 阶段一 · 离线模板链路",
+            "ts": "2026-12-17T19:27:35+08:00",
+            "seq": 55
+          },
+          {
+            "role": "assistant",
+            "content": "[gate] 阶段决策：approve → 处置闭环：accepted（0 轮），放行交付 → 放行交付；最终档位 excellent，严重错误 0",
+            "ts": "2026-12-17T19:27:36+08:00",
+            "seq": 59
+          }
+        ],
+        "steps": [
+          {
+            "ts": "2026-12-17T19:27:32+08:00",
+            "run_id": "",
+            "seq": 2,
+            "stage": "gate",
+            "actor": "intake",
+            "action": "阶段决策：approve",
+            "result": "读入规格 A2-FLOW-TODO，需求 6 条",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:32+08:00",
+            "run_id": "",
+            "seq": 5,
+            "stage": "gate",
+            "actor": "review",
+            "action": "阶段决策：approve",
+            "result": "go：规格完整，可进入任务拆解",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:32+08:00",
+            "run_id": "",
+            "seq": 8,
+            "stage": "gate",
+            "actor": "decompose",
+            "action": "阶段决策：approve",
+            "result": "拆出 6 个任务 → A1:analyst, A2:architect, A3:coder, A4:test-engineer, A5:reviewer, A6:delivery",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:32+08:00",
+            "run_id": "",
+            "seq": 11,
+            "stage": "gate",
+            "actor": "orchestrate",
+            "action": "阶段决策：approve",
+            "result": "6 任务 / 5 波次 / 关键路径 A1→A2→A3→A4→A6",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 43,
+            "stage": "gate",
+            "actor": "execute",
+            "action": "阶段决策：approve",
+            "result": "6 个智能体任务执行完成：A1:需求分析智能体(analyst) 完成  | A2:架构设计智能体(architect) 完 | A3:编码智能体(coder) / coder | A4:测试工程智能体(test-enginee",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:34+08:00",
+            "run_id": "",
+            "seq": 46,
+            "stage": "gate",
+            "actor": "test",
+            "action": "阶段决策：approve",
+            "result": "4 项检查全部通过（业务验收：功能已完成）",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:34+08:00",
+            "run_id": "",
+            "seq": 49,
+            "stage": "gate",
+            "actor": "integrate",
+            "action": "阶段决策：approve",
+            "result": "集成 6 个文件，缺失 0，冲突 0，接口一致性 0/0",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:34+08:00",
+            "run_id": "",
+            "seq": 52,
+            "stage": "gate",
+            "actor": "output",
+            "action": "阶段决策：approve",
+            "result": "封存 6 个文件（ZIP SHA 2f850093f71d…），干净环境零模型调用复验通过；证据包：evidence/（13 项产物 SHA）",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:35+08:00",
+            "run_id": "",
+            "seq": 55,
+            "stage": "gate",
+            "actor": "evaluate",
+            "action": "阶段决策：approve",
+            "result": "三层评测：北极星 1.0（excellent），技术 1.0 / 业务 1.0 / 体验 1.0，严重错误 0；阶段 阶段一 · 离线模板链路",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:36+08:00",
+            "run_id": "",
+            "seq": 59,
+            "stage": "gate",
+            "actor": "remediate",
+            "action": "阶段决策：approve",
+            "result": "处置闭环：accepted（0 轮），放行交付 → 放行交付；最终档位 excellent，严重错误 0",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          }
+        ],
+        "signals": {
+          "severe_codes": [],
+          "grade": "excellent",
+          "north_star": 1.0,
+          "gate_passed": true,
+          "test_failed": false,
+          "failed_checks": [],
+          "remediated": false,
+          "model_called": false,
+          "actor": "intake",
+          "stage": "gate"
+        }
+      }
+    },
+    {
+      "trace_id": "stage:orchestrate",
+      "decision": "include",
+      "reason": "full-small-dataset",
+      "tags": [],
+      "trace": {
+        "trace_id": "stage:orchestrate",
+        "run_id": "",
+        "task_id": null,
+        "history": [
+          {
+            "role": "assistant",
+            "content": "[orchestrate] 开始波次 → A1",
+            "ts": "2026-12-17T19:27:32+08:00",
+            "seq": 14
+          },
+          {
+            "role": "assistant",
+            "content": "[orchestrate] 波次结束 → A1:done",
+            "ts": "2026-12-17T19:27:32+08:00",
+            "seq": 18
+          },
+          {
+            "role": "assistant",
+            "content": "[orchestrate] 开始波次 → A2",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 19
+          },
+          {
+            "role": "assistant",
+            "content": "[orchestrate] 波次结束 → A2:done",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 23
+          },
+          {
+            "role": "assistant",
+            "content": "[orchestrate] 开始波次 → A3",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 24
+          },
+          {
+            "role": "assistant",
+            "content": "[orchestrate] 波次结束 → A3:done",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 28
+          },
+          {
+            "role": "assistant",
+            "content": "[orchestrate] 开始波次 → A4 / A5",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 29
+          },
+          {
+            "role": "assistant",
+            "content": "[orchestrate] 波次结束 → A4:done / A5:done",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 36
+          },
+          {
+            "role": "assistant",
+            "content": "[orchestrate] 开始波次 → A6",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 37
+          },
+          {
+            "role": "assistant",
+            "content": "[orchestrate] 波次结束 → A6:done",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 41
+          },
+          {
+            "role": "assistant",
+            "content": "[orchestrate] 全部波次结束 → 完成 6 / 失败 0 / 跳过 0",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 42
+          }
+        ],
+        "steps": [
+          {
+            "ts": "2026-12-17T19:27:32+08:00",
+            "run_id": "",
+            "seq": 14,
+            "stage": "orchestrate",
+            "actor": "wave-1",
+            "action": "开始波次",
+            "result": "A1",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "wave": 1,
+            "status": "running"
+          },
+          {
+            "ts": "2026-12-17T19:27:32+08:00",
+            "run_id": "",
+            "seq": 18,
+            "stage": "orchestrate",
+            "actor": "wave-1",
+            "action": "波次结束",
+            "result": "A1:done",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "wave": 1,
+            "status": "done"
+          },
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 19,
+            "stage": "orchestrate",
+            "actor": "wave-2",
+            "action": "开始波次",
+            "result": "A2",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "wave": 2,
+            "status": "running"
+          },
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 23,
+            "stage": "orchestrate",
+            "actor": "wave-2",
+            "action": "波次结束",
+            "result": "A2:done",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "wave": 2,
+            "status": "done"
+          },
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 24,
+            "stage": "orchestrate",
+            "actor": "wave-3",
+            "action": "开始波次",
+            "result": "A3",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "wave": 3,
+            "status": "running"
+          },
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 28,
+            "stage": "orchestrate",
+            "actor": "wave-3",
+            "action": "波次结束",
+            "result": "A3:done",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "wave": 3,
+            "status": "done"
+          },
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 29,
+            "stage": "orchestrate",
+            "actor": "wave-4",
+            "action": "开始波次",
+            "result": "A4 / A5",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "wave": 4,
+            "status": "running"
+          },
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 36,
+            "stage": "orchestrate",
+            "actor": "wave-4",
+            "action": "波次结束",
+            "result": "A4:done / A5:done",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "wave": 4,
+            "status": "done"
+          },
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 37,
+            "stage": "orchestrate",
+            "actor": "wave-5",
+            "action": "开始波次",
+            "result": "A6",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "wave": 5,
+            "status": "running"
+          },
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 41,
+            "stage": "orchestrate",
+            "actor": "wave-5",
+            "action": "波次结束",
+            "result": "A6:done",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "wave": 5,
+            "status": "done"
+          },
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 42,
+            "stage": "orchestrate",
+            "actor": "orchestrator",
+            "action": "全部波次结束",
+            "result": "完成 6 / 失败 0 / 跳过 0",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "status": "done"
+          }
+        ],
+        "signals": {
+          "severe_codes": [],
+          "grade": "excellent",
+          "north_star": 1.0,
+          "gate_passed": true,
+          "test_failed": false,
+          "failed_checks": [],
+          "remediated": false,
+          "model_called": false,
+          "actor": "wave-1",
+          "stage": "orchestrate"
+        }
+      }
+    },
+    {
+      "trace_id": "stage:remediation",
+      "decision": "include",
+      "reason": "full-small-dataset",
+      "tags": [],
+      "trace": {
+        "trace_id": "stage:remediation",
+        "run_id": "",
+        "task_id": null,
+        "history": [
+          {
+            "role": "user",
+            "content": "[remediation] remediation-start → {\"event\": \"remediation-start\", \"action\": \"accept\", \"grade\": \"excellent\", \"severe\": 0}",
+            "ts": "2026-12-17T19:27:35+08:00",
+            "seq": 58
+          }
+        ],
+        "steps": [
+          {
+            "ts": "2026-12-17T19:27:35+08:00",
+            "run_id": "",
+            "seq": 58,
+            "stage": "remediation",
+            "actor": "operator",
+            "action": "remediation-start",
+            "result": "{\"event\": \"remediation-start\", \"action\": \"accept\", \"grade\": \"excellent\", \"severe\": 0}",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          }
+        ],
+        "signals": {
+          "severe_codes": [],
+          "grade": "excellent",
+          "north_star": 1.0,
+          "gate_passed": true,
+          "test_failed": false,
+          "failed_checks": [],
+          "remediated": false,
+          "model_called": false,
+          "actor": "operator",
+          "stage": "remediation"
+        }
+      }
+    },
+    {
+      "trace_id": "stage:stage",
+      "decision": "include",
+      "reason": "full-small-dataset",
+      "tags": [],
+      "trace": {
+        "trace_id": "stage:stage",
+        "run_id": "",
+        "task_id": null,
+        "history": [
+          {
+            "role": "assistant",
+            "content": "[stage] 开始：规格读入与校验",
+            "ts": "2026-12-17T19:27:32+08:00",
+            "seq": 1
+          },
+          {
+            "role": "assistant",
+            "content": "[stage] 结束：规格读入与校验 → done | 读入规格 A2-FLOW-TODO，需求 6 条",
+            "ts": "2026-12-17T19:27:32+08:00",
+            "seq": 3
+          },
+          {
+            "role": "assistant",
+            "content": "[stage] 开始：规格评审",
+            "ts": "2026-12-17T19:27:32+08:00",
+            "seq": 4
+          },
+          {
+            "role": "assistant",
+            "content": "[stage] 结束：规格评审 → done | go：规格完整，可进入任务拆解",
+            "ts": "2026-12-17T19:27:32+08:00",
+            "seq": 6
+          },
+          {
+            "role": "assistant",
+            "content": "[stage] 开始：任务分解",
+            "ts": "2026-12-17T19:27:32+08:00",
+            "seq": 7
+          },
+          {
+            "role": "assistant",
+            "content": "[stage] 结束：任务分解 → done | 拆出 6 个任务 → A1:analyst, A2:architect, A3:coder, A4:test-engineer, A5:reviewer, A6:delivery",
+            "ts": "2026-12-17T19:27:32+08:00",
+            "seq": 9
+          },
+          {
+            "role": "assistant",
+            "content": "[stage] 开始：编排计划（DAG/波次/关键路径）",
+            "ts": "2026-12-17T19:27:32+08:00",
+            "seq": 10
+          },
+          {
+            "role": "assistant",
+            "content": "[stage] 结束：编排计划（DAG/波次/关键路径） → done | 6 任务 / 5 波次 / 关键路径 A1→A2→A3→A4→A6",
+            "ts": "2026-12-17T19:27:32+08:00",
+            "seq": 12
+          },
+          {
+            "role": "assistant",
+            "content": "[stage] 开始：多智能体分工执行",
+            "ts": "2026-12-17T19:27:32+08:00",
+            "seq": 13
+          },
+          {
+            "role": "assistant",
+            "content": "[stage] 结束：多智能体分工执行 → done | 6 个智能体任务执行完成：A1:需求分析智能体(analyst) 完成  | A2:架构设计智能体(architect) 完 | A3:编码智能体(coder) / coder | A4:测试工程智能体(test-enginee",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 44
+          },
+          {
+            "role": "assistant",
+            "content": "[stage] 开始：自动化测试（独立阶段）",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 45
+          },
+          {
+            "role": "assistant",
+            "content": "[stage] 结束：自动化测试（独立阶段） → done | 4 项检查全部通过（业务验收：功能已完成）",
+            "ts": "2026-12-17T19:27:34+08:00",
+            "seq": 47
+          },
+          {
+            "role": "assistant",
+            "content": "[stage] 开始：集成各智能体产出（独立阶段）",
+            "ts": "2026-12-17T19:27:34+08:00",
+            "seq": 48
+          },
+          {
+            "role": "assistant",
+            "content": "[stage] 结束：集成各智能体产出（独立阶段） → done | 集成 6 个文件，缺失 0，冲突 0，接口一致性 0/0",
+            "ts": "2026-12-17T19:27:34+08:00",
+            "seq": 50
+          },
+          {
+            "role": "assistant",
+            "content": "[stage] 开始：成果封存与复验（独立阶段）",
+            "ts": "2026-12-17T19:27:34+08:00",
+            "seq": 51
+          },
+          {
+            "role": "assistant",
+            "content": "[stage] 结束：成果封存与复验（独立阶段） → done | 封存 6 个文件（ZIP SHA 2f850093f71d…），干净环境零模型调用复验通过；证据包：evidence/（13 项产物 SHA）",
+            "ts": "2026-12-17T19:27:34+08:00",
+            "seq": 53
+          },
+          {
+            "role": "assistant",
+            "content": "[stage] 开始：三层评测（技术/业务/体验 + 严重错误闸门）",
+            "ts": "2026-12-17T19:27:34+08:00",
+            "seq": 54
+          },
+          {
+            "role": "assistant",
+            "content": "[stage] 结束：三层评测（技术/业务/体验 + 严重错误闸门） → done | 三层评测：北极星 1.0（excellent），技术 1.0 / 业务 1.0 / 体验 1.0，严重错误 0；阶段 阶段一 · 离线模板链路",
+            "ts": "2026-12-17T19:27:35+08:00",
+            "seq": 56
+          },
+          {
+            "role": "assistant",
+            "content": "[stage] 开始：评测后处置（分诊/升级/复评闭环）",
+            "ts": "2026-12-17T19:27:35+08:00",
+            "seq": 57
+          },
+          {
+            "role": "assistant",
+            "content": "[stage] 结束：评测后处置（分诊/升级/复评闭环） → done | 处置闭环：accepted（0 轮），放行交付 → 放行交付；最终档位 excellent，严重错误 0",
+            "ts": "2026-12-17T19:27:36+08:00",
+            "seq": 60
+          },
+          {
+            "role": "assistant",
+            "content": "[stage] 开始：线上评测（trace采样→评估器→归因→回归沉淀）",
+            "ts": "2026-12-17T19:27:36+08:00",
+            "seq": 61
+          }
+        ],
+        "steps": [
+          {
+            "ts": "2026-12-17T19:27:32+08:00",
+            "run_id": "",
+            "seq": 1,
+            "stage": "stage",
+            "actor": "stage-01",
+            "action": "开始：规格读入与校验",
+            "result": "",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:32+08:00",
+            "run_id": "",
+            "seq": 3,
+            "stage": "stage",
+            "actor": "stage-01",
+            "action": "结束：规格读入与校验",
+            "result": "done | 读入规格 A2-FLOW-TODO，需求 6 条",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:32+08:00",
+            "run_id": "",
+            "seq": 4,
+            "stage": "stage",
+            "actor": "stage-02",
+            "action": "开始：规格评审",
+            "result": "",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:32+08:00",
+            "run_id": "",
+            "seq": 6,
+            "stage": "stage",
+            "actor": "stage-02",
+            "action": "结束：规格评审",
+            "result": "done | go：规格完整，可进入任务拆解",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:32+08:00",
+            "run_id": "",
+            "seq": 7,
+            "stage": "stage",
+            "actor": "stage-03",
+            "action": "开始：任务分解",
+            "result": "",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:32+08:00",
+            "run_id": "",
+            "seq": 9,
+            "stage": "stage",
+            "actor": "stage-03",
+            "action": "结束：任务分解",
+            "result": "done | 拆出 6 个任务 → A1:analyst, A2:architect, A3:coder, A4:test-engineer, A5:reviewer, A6:delivery",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:32+08:00",
+            "run_id": "",
+            "seq": 10,
+            "stage": "stage",
+            "actor": "stage-04",
+            "action": "开始：编排计划（DAG/波次/关键路径）",
+            "result": "",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:32+08:00",
+            "run_id": "",
+            "seq": 12,
+            "stage": "stage",
+            "actor": "stage-04",
+            "action": "结束：编排计划（DAG/波次/关键路径）",
+            "result": "done | 6 任务 / 5 波次 / 关键路径 A1→A2→A3→A4→A6",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:32+08:00",
+            "run_id": "",
+            "seq": 13,
+            "stage": "stage",
+            "actor": "stage-05",
+            "action": "开始：多智能体分工执行",
+            "result": "",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 44,
+            "stage": "stage",
+            "actor": "stage-05",
+            "action": "结束：多智能体分工执行",
+            "result": "done | 6 个智能体任务执行完成：A1:需求分析智能体(analyst) 完成  | A2:架构设计智能体(architect) 完 | A3:编码智能体(coder) / coder | A4:测试工程智能体(test-enginee",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 45,
+            "stage": "stage",
+            "actor": "stage-06",
+            "action": "开始：自动化测试（独立阶段）",
+            "result": "",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:34+08:00",
+            "run_id": "",
+            "seq": 47,
+            "stage": "stage",
+            "actor": "stage-06",
+            "action": "结束：自动化测试（独立阶段）",
+            "result": "done | 4 项检查全部通过（业务验收：功能已完成）",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:34+08:00",
+            "run_id": "",
+            "seq": 48,
+            "stage": "stage",
+            "actor": "stage-07",
+            "action": "开始：集成各智能体产出（独立阶段）",
+            "result": "",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:34+08:00",
+            "run_id": "",
+            "seq": 50,
+            "stage": "stage",
+            "actor": "stage-07",
+            "action": "结束：集成各智能体产出（独立阶段）",
+            "result": "done | 集成 6 个文件，缺失 0，冲突 0，接口一致性 0/0",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:34+08:00",
+            "run_id": "",
+            "seq": 51,
+            "stage": "stage",
+            "actor": "stage-08",
+            "action": "开始：成果封存与复验（独立阶段）",
+            "result": "",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:34+08:00",
+            "run_id": "",
+            "seq": 53,
+            "stage": "stage",
+            "actor": "stage-08",
+            "action": "结束：成果封存与复验（独立阶段）",
+            "result": "done | 封存 6 个文件（ZIP SHA 2f850093f71d…），干净环境零模型调用复验通过；证据包：evidence/（13 项产物 SHA）",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:34+08:00",
+            "run_id": "",
+            "seq": 54,
+            "stage": "stage",
+            "actor": "stage-09",
+            "action": "开始：三层评测（技术/业务/体验 + 严重错误闸门）",
+            "result": "",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:35+08:00",
+            "run_id": "",
+            "seq": 56,
+            "stage": "stage",
+            "actor": "stage-09",
+            "action": "结束：三层评测（技术/业务/体验 + 严重错误闸门）",
+            "result": "done | 三层评测：北极星 1.0（excellent），技术 1.0 / 业务 1.0 / 体验 1.0，严重错误 0；阶段 阶段一 · 离线模板链路",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:35+08:00",
+            "run_id": "",
+            "seq": 57,
+            "stage": "stage",
+            "actor": "stage-10",
+            "action": "开始：评测后处置（分诊/升级/复评闭环）",
+            "result": "",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:36+08:00",
+            "run_id": "",
+            "seq": 60,
+            "stage": "stage",
+            "actor": "stage-10",
+            "action": "结束：评测后处置（分诊/升级/复评闭环）",
+            "result": "done | 处置闭环：accepted（0 轮），放行交付 → 放行交付；最终档位 excellent，严重错误 0",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          },
+          {
+            "ts": "2026-12-17T19:27:36+08:00",
+            "run_id": "",
+            "seq": 61,
+            "stage": "stage",
+            "actor": "stage-11",
+            "action": "开始：线上评测（trace采样→评估器→归因→回归沉淀）",
+            "result": "",
+            "model_called": false,
+            "model": null,
+            "mode": "offline"
+          }
+        ],
+        "signals": {
+          "severe_codes": [],
+          "grade": "excellent",
+          "north_star": 1.0,
+          "gate_passed": true,
+          "test_failed": false,
+          "failed_checks": [],
+          "remediated": false,
+          "model_called": false,
+          "actor": "stage-01",
+          "stage": "stage"
+        }
+      }
+    },
+    {
+      "trace_id": "task:A1",
+      "decision": "include",
+      "reason": "full-small-dataset",
+      "tags": [],
+      "trace": {
+        "trace_id": "task:A1",
+        "run_id": "",
+        "task_id": "A1",
+        "history": [
+          {
+            "role": "assistant",
+            "content": "[execute] analyst 开始执行 → 第 1 次尝试",
+            "ts": "2026-12-17T19:27:32+08:00",
+            "seq": 15
+          },
+          {
+            "role": "assistant",
+            "content": "[execute] analyst 执行任务 → done：需求分析智能体(analyst) 完成 1 个产物：analysis.md；离线模板产出",
+            "ts": "2026-12-17T19:27:32+08:00",
+            "seq": 16
+          },
+          {
+            "role": "assistant",
+            "content": "[verify] 任务产出校验 → 通过：全部产出存在",
+            "ts": "2026-12-17T19:27:32+08:00",
+            "seq": 17
+          }
+        ],
+        "steps": [
+          {
+            "ts": "2026-12-17T19:27:32+08:00",
+            "run_id": "",
+            "seq": 15,
+            "stage": "execute",
+            "actor": "A1",
+            "action": "analyst 开始执行",
+            "result": "第 1 次尝试",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "task_id": "A1",
+            "wave": 1,
+            "attempt": 1,
+            "status": "running"
+          },
+          {
+            "ts": "2026-12-17T19:27:32+08:00",
+            "run_id": "",
+            "seq": 16,
+            "stage": "execute",
+            "actor": "A1",
+            "action": "analyst 执行任务",
+            "result": "done：需求分析智能体(analyst) 完成 1 个产物：analysis.md；离线模板产出",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "source": "template",
+            "source_detail": "",
+            "functional_status": "unknown",
+            "task_id": "A1",
+            "wave": 1,
+            "attempt": 1,
+            "duration_s": 0.003,
+            "status": "done"
+          },
+          {
+            "ts": "2026-12-17T19:27:32+08:00",
+            "run_id": "",
+            "seq": 17,
+            "stage": "verify",
+            "actor": "A1",
+            "action": "任务产出校验",
+            "result": "通过：全部产出存在",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "task_id": "A1",
+            "wave": 1,
+            "status": "done",
+            "checks": [
+              {
+                "name": "产出存在：analysis.md",
+                "passed": true
+              }
+            ]
+          }
+        ],
+        "signals": {
+          "severe_codes": [],
+          "grade": "excellent",
+          "north_star": 1.0,
+          "gate_passed": true,
+          "test_failed": false,
+          "failed_checks": [],
+          "remediated": false,
+          "model_called": false,
+          "actor": "A1",
+          "stage": "execute"
+        }
+      }
+    },
+    {
+      "trace_id": "task:A2",
+      "decision": "include",
+      "reason": "full-small-dataset",
+      "tags": [],
+      "trace": {
+        "trace_id": "task:A2",
+        "run_id": "",
+        "task_id": "A2",
+        "history": [
+          {
+            "role": "assistant",
+            "content": "[execute] architect 开始执行 → 第 1 次尝试",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 20
+          },
+          {
+            "role": "assistant",
+            "content": "[execute] architect 执行任务 → done：架构设计智能体(architect) 完成 1 个产物：architecture.md；离线模板产出",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 21
+          },
+          {
+            "role": "assistant",
+            "content": "[verify] 任务产出校验 → 通过：全部产出存在",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 22
+          }
+        ],
+        "steps": [
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 20,
+            "stage": "execute",
+            "actor": "A2",
+            "action": "architect 开始执行",
+            "result": "第 1 次尝试",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "task_id": "A2",
+            "wave": 2,
+            "attempt": 1,
+            "status": "running"
+          },
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 21,
+            "stage": "execute",
+            "actor": "A2",
+            "action": "architect 执行任务",
+            "result": "done：架构设计智能体(architect) 完成 1 个产物：architecture.md；离线模板产出",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "source": "template",
+            "source_detail": "",
+            "functional_status": "unknown",
+            "task_id": "A2",
+            "wave": 2,
+            "attempt": 1,
+            "duration_s": 0.003,
+            "status": "done"
+          },
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 22,
+            "stage": "verify",
+            "actor": "A2",
+            "action": "任务产出校验",
+            "result": "通过：全部产出存在",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "task_id": "A2",
+            "wave": 2,
+            "status": "done",
+            "checks": [
+              {
+                "name": "产出存在：architecture.md",
+                "passed": true
+              }
+            ]
+          }
+        ],
+        "signals": {
+          "severe_codes": [],
+          "grade": "excellent",
+          "north_star": 1.0,
+          "gate_passed": true,
+          "test_failed": false,
+          "failed_checks": [],
+          "remediated": false,
+          "model_called": false,
+          "actor": "A2",
+          "stage": "execute"
+        }
+      }
+    },
+    {
+      "trace_id": "task:A3",
+      "decision": "include",
+      "reason": "full-small-dataset",
+      "tags": [],
+      "trace": {
+        "trace_id": "task:A3",
+        "run_id": "",
+        "task_id": "A3",
+        "history": [
+          {
+            "role": "assistant",
+            "content": "[execute] coder 开始执行 → 第 1 次尝试",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 25
+          },
+          {
+            "role": "assistant",
+            "content": "[execute] coder 执行任务 → done：编码智能体(coder) / coder 生成 1 个文件：todo.py；来源=规则生成（todo.py:规则生成）",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 26
+          },
+          {
+            "role": "assistant",
+            "content": "[verify] 任务产出校验 → 通过：全部产出存在",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 27
+          }
+        ],
+        "steps": [
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 25,
+            "stage": "execute",
+            "actor": "A3",
+            "action": "coder 开始执行",
+            "result": "第 1 次尝试",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "task_id": "A3",
+            "wave": 3,
+            "attempt": 1,
+            "status": "running"
+          },
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 26,
+            "stage": "execute",
+            "actor": "A3",
+            "action": "coder 执行任务",
+            "result": "done：编码智能体(coder) / coder 生成 1 个文件：todo.py；来源=规则生成（todo.py:规则生成）",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "source": "rule",
+            "source_detail": "",
+            "functional_status": "implemented",
+            "task_id": "A3",
+            "wave": 3,
+            "attempt": 1,
+            "duration_s": 0.002,
+            "status": "done"
+          },
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 27,
+            "stage": "verify",
+            "actor": "A3",
+            "action": "任务产出校验",
+            "result": "通过：全部产出存在",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "task_id": "A3",
+            "wave": 3,
+            "status": "done",
+            "checks": [
+              {
+                "name": "产出存在：todo.py",
+                "passed": true
+              }
+            ]
+          }
+        ],
+        "signals": {
+          "severe_codes": [],
+          "grade": "excellent",
+          "north_star": 1.0,
+          "gate_passed": true,
+          "test_failed": false,
+          "failed_checks": [],
+          "remediated": false,
+          "model_called": false,
+          "actor": "A3",
+          "stage": "execute"
+        }
+      }
+    },
+    {
+      "trace_id": "task:A4",
+      "decision": "include",
+      "reason": "full-small-dataset",
+      "tags": [],
+      "trace": {
+        "trace_id": "task:A4",
+        "run_id": "",
+        "task_id": "A4",
+        "history": [
+          {
+            "role": "assistant",
+            "content": "[execute] test-engineer 开始执行 → 第 1 次尝试",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 30
+          },
+          {
+            "role": "assistant",
+            "content": "[execute] test-engineer 执行任务 → done：测试工程智能体(test-engineer) / test-engineer 生成 1 个文件：test_T4.py；来源=规则生成（test_T4.py:规则生成）",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 32
+          },
+          {
+            "role": "assistant",
+            "content": "[verify] 任务产出校验 → 通过：全部产出存在",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 33
+          }
+        ],
+        "steps": [
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 30,
+            "stage": "execute",
+            "actor": "A4",
+            "action": "test-engineer 开始执行",
+            "result": "第 1 次尝试",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "task_id": "A4",
+            "wave": 4,
+            "attempt": 1,
+            "status": "running"
+          },
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 32,
+            "stage": "execute",
+            "actor": "A4",
+            "action": "test-engineer 执行任务",
+            "result": "done：测试工程智能体(test-engineer) / test-engineer 生成 1 个文件：test_T4.py；来源=规则生成（test_T4.py:规则生成）",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "source": "rule",
+            "source_detail": "",
+            "functional_status": "implemented",
+            "task_id": "A4",
+            "wave": 4,
+            "attempt": 1,
+            "duration_s": 0.003,
+            "status": "done"
+          },
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 33,
+            "stage": "verify",
+            "actor": "A4",
+            "action": "任务产出校验",
+            "result": "通过：全部产出存在",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "task_id": "A4",
+            "wave": 4,
+            "status": "done",
+            "checks": [
+              {
+                "name": "产出存在：test_T4.py",
+                "passed": true
+              }
+            ]
+          }
+        ],
+        "signals": {
+          "severe_codes": [],
+          "grade": "excellent",
+          "north_star": 1.0,
+          "gate_passed": true,
+          "test_failed": false,
+          "failed_checks": [],
+          "remediated": false,
+          "model_called": false,
+          "actor": "A4",
+          "stage": "execute"
+        }
+      }
+    },
+    {
+      "trace_id": "task:A5",
+      "decision": "include",
+      "reason": "full-small-dataset",
+      "tags": [],
+      "trace": {
+        "trace_id": "task:A5",
+        "run_id": "",
+        "task_id": "A5",
+        "history": [
+          {
+            "role": "assistant",
+            "content": "[execute] reviewer 开始执行 → 第 1 次尝试",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 31
+          },
+          {
+            "role": "assistant",
+            "content": "[execute] reviewer 执行任务 → done：reviewer 生成 1 个文件：README.md；来源=规则生成（README.md:规则生成）",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 34
+          },
+          {
+            "role": "assistant",
+            "content": "[verify] 任务产出校验 → 通过：全部产出存在",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 35
+          }
+        ],
+        "steps": [
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 31,
+            "stage": "execute",
+            "actor": "A5",
+            "action": "reviewer 开始执行",
+            "result": "第 1 次尝试",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "task_id": "A5",
+            "wave": 4,
+            "attempt": 1,
+            "status": "running"
+          },
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 34,
+            "stage": "execute",
+            "actor": "A5",
+            "action": "reviewer 执行任务",
+            "result": "done：reviewer 生成 1 个文件：README.md；来源=规则生成（README.md:规则生成）",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "source": "rule",
+            "source_detail": "",
+            "functional_status": "implemented",
+            "task_id": "A5",
+            "wave": 4,
+            "attempt": 1,
+            "duration_s": 0.003,
+            "status": "done"
+          },
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 35,
+            "stage": "verify",
+            "actor": "A5",
+            "action": "任务产出校验",
+            "result": "通过：全部产出存在",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "task_id": "A5",
+            "wave": 4,
+            "status": "done",
+            "checks": [
+              {
+                "name": "产出存在：README.md",
+                "passed": true
+              }
+            ]
+          }
+        ],
+        "signals": {
+          "severe_codes": [],
+          "grade": "excellent",
+          "north_star": 1.0,
+          "gate_passed": true,
+          "test_failed": false,
+          "failed_checks": [],
+          "remediated": false,
+          "model_called": false,
+          "actor": "A5",
+          "stage": "execute"
+        }
+      }
+    },
+    {
+      "trace_id": "task:A6",
+      "decision": "include",
+      "reason": "full-small-dataset",
+      "tags": [],
+      "trace": {
+        "trace_id": "task:A6",
+        "run_id": "",
+        "task_id": "A6",
+        "history": [
+          {
+            "role": "assistant",
+            "content": "[execute] delivery 开始执行 → 第 1 次尝试",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 38
+          },
+          {
+            "role": "assistant",
+            "content": "[execute] delivery 执行任务 → done：交付智能体(delivery) 完成 1 个产物：DELIVERY.md；离线模板产出",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 39
+          },
+          {
+            "role": "assistant",
+            "content": "[verify] 任务产出校验 → 通过：全部产出存在",
+            "ts": "2026-12-17T19:27:33+08:00",
+            "seq": 40
+          }
+        ],
+        "steps": [
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 38,
+            "stage": "execute",
+            "actor": "A6",
+            "action": "delivery 开始执行",
+            "result": "第 1 次尝试",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "task_id": "A6",
+            "wave": 5,
+            "attempt": 1,
+            "status": "running"
+          },
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 39,
+            "stage": "execute",
+            "actor": "A6",
+            "action": "delivery 执行任务",
+            "result": "done：交付智能体(delivery) 完成 1 个产物：DELIVERY.md；离线模板产出",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "source": "template",
+            "source_detail": "",
+            "functional_status": "unknown",
+            "task_id": "A6",
+            "wave": 5,
+            "attempt": 1,
+            "duration_s": 0.002,
+            "status": "done"
+          },
+          {
+            "ts": "2026-12-17T19:27:33+08:00",
+            "run_id": "",
+            "seq": 40,
+            "stage": "verify",
+            "actor": "A6",
+            "action": "任务产出校验",
+            "result": "通过：全部产出存在",
+            "model_called": false,
+            "model": null,
+            "mode": "offline",
+            "task_id": "A6",
+            "wave": 5,
+            "status": "done",
+            "checks": [
+              {
+                "name": "产出存在：DELIVERY.md",
+                "passed": true
+              }
+            ]
+          }
+        ],
+        "signals": {
+          "severe_codes": [],
+          "grade": "excellent",
+          "north_star": 1.0,
+          "gate_passed": true,
+          "test_failed": false,
+          "failed_checks": [],
+          "remediated": false,
+          "model_called": false,
+          "actor": "A6",
+          "stage": "execute"
+        }
+      }
+    }
+  ],
+  "excluded": [],
+  "summary": "数据量 10 条 ≤ 20，按视频原则全量纳入评测（不抽样）"
+}
