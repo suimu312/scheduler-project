@@ -27,6 +27,7 @@ EVIDENCE_FILES = (
     "run-state.json",
     "integration-report.json",
     "test-report.json",
+    "acceptance-matrix.json",
     "evaluation-report.json",
     "remediation-report.json",
     "trace-sample.json",

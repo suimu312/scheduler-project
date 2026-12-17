@@ -306,6 +306,16 @@ Agent 评测夹在软件工程（CI/CD、单测、回归）和模型训练（ben
 - 逐节点检查器见 `节点可验证性-差距与改造方案.md`（含 P1 验收矩阵 / P2 通用契约 / P3 成本隔离的后续路线）。
 - 复现：`python src/pipeline.py --mode offline --output-dir outputs/flow` → `verification-report.json`；单测 `python -m unittest discover -s tests -p "test_verification.py"`。
 
+### 验收断言矩阵 `src/acceptance_matrix.py`（P1：把模糊标准变成可执行断言）
+
+老师反馈的落点：验收标准不再靠「能/可/通过」关键词判可验收，而是翻译成可执行断言并绑定真实运行结果：
+
+- **静态判定**（S2 `review._is_verifiable`）：文本能归类成具体断言（CLI / 单测 / 退出码 / 产物 / 输出）才算可验收；
+- **动态绑定**（S8 封存后）：每条断言按类型找 `test-report.json` / `delivery-report.json` 里的真实 check（含嵌套 CLI 探针），记录命令、退出码、通过状态；无证据标 `unverifiable` 不当通过；
+- **`acceptance-matrix.json`**：验收断言表 + 需求覆盖表（用任务真实执行状态判定），`verdict=hold` 表示有失败/无证据断言或需求未全验证；不放宽机械退出码；
+- 不造假关联：验收文本没写 REQ 编号就留空，不按序号硬对齐。
+- 复现：`python src/acceptance_matrix.py --spec samples/design-specs/todo-cli-full.json --output-dir outputs/flow`；单测 `python -m unittest discover -s tests -p "test_acceptance_matrix.py"`。
+
 
 ---
 

@@ -58,6 +58,7 @@ from stages import StageRejected, StageRunner  # noqa: E402
 from verification import (  # noqa: E402
     make_receipt, finalize_receipts, build_verification_report, write_verification_report,
 )
+from acceptance_matrix import build_acceptance_matrix, write_acceptance_matrix  # noqa: E402
 from main import _resolve_modes  # noqa: E402
 from agents import specialists  # noqa: F401,E402  导入即注册扩展角色
 from agents.registry import dispatch, registered_roles  # noqa: E402
@@ -243,19 +244,28 @@ def _s7(ctx: dict[str, Any]) -> dict[str, Any]:
 def _s8(ctx: dict[str, Any]) -> dict[str, Any]:
     delivery = deliver(ctx["output_dir"] / "final-project", ctx["output_dir"])
     ctx["delivery"] = delivery
-    evidence = export_evidence(ctx["output_dir"])
+    # P1：封存后证据齐全，此时把每条验收标准绑定到真实 check，生成断言矩阵。
+    matrix = build_acceptance_matrix(ctx["spec"], ctx["output_dir"])
+    write_acceptance_matrix(matrix, ctx["output_dir"])
+    ctx["acceptance_matrix"] = matrix
+    evidence = export_evidence(ctx["output_dir"])  # 刷新证据包，让矩阵也进 SHA
     ctx["evidence"] = evidence
     return {
         "status": "done" if delivery.get("passed") else "failed",
-        "summary": delivery["summary"] + f"；证据包：evidence/（{len(evidence['artifacts'])} 项产物 SHA）",
-        "artifacts": delivery["artifacts"] + ["evidence/"],
+        "summary": (delivery["summary"]
+                    + f"；证据包：evidence/（{len(evidence['artifacts'])} 项产物 SHA）"
+                    + f"；验收矩阵：{matrix['coverage']['passed']}/{matrix['coverage']['acceptance_total']} 条有真实证据"),
+        "artifacts": delivery["artifacts"] + ["evidence/", "acceptance-matrix.json"],
         "verification": make_receipt(
-            "s8.delivery / deliver+export_evidence", ctx["output_dir"],
-            inputs=["final-project/", "test-report.json", "integration-report.json"],
-            outputs=["delivery-report.json", "evidence/"],
+            "s8.delivery / deliver+export_evidence+acceptance_matrix", ctx["output_dir"],
+            inputs=["final-project/", "test-report.json", "integration-report.json",
+                    "delivery-report.json", "task-list.json"],
+            outputs=["delivery-report.json", "acceptance-matrix.json", "evidence/"],
             passed=bool(delivery.get("passed")),
-            evidence=["delivery-report.json", "evidence/evidence-report.json"],
-            detail=delivery["summary"] + f"；证据包 {len(evidence['artifacts'])} 项 SHA",
+            evidence=["delivery-report.json", "acceptance-matrix.json",
+                      "evidence/evidence-report.json"],
+            detail=(delivery["summary"]
+                    + f"；证据包 {len(evidence['artifacts'])} 项 SHA；验收矩阵判定 {matrix['verdict']}"),
         ),
     }
 

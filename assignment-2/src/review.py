@@ -25,6 +25,7 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from shared.observability import now_iso  # noqa: E402
+from acceptance_matrix import classify  # noqa: E402  P1：可验收性用「能否生成可执行断言」判定
 
 REQUIRED_FIELDS = ("spec_id", "title", "goal", "requirements", "acceptance")
 
@@ -56,8 +57,13 @@ def _req_id(text: str) -> str:
 
 
 def _is_verifiable(text: str) -> bool:
-    lowered = text.lower()
-    return any(word in lowered for word in VERIFIABLE_WORDS)
+    """能否落到一条可执行断言（P1 升级）。
+
+    旧口径只查「能/可/通过」等关键词——太弱，「能运行」也算可验收。
+    新口径要求文本能被归类成一种具体断言（CLI 命令 / 单测 / 退出码 /
+    产物文件 / 输出匹配），归不出类就是不可验收。
+    """
+    return classify(text) != "unverifiable"
 
 
 # ---------------------------------------------------------------- 规则评审
