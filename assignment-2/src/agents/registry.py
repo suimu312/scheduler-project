@@ -758,7 +758,23 @@ def _build_prompt(filename: str, env: TaskEnvelope, workspace: Optional[Path] = 
 def _generate_content(
     filename: str, env: TaskEnvelope, mode: str, workspace: Optional[Path] = None
 ) -> tuple[str, bool, Optional[str], Optional[str]]:
-    """返回 (文件内容, 是否真实调用模型, 模型名, 失败原因)。"""
+    """返回 (文件内容, 是否真实调用模型, 模型名, 失败原因)。
+
+    两类产物分流（与 web_render / acceptance.template_for 的设计一致）：
+    - **确定性渲染件**（网页 index/styles/app.js、test_web.py、wordcount 主模块等）：
+      由 ``acceptance.template_for`` 按本轮规格渲染，骨架与验收契约（设计 token、
+      明暗主题、看板三视图、图标库等）固化在渲染器里，模型不许覆盖——否则模型
+      写的简化 HTML 会和严格版 test_web.py 对不上，交付必挂。这里仍然如实返回
+      ``called=False``，不假装调了模型。
+    - **文档/自由代码件**（analysis/architecture/README/DELIVERY、todo.py 等）：
+      live 走模型真实生成，校验不通过带错误回喂修一版，仍不行才回退模板。
+    """
+    deterministic = acceptance.template_for(
+        filename, acceptance.load_spec(workspace), env
+    )
+    if deterministic is not None:
+        return deterministic, False, None, None
+
     template = _content_for(filename, env, workspace)
     if mode != "live":
         return template, False, None, None
