@@ -339,10 +339,183 @@ def review_spec(
     }
 
 
+def validate_spec_schema(spec: dict[str, Any]) -> list[dict[str, str]]:
+    """S1 设计规格模板校验。
+
+    兼容旧口径（requirements 为 "REQ-1 ..." 字符串），同时支持标准对象格式：
+      {"id": "REQ-1", "text": "...", "acceptance": ["可执行断言"]}
+    返回 findings；severity=blocker 的项会让 S1 直接失败，不进入评审。
+    """
+    findings: list[dict[str, str]] = []
+    if not isinstance(spec, dict):
+        return [_finding("spec_not_object", "blocker", "设计规格顶层必须是 JSON 对象", "spec")]
+    for field_name in ("spec_id", "title", "goal"):
+        value = spec.get(field_name)
+        if not isinstance(value, str) or not value.strip():
+            findings.append(_finding("missing_field", "blocker", f"缺少必填字段：{field_name}", field_name))
+    for field_name in ("requirements", "acceptance"):
+        value = spec.get(field_name)
+        if not isinstance(value, list) or not value:
+            findings.append(_finding("missing_field", "blocker", f"缺少必填字段或不是非空数组：{field_name}", field_name))
+
+    requirements = spec.get("requirements") if isinstance(spec.get("requirements"), list) else []
+    seen_requirements: dict[str, int] = {}
+    legacy_requirements = 0
+    for index, raw in enumerate(requirements):
+        ref = f"requirements[{index}]"
+        if isinstance(raw, str):
+            legacy_requirements += 1
+            text = raw.strip()
+            if not text:
+                findings.append(_finding("empty_requirement", "blocker", f"{ref} 是空的", ref))
+                continue
+            req_id = _req_id(text)
+            if not req_id:
+                findings.append(_finding("no_requirement_id", "blocker", f"{ref} 没有需求编号（如 REQ-1）", ref))
+            elif req_id in seen_requirements:
+                findings.append(_finding(
+                    "duplicate_requirement_id", "blocker",
+                    f"{ref} 与 requirements[{seen_requirements[req_id]}] 编号重复：{req_id}", ref,
+                ))
+            else:
+                seen_requirements[req_id] = index
+            continue
+        if not isinstance(raw, dict):
+            findings.append(_finding("bad_requirement", "blocker", f"{ref} 必须是字符串或对象", ref))
+            continue
+        req_id = str(raw.get("id") or raw.get("requirement_id") or "").strip()
+        text = str(raw.get("text") or raw.get("description") or "").strip()
+        if not req_id:
+            findings.append(_finding("no_requirement_id", "blocker", f"{ref} 缺少 id", ref))
+        elif req_id in seen_requirements:
+            findings.append(_finding(
+                "duplicate_requirement_id", "blocker",
+                f"{ref} 与 requirements[{seen_requirements[req_id]}] 编号重复：{req_id}", ref,
+            ))
+        else:
+            seen_requirements[req_id] = index
+        if not text:
+            findings.append(_finding("empty_requirement", "blocker", f"{ref} 缺少 text/description", ref))
+        req_acceptance = raw.get("acceptance")
+        if not isinstance(req_acceptance, list) or not [item for item in req_acceptance if str(item).strip()]:
+            findings.append(_finding(
+                "requirement_without_acceptance", "blocker",
+                f"{ref}（{req_id or '无编号'}）缺少可测的 acceptance", ref,
+            ))
+        elif not any(_is_verifiable(str(item)) for item in req_acceptance):
+            findings.append(_finding(
+                "requirement_acceptance_not_verifiable", "warning",
+                f"{ref} 的 acceptance 看不出可执行验证方式", ref,
+            ))
+    if legacy_requirements:
+        findings.append(_finding(
+            "legacy_requirement_format", "warning",
+            "requirements 仍是字符串格式；新规格请用 {id, text, acceptance[]} 对象格式", "requirements",
+        ))
+
+    acceptance = spec.get("acceptance") if isinstance(spec.get("acceptance"), list) else []
+    for index, item in enumerate(acceptance):
+        if isinstance(item, str) and item.strip() and not _is_verifiable(item):
+            findings.append(_finding(
+                "acceptance_not_verifiable", "warning",
+                f"acceptance[{index}] 看不出如何验证：{item[:60]}", f"acceptance[{index}]",
+            ))
+
+    plans = spec.get("execution_plan") or spec.get("tasks") or []
+    if plans and not isinstance(plans, list):
+        findings.append(_finding("bad_execution_plan", "blocker", "execution_plan/tasks 必须是数组", "execution_plan"))
+        plans = []
+    if isinstance(plans, list) and plans:
+        task_ids: list[str] = []
+        for index, raw in enumerate(plans):
+            ref = f"execution_plan[{index}]"
+            if not isinstance(raw, dict):
+                findings.append(_finding("bad_execution_plan_task", "blocker", f"{ref} 必须是对象", ref))
+                continue
+            task_id = str(raw.get("task_id") or "").strip()
+            if not task_id:
+                findings.append(_finding("task_without_id", "blocker", f"{ref} 缺少 task_id", ref))
+                continue
+            if task_id in task_ids:
+                findings.append(_finding("duplicate_task_id", "blocker", f"execution_plan 里 task_id 重复：{task_id}", ref))
+            task_ids.append(task_id)
+        known_tasks = set(task_ids)
+        known_requirements = set(seen_requirements)
+        for index, raw in enumerate(plans):
+            if not isinstance(raw, dict):
+                continue
+            ref = f"execution_plan[{index}]"
+            for dep in raw.get("depends_on") or []:
+                if str(dep) not in known_tasks:
+                    findings.append(_finding(
+                        "task_dependency_missing", "blocker",
+                        f"{ref}（{raw.get('task_id')}）依赖了不存在的任务：{dep}", ref,
+                    ))
+            spec_ref = str(raw.get("spec_ref") or "").strip()
+            if spec_ref and known_requirements and spec_ref not in known_requirements:
+                findings.append(_finding(
+                    "spec_ref_not_traceable", "blocker",
+                    f"{ref}（{raw.get('task_id')}）的 spec_ref 不在需求编号里：{spec_ref}", ref,
+                ))
+        cycle = _find_cycle({
+            str(task.get("task_id", "")): [str(dep) for dep in (task.get("depends_on") or [])]
+            for task in plans if isinstance(task, dict)
+        })
+        if cycle:
+            findings.append(_finding("task_cycle", "blocker", "execution_plan 依赖成环：" + "→".join(cycle), "execution_plan"))
+    return findings
+
+
+def _md_text(value: Any) -> str:
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+    return str(text).replace("|", "\\|").replace("\n", " ")
+
+
+def render_review_markdown(report: dict[str, Any]) -> str:
+    """把 review-report.json 转成可读的 Markdown（长文本可视化用）。"""
+    lines: list[str] = ["# 规格评审报告", ""]
+    lines.append(f"- 规格：`{report.get('spec_id', '—')}`")
+    lines.append(f"- 结论：**{report.get('conclusion', '—')}** — {report.get('summary', '')}")
+    lines.append(f"- 评审方：{report.get('reviewer', '—')}　模式：{report.get('mode', '—')}"
+                 f"　模型：{report.get('model') or '未调用在线模型'}")
+    lines.append(f"- 检查时间：{report.get('checked_at', '—')}")
+    scores = report.get("scores") or {}
+    if scores:
+        lines += ["", "## 评分", "", "| 维度 | 分数 |", "|---|---|"]
+        for key, value in scores.items():
+            lines.append(f"| {_md_text(key)} | {_md_text(value)} |")
+    findings = report.get("findings") or []
+    if findings:
+        lines += ["", "## 问题清单", ""]
+        for severity in ("blocker", "warning", "info"):
+            group = [item for item in findings if isinstance(item, dict) and item.get("severity") == severity]
+            if not group:
+                continue
+            lines.append(f"### {severity}（{len(group)}）")
+            for item in group:
+                ref = item.get("ref") or ""
+                suffix = f"（{ref}）" if ref else ""
+                lines.append(f"- `{item.get('code', '')}` {item.get('message', '')}{suffix}")
+            lines.append("")
+    for label, key in (("缺口", "gaps"), ("风险", "risks"), ("歧义", "ambiguities"),
+                       ("不可验收", "non_acceptable"), ("建议", "suggestions")):
+        items = report.get(key) or []
+        if not items:
+            continue
+        lines += ["", f"## {label}", ""]
+        lines += [f"- {_md_text(item)}" for item in items]
+    requirement_ids = report.get("requirement_ids") or []
+    if requirement_ids:
+        lines += ["", "## 需求编号", "", ", ".join(f"`{item}`" for item in requirement_ids)]
+    return "\n".join(lines) + "\n"
+
+
 def write_review_report(report: dict[str, Any], output_dir: str | Path) -> Path:
     target = Path(output_dir) / "review-report.json"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    markdown = Path(output_dir) / "review-report.md"
+    markdown.write_text(render_review_markdown(report), encoding="utf-8")
     return target
 
 

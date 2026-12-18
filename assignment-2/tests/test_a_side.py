@@ -36,7 +36,7 @@ from orchestrator import (  # noqa: E402
     topological_waves,
     validate_plan,
 )
-from review import review_spec  # noqa: E402
+from review import review_spec, validate_spec_schema, write_review_report  # noqa: E402
 
 
 def _sample() -> dict:
@@ -135,6 +135,58 @@ class ReviewTest(unittest.TestCase):
         self.assertEqual(report["mode"], "offline")
         self.assertEqual(report["requested_mode"], "live")
         self.assertTrue(any(item["code"] == "llm_unavailable" for item in report["findings"]))
+
+
+class TemplateAndMarkdownTest(unittest.TestCase):
+    def test_template_sample_passes_schema(self) -> None:
+        spec = json.loads((HERE.parent / "samples" / "design-spec-template.json").read_text(encoding="utf-8"))
+        blockers = [item for item in validate_spec_schema(spec) if item["severity"] == "blocker"]
+        self.assertEqual(blockers, [])
+
+    def test_legacy_sample_has_no_schema_blockers(self) -> None:
+        blockers = [item for item in validate_spec_schema(_sample()) if item["severity"] == "blocker"]
+        self.assertEqual(blockers, [])
+
+    def test_object_requirement_without_acceptance_blocks(self) -> None:
+        spec = {
+            "spec_id": "S", "title": "t", "goal": "g",
+            "requirements": [{"id": "REQ-1", "text": "做一个工具"}],
+            "acceptance": ["能运行"],
+        }
+        codes = [item["code"] for item in validate_spec_schema(spec) if item["severity"] == "blocker"]
+        self.assertIn("requirement_without_acceptance", codes)
+
+    def test_dangling_dependency_blocks(self) -> None:
+        spec = {
+            "spec_id": "S", "title": "t", "goal": "g",
+            "requirements": [{"id": "REQ-1", "text": "做一个工具", "acceptance": ["能运行"]}],
+            "execution_plan": [{"task_id": "A1", "outputs": ["a.py"], "depends_on": ["A404"]}],
+            "acceptance": ["能运行"],
+        }
+        codes = [item["code"] for item in validate_spec_schema(spec) if item["severity"] == "blocker"]
+        self.assertIn("task_dependency_missing", codes)
+
+    def test_review_markdown_written(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            report = review_spec(_sample())
+            write_review_report(report, tmp)
+            markdown = Path(tmp) / "review-report.md"
+            self.assertTrue(markdown.exists())
+            text = markdown.read_text(encoding="utf-8")
+            self.assertIn("# 规格评审报告", text)
+            self.assertIn("结论", text)
+
+    def test_task_list_markdown_written(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            spec = _sample()
+            tasks = decompose(spec)
+            write_task_list(tasks, spec, tmp)
+            markdown = Path(tmp) / "task-list.md"
+            self.assertTrue(markdown.exists())
+            text = markdown.read_text(encoding="utf-8")
+            self.assertIn("需求 → 任务 覆盖矩阵", text)
+            self.assertIn("T1", text)
+            self.assertIn("任务清单", text)
 
 
 class DecomposeTest(unittest.TestCase):

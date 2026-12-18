@@ -36,8 +36,8 @@ for candidate in (str(HERE), str(REPO_ROOT)):
 
 from shared.llm import get_client, load_dotenv  # noqa: E402
 from events import get_event_log  # noqa: E402
-from review import load_spec, review_spec, write_review_report  # noqa: E402
-from orchestrator import build_plan, run_plan, validate_plan, write_plan  # noqa: E402
+from review import load_spec, review_spec, validate_spec_schema, write_review_report  # noqa: E402
+from orchestrator import build_plan, run_plan, validate_plan, write_plan, write_plan_markdown  # noqa: E402
 from decomposer import write_task_list  # noqa: E402
 from integrator import integrate  # noqa: E402
 from tester import test_project  # noqa: E402
@@ -116,15 +116,33 @@ def _s1(ctx: dict[str, Any]) -> dict[str, Any]:
     (ctx["output_dir"] / "input-spec.json").write_text(
         json.dumps(spec, ensure_ascii=False, indent=2), encoding="utf-8"
     )
+    schema_findings = validate_spec_schema(spec)
+    blockers = [item for item in schema_findings if item.get("severity") == "blocker"]
+    evidence_path = ctx["output_dir"] / "spec-validation.json"
+    evidence_path.write_text(json.dumps({
+        "passed": not blockers,
+        "schema_version": str(spec.get("schema_version") or "legacy"),
+        "blockers": blockers,
+        "findings": schema_findings,
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
+    passed = not blockers
+    if passed:
+        summary = f"读入规格 {spec.get('spec_id')}，需求 {len(spec.get('requirements', []))} 条；S1 模板校验通过"
+    else:
+        first = blockers[0].get("message", "") if blockers else ""
+        summary = f"规格模板校验未通过（{len(blockers)} 个阻断项）：{first}"
     return {
-        "summary": f"读入规格 {spec.get('spec_id')}，需求 {len(spec.get('requirements', []))} 条",
-        "artifacts": [str(ctx["spec_path"]), "input-spec.json"],
+        "status": "done" if passed else "failed",
+        "summary": summary,
+        "artifacts": [str(ctx["spec_path"]), "input-spec.json", "spec-validation.json"],
         "verification": make_receipt(
-            "s1.load_spec / json.parse", ctx["output_dir"],
-            inputs=[str(ctx["spec_path"])], outputs=["input-spec.json"],
-            passed=bool(spec) and bool(spec.get("spec_id")),
-            evidence=["input-spec.json"],
-            detail=f"规格 JSON 解析成功，{len(spec.get('requirements', []))} 条需求",
+            "s1.load_spec / validate_spec_schema", ctx["output_dir"],
+            inputs=[str(ctx["spec_path"])], outputs=["input-spec.json", "spec-validation.json"],
+            passed=passed,
+            evidence=["input-spec.json", "spec-validation.json"],
+            detail=(f"S1 模板校验通过：{len(spec.get('requirements', []))} 条需求，"
+                    f"{len(schema_findings)} 条提示" if passed else
+                    f"S1 模板校验失败：{len(blockers)} 个阻断项，首个：{blockers[0].get('message', '') if blockers else ''}"),
         ),
     }
 
@@ -136,12 +154,12 @@ def _s2(ctx: dict[str, Any]) -> dict[str, Any]:
     return {
         "status": "done" if report["conclusion"] == "go" else "failed",
         "summary": f"{report['conclusion']}：{report['summary']}",
-        "artifacts": ["review-report.json"],
+        "artifacts": ["review-report.json", "review-report.md"],
         "verification": make_receipt(
             "s2.review_spec / _rule_review", ctx["output_dir"],
-            inputs=["input-spec.json"], outputs=["review-report.json"],
+            inputs=["input-spec.json"], outputs=["review-report.json", "review-report.md"],
             passed=report["conclusion"] == "go",
-            evidence=["review-report.json"],
+            evidence=["review-report.json", "review-report.md"],
             detail=f"规则评审结论 {report['conclusion']}，"
                    f"blocker {len([f for f in report.get('findings', []) if f.get('severity') == 'blocker'])} 条",
         ),
@@ -158,13 +176,13 @@ def _s3(ctx: dict[str, Any]) -> dict[str, Any]:
     write_task_list(tasks, spec, ctx["output_dir"], source=de.LAST_SOURCE)
     return {
         "summary": f"拆出 {len(tasks)} 个任务 → " + ", ".join(roles),
-        "artifacts": ["task-list.json"],
+        "artifacts": ["task-list.json", "task-list.md"],
         "roles": roles,
         "verification": make_receipt(
             "s3.decompose_extended / validate_tasks", ctx["output_dir"],
-            inputs=["input-spec.json"], outputs=["task-list.json"],
+            inputs=["input-spec.json"], outputs=["task-list.json", "task-list.md"],
             passed=bool(tasks),
-            evidence=["task-list.json"],
+            evidence=["task-list.json", "task-list.md"],
             detail=f"{len(tasks)} 个任务通过 validate_tasks（唯一/依赖/成环/覆盖/冲突）",
         ),
     }
@@ -177,18 +195,19 @@ def _s4(ctx: dict[str, Any]) -> dict[str, Any]:
     if errors:
         raise ValueError("计划校验失败：" + "; ".join(errors))
     write_plan(plan, ctx["output_dir"])
+    write_plan_markdown(plan, ctx["output_dir"])
     ctx["plan"] = plan
     return {
         "summary": (
             f"{len(ctx['tasks'])} 任务 / {len(plan.waves)} 波次 / "
             f"关键路径 {'→'.join(plan.critical_path)}"
         ),
-        "artifacts": ["orchestration-plan.json"],
+        "artifacts": ["orchestration-plan.json", "orchestration-plan.md"],
         "verification": make_receipt(
             "s4.orchestrator / validate_plan", ctx["output_dir"],
-            inputs=["task-list.json"], outputs=["orchestration-plan.json"],
+            inputs=["task-list.json"], outputs=["orchestration-plan.json", "orchestration-plan.md"],
             passed=not errors,
-            evidence=["orchestration-plan.json"],
+            evidence=["orchestration-plan.json", "orchestration-plan.md"],
             detail=f"DAG 校验通过：{len(plan.waves)} 波次，关键路径 {'→'.join(plan.critical_path)}",
         ),
     }

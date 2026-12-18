@@ -544,4 +544,55 @@ def write_task_list(
     target = Path(output_dir) / "task-list.json"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    markdown = Path(output_dir) / "task-list.md"
+    markdown.write_text(_render_task_list_markdown(payload, spec), encoding="utf-8")
     return target
+
+
+def _md_cell(value: Any) -> str:
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+    return str(text).replace("|", "\\|").replace("\n", " ")
+
+
+def _render_task_list_markdown(payload: dict[str, Any], spec: dict[str, Any]) -> str:
+    tasks = payload.get("tasks") or []
+    coverage = payload.get("coverage") or {}
+    owners = coverage.get("requirements") or {}
+    refs = known_refs(spec)
+    for raw in spec.get("requirements") or []:
+        if isinstance(raw, dict):
+            rid = str(raw.get("id") or raw.get("requirement_id") or "")
+            if rid:
+                refs.setdefault(rid, str(raw.get("text") or raw.get("description") or ""))
+    lines = ["# 任务分解清单", ""]
+    lines.append(f"- 规格：`{payload.get('spec_id', '—')}`")
+    lines.append(f"- 来源：{payload.get('source', '—')}")
+    lines.append(f"- 任务数：{len(tasks)}　需求覆盖：{round(float(coverage.get('coverage_ratio', 0)) * 100)}%")
+    lines += ["", "## 需求 → 任务 覆盖矩阵", "", "| 需求 | 内容 | 覆盖任务 | 状态 |", "|---|---|---|---|"]
+    requirement_ids = list(dict.fromkeys(list(owners.keys()) + list(refs.keys())))
+    for rid in requirement_ids:
+        ids = owners.get(rid) or []
+        text = refs.get(rid, "")
+        status = "已覆盖" if ids else "未覆盖"
+        lines.append(f"| `{_md_cell(rid)}` | {_md_cell(text)} | {_md_cell(', '.join(ids) or '—')} | {status} |")
+    if coverage.get("uncovered"):
+        lines += ["", f"- 未覆盖需求：{', '.join(coverage['uncovered'])}"]
+    if coverage.get("orphan_tasks"):
+        lines += [f"- 无需求来源的任务：{', '.join(coverage['orphan_tasks'])}"]
+    lines += ["", "## 任务清单", "", "| 任务 | 角色 | WBS 阶段 | 产出 | 依赖 | 工作量 |", "|---|---|---|---|---|---|"]
+    for task in tasks:
+        lines.append(
+            f"| {_md_cell(task.get('task_id', ''))} | {_md_cell(task.get('role', ''))} | "
+            f"{_md_cell(task.get('phase', '—'))} | {_md_cell(', '.join(task.get('outputs') or []) or '—')} | "
+            f"{_md_cell(', '.join(task.get('depends_on') or []) or '—')} | {_md_cell(task.get('estimate', '—'))} |"
+        )
+    for task in tasks:
+        lines += ["", f"### {task.get('task_id', '')} · {task.get('role', '')} · {task.get('phase', '—')}", ""]
+        lines.append(f"- 描述：{task.get('description', '')}")
+        if task.get("subtasks"):
+            lines.append("- 子步骤：")
+            lines += [f"  - {item}" for item in task["subtasks"]]
+        lines.append("- 验收标准：")
+        lines += [f"  - {item}" for item in (task.get("acceptance") or [])] or ["  - —"]
+        lines.append(f"- 规格引用：{task.get('spec_ref', '')}")
+    return "\n".join(lines) + "\n"

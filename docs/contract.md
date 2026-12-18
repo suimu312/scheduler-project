@@ -6,6 +6,9 @@
 
 - 文件位置：`assignment-1/outputs/design-spec.json`
 - 作业 2 独立演示时的样例：`assignment-2/samples/design-specs/`
+- **标准模板（v1.0）**：`docs/design-spec-template.md`，机器示例：`assignment-2/samples/design-spec-template.json`
+- 新规格推荐使用对象格式的 `requirements`（`id / text / acceptance[]`）；旧的字符串数组仍兼容（S1 会记 warning）。  
+  S1 会校验必填字段、需求编号唯一、每条需求有可测 acceptance、任务依赖存在且无环、`spec_ref` 可追溯；阻断项会让 S1 失败，不进入评审。
 
 ### 字段（先按这个搭，缺的字段在组内商量后补到这里）
 
@@ -33,6 +36,7 @@
 - `acceptance` 每条要能被「跑一下 / 看一眼」验证（如「`python xxx.py --json` 输出三个字段」），太短或缺动词会被标不可验收。
 - `tasks` 可空（作业 2 自己拆），也可以给草案：给了就按草案的 `task_id / depends_on` 接着拆，依赖不存在的任务会被评审拦下。
 - 作业 2 会额外检查「每条需求至少被一个任务覆盖」，覆盖不到的会直接报错，不静默往下跑。
+- 新增 S1 产物 `spec-validation.json`（模板校验结果）；S2 同时输出 `review-report.json` / `review-report.md`；S3 同时输出 `task-list.json` / `task-list.md`（长文本用 Markdown 展示）。
 
 ## 作业 2 内部：规划编排侧 → 执行交付侧
 
