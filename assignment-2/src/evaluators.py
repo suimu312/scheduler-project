@@ -304,7 +304,11 @@ class LLMJudgeEvaluator:
         return self._client
 
     def evaluate(self, case: dict[str, Any], **ctx: Any) -> dict[str, Any]:
-        client = ctx.get("client") or self.client
+        client = ctx.get("client") or self._client
+        if client is None:
+            # 评测包以 offline 构建时不会创建 client：这里必须走本地启发式，
+            # 不能回退到 get_client(mode="auto") 去真的联网（否则离线模式和单测都会卡在网络）。
+            return self._offline(case)
         mode = getattr(client, "mode", "offline")
         if mode != "live":
             return self._offline(case)
@@ -360,7 +364,9 @@ class SmallModelEvaluator:
         self.model = model
 
     def evaluate(self, case: dict[str, Any], **ctx: Any) -> dict[str, Any]:
-        client = ctx.get("client") or self.client
+        client = ctx.get("client") or self._client
+        if client is None:
+            return self._light(case)
         mode = getattr(client, "mode", "offline")
         if mode == "live":
             prompt = json.dumps({

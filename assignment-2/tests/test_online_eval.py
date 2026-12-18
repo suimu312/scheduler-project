@@ -7,6 +7,7 @@ import json
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -138,6 +139,14 @@ class TestAttributionAndRegression(unittest.TestCase):
              "tools_expected": ["list"], "tools_forbidden": ["drop"], "history": []},
         ]
         self.results = self.pack.run(self.cases)
+
+    def test_offline_pack_never_falls_back_to_auto_client(self):
+        """离线评测包不建 client 时不能悄悄 get_client(mode='auto') 联网。"""
+        case = {"case_id": "x", "answer": "ok", "facts": ["f"], "history": []}
+        with unittest.mock.patch.object(E, "get_client", side_effect=AssertionError("offline must not call get_client")):
+            results = E.default_pack("offline").run([case])
+        self.assertTrue(results)
+        self.assertTrue(all("live" not in str(item.get("mode", "")) for item in results))
 
     def test_attribution_primary_capability(self):
         attr = A.attribute_all(self.results, self.cases)
