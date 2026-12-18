@@ -527,6 +527,26 @@ def decompose_detail(
     return tasks, source
 
 
+def decompose_checks(tasks: list[TaskEnvelope], spec: dict[str, Any]) -> list[dict[str, Any]]:
+    """S3 的结构化验证项（供阶段 verification.checks 落盘）。"""
+    coverage = coverage_matrix(tasks, spec)
+    errors = validate_tasks(tasks, spec)
+    no_outputs = [task.task_id for task in tasks if not task.outputs]
+    uncovered = coverage.get("uncovered") or []
+    orphan = coverage.get("orphan_tasks") or []
+    return [
+        {"name": "任务列表非空", "passed": bool(tasks), "detail": f"{len(tasks)} 个任务"},
+        {"name": "任务校验通过（粒度/唯一/依赖/产出冲突）", "passed": not errors,
+         "detail": "；".join(errors[:3]) if errors else "validate_tasks 无错误"},
+        {"name": "每条需求被覆盖", "passed": not uncovered,
+         "detail": f"未覆盖：{uncovered}" if uncovered else f"覆盖率 {coverage.get('coverage_ratio')}"},
+        {"name": "无孤立任务（spec_ref 均可追溯）", "passed": not orphan,
+         "detail": f"孤立任务：{orphan}" if orphan else "所有任务的 spec_ref 都能对上需求"},
+        {"name": "每个任务都声明产出", "passed": not no_outputs,
+         "detail": f"缺产出：{no_outputs}" if no_outputs else "所有任务都有 outputs"},
+    ]
+
+
 def write_task_list(
     tasks: list[TaskEnvelope],
     spec: dict[str, Any],

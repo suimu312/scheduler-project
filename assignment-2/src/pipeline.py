@@ -36,9 +36,9 @@ for candidate in (str(HERE), str(REPO_ROOT)):
 
 from shared.llm import get_client, load_dotenv  # noqa: E402
 from events import get_event_log  # noqa: E402
-from review import load_spec, review_spec, validate_spec_schema, write_review_report  # noqa: E402
+from review import load_spec, review_spec, review_checks, validate_spec_schema, write_review_report  # noqa: E402
 from orchestrator import build_plan, run_plan, validate_plan, write_plan, write_plan_markdown  # noqa: E402
-from decomposer import write_task_list  # noqa: E402
+from decomposer import decompose_checks, write_task_list  # noqa: E402
 from integrator import integrate  # noqa: E402
 from tester import test_project  # noqa: E402
 from delivery import deliver  # noqa: E402
@@ -151,18 +151,23 @@ def _s2(ctx: dict[str, Any]) -> dict[str, Any]:
     report = review_spec(ctx["spec"])
     write_review_report(report, ctx["output_dir"])
     ctx["review_report"] = report
+    checks = review_checks(report, ctx["spec"])
+    failed_checks = [item for item in checks if not item.get("passed")]
+    passed = report["conclusion"] == "go" and not failed_checks
+    receipt = make_receipt(
+        "s2.review_spec / _rule_review", ctx["output_dir"],
+        inputs=["input-spec.json"], outputs=["review-report.json", "review-report.md"],
+        passed=passed,
+        evidence=["review-report.json", "review-report.md"],
+        detail=(f"规则评审结论 {report['conclusion']}；结构检查 {len(checks) - len(failed_checks)}/{len(checks)} 通过"
+                + (f"；未通过：{failed_checks[0]['name']}（{failed_checks[0]['detail']}）" if failed_checks else "")),
+    )
+    receipt["checks"] = checks
     return {
-        "status": "done" if report["conclusion"] == "go" else "failed",
+        "status": "done" if passed else "failed",
         "summary": f"{report['conclusion']}：{report['summary']}",
         "artifacts": ["review-report.json", "review-report.md"],
-        "verification": make_receipt(
-            "s2.review_spec / _rule_review", ctx["output_dir"],
-            inputs=["input-spec.json"], outputs=["review-report.json", "review-report.md"],
-            passed=report["conclusion"] == "go",
-            evidence=["review-report.json", "review-report.md"],
-            detail=f"规则评审结论 {report['conclusion']}，"
-                   f"blocker {len([f for f in report.get('findings', []) if f.get('severity') == 'blocker'])} 条",
-        ),
+        "verification": receipt,
     }
 
 
@@ -174,17 +179,24 @@ def _s3(ctx: dict[str, Any]) -> dict[str, Any]:
     roles = [f"{t.task_id}:{t.role}" for t in tasks]
     # 任务清单落盘：S3 从此有真实可验的产物（evidence 包也收录它）。
     write_task_list(tasks, spec, ctx["output_dir"], source=de.LAST_SOURCE)
+    checks = decompose_checks(tasks, spec)
+    failed_checks = [item for item in checks if not item.get("passed")]
+    passed = not failed_checks
+    receipt = make_receipt(
+        "s3.decompose_extended / validate_tasks", ctx["output_dir"],
+        inputs=["input-spec.json"], outputs=["task-list.json", "task-list.md"],
+        passed=passed,
+        evidence=["task-list.json", "task-list.md"],
+        detail=(f"{len(tasks)} 个任务；结构检查 {len(checks) - len(failed_checks)}/{len(checks)} 通过"
+                + (f"；未通过：{failed_checks[0]['name']}（{failed_checks[0]['detail']}）" if failed_checks else "")),
+    )
+    receipt["checks"] = checks
     return {
+        "status": "done" if passed else "failed",
         "summary": f"拆出 {len(tasks)} 个任务 → " + ", ".join(roles),
         "artifacts": ["task-list.json", "task-list.md"],
         "roles": roles,
-        "verification": make_receipt(
-            "s3.decompose_extended / validate_tasks", ctx["output_dir"],
-            inputs=["input-spec.json"], outputs=["task-list.json", "task-list.md"],
-            passed=bool(tasks),
-            evidence=["task-list.json", "task-list.md"],
-            detail=f"{len(tasks)} 个任务通过 validate_tasks（唯一/依赖/成环/覆盖/冲突）",
-        ),
+        "verification": receipt,
     }
 
 

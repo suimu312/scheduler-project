@@ -25,6 +25,7 @@ from contracts import OrchestrationPlan, TaskEnvelope, TaskResult  # noqa: E402
 from decomposer import (  # noqa: E402
     coverage_matrix,
     decompose,
+    decompose_checks,
     decompose_detail,
     write_task_list,
 )
@@ -36,7 +37,7 @@ from orchestrator import (  # noqa: E402
     topological_waves,
     validate_plan,
 )
-from review import review_spec, validate_spec_schema, write_review_report  # noqa: E402
+from review import review_checks, review_spec, validate_spec_schema, write_review_report  # noqa: E402
 
 
 def _sample() -> dict:
@@ -175,6 +176,22 @@ class TemplateAndMarkdownTest(unittest.TestCase):
             text = markdown.read_text(encoding="utf-8")
             self.assertIn("# 规格评审报告", text)
             self.assertIn("结论", text)
+
+    def test_review_checks_pass_for_sample_and_catch_missing_ids(self) -> None:
+        spec = _sample()
+        report = review_spec(spec)
+        checks = review_checks(report, spec)
+        self.assertTrue(all(item["passed"] for item in checks), checks)
+        broken = dict(report, requirement_ids=[])
+        failed = [item["name"] for item in review_checks(broken, spec) if not item["passed"]]
+        self.assertIn("需求编号全部进入报告", failed)
+
+    def test_decompose_checks_pass_for_sample(self) -> None:
+        spec = _sample()
+        checks = decompose_checks(decompose(spec), spec)
+        self.assertTrue(all(item["passed"] for item in checks), checks)
+        empty = decompose_checks([], spec)
+        self.assertFalse(empty[0]["passed"])
 
     def test_task_list_markdown_written(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

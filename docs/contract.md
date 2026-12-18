@@ -37,6 +37,7 @@
 - `tasks` 可空（作业 2 自己拆），也可以给草案：给了就按草案的 `task_id / depends_on` 接着拆，依赖不存在的任务会被评审拦下。
 - 作业 2 会额外检查「每条需求至少被一个任务覆盖」，覆盖不到的会直接报错，不静默往下跑。
 - 新增 S1 产物 `spec-validation.json`（模板校验结果）；S2 同时输出 `review-report.json` / `review-report.md`；S3 同时输出 `task-list.json` / `task-list.md`（长文本用 Markdown 展示）。
+- S2 / S3 的阶段 `verification` 现在额外带 `checks[]`：S2 检查结论合法、无 blocker、需求编号全部入报告、评分完整；S3 检查任务非空、validate_tasks 通过、每条需求覆盖、无孤立任务、每个任务有产出。任一检查失败该阶段即失败。
 
 ## 作业 2 内部：规划编排侧 → 执行交付侧
 

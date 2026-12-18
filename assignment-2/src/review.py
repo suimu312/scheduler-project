@@ -466,6 +466,41 @@ def validate_spec_schema(spec: dict[str, Any]) -> list[dict[str, str]]:
     return findings
 
 
+def review_checks(report: dict[str, Any], spec: dict[str, Any]) -> list[dict[str, Any]]:
+    """S2 的结构化验证项（供阶段 verification.checks 落盘）。"""
+    findings = report.get("findings") or []
+    blockers = [item for item in findings if isinstance(item, dict) and item.get("severity") == "blocker"]
+    expected_ids: set[str] = set()
+    for raw in spec.get("requirements") or []:
+        if isinstance(raw, str):
+            rid = _req_id(raw)
+        elif isinstance(raw, dict):
+            rid = str(raw.get("id") or raw.get("requirement_id") or "").strip()
+        else:
+            rid = ""
+        if rid:
+            expected_ids.add(rid)
+    reported_ids = {str(item) for item in (report.get("requirement_ids") or [])}
+    missing_ids = sorted(expected_ids - reported_ids)
+    scores = report.get("scores") or {}
+    score_keys = ("completeness", "traceability", "testability", "overall")
+    scores_ok = all(
+        isinstance(scores.get(key), (int, float)) and 0 <= float(scores.get(key)) <= 1
+        for key in score_keys
+    )
+    conclusion = report.get("conclusion")
+    return [
+        {"name": "结论合法", "passed": conclusion in {"go", "go-with-risks", "no-go"},
+         "detail": f"conclusion={conclusion}"},
+        {"name": "无 blocker 阻断项", "passed": not blockers,
+         "detail": f"blocker {len(blockers)} 条"},
+        {"name": "需求编号全部进入报告", "passed": not missing_ids,
+         "detail": f"缺少 {missing_ids}" if missing_ids else f"{len(expected_ids)} 个需求编号均在报告中"},
+        {"name": "评分完整且合法", "passed": scores_ok,
+         "detail": str({key: scores.get(key) for key in score_keys})},
+    ]
+
+
 def _md_text(value: Any) -> str:
     text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
     return str(text).replace("|", "\\|").replace("\n", " ")
