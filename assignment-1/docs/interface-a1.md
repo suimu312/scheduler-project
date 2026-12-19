@@ -163,7 +163,7 @@ art = runner.load_artifacts(summary["out_dir"])
 
 | 文件 | 给谁看 | 关键内容 |
 |---|---|---|
-| `design-spec.json` | **作业2 的输入**，字段锁死不能改 | `spec_id` `title` `goal` `requirements` `tasks[{task_id,name,depends_on,description}]` `acceptance` |
+| `design-spec.json` | **作业2 的输入**，6 个顶层字段锁死不能改 | `spec_id` `title` `goal` `requirements[{id,text,priority,acceptance}]` `tasks[{task_id,name,depends_on,description}]` `acceptance`；2026-12-18 起 `requirements` 元素由字符串改为对象数组（A 侧 S1 模板口径），内容不变 |
 | `design-spec.trace.json` | 评审、页面详情 | 完整版：含 `module` `kind` `requirement_refs` `verification` `effort` |
 | `design-spec.md` | 人读 | 施工图 |
 | `requirement-spec.json` | 页面左栏 | `requirements[{id,title,ears,priority,source,acceptance}]` `constraints` `non_goals` `open_items` `status` |
@@ -245,7 +245,7 @@ python assignment-1/run_web.py --no-open      # 端口 8765 起，被占用自�
 
 ## 十、三条不要做
 
-1. **不要改 `design-spec.json` 的 6 个字段**。那是跨组契约，改了要通知作业2 组重跑对接。
+1. **不要改 `design-spec.json` 的 6 个顶层字段**。那是跨组契约，改了要通知作业2 组重跑对接。2026-12-18 按 A 侧 S1 模板要求，`requirements` 元素已从字符串改为对象数组 `{id,text,priority,acceptance}`；如果页面曾按字符串渲染这个字段，需要同步改（详见工作区根的「给作业3-接口变更通知-第三次.md」）。
 2. **不要把 Web 的产物目录指向 `outputs/`**。演示会覆盖入库证据。
 3. **不要在 Web 里复制一段流水线逻辑**（比如自己判收敛）。要加东西就改 `src/`，两个入口同时生效——否则答辩时两个入口给出不同结论，比只有 CLI 更糟。
 

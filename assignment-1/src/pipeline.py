@@ -302,7 +302,7 @@ def _execute(raw_input: Dict[str, Any], input_name: str, out_dir: str,
         written = store.write("design", render.render_design(spec, req_spec),
                               inputs=[refs["requirement"]], status="draft")
         refs["design"] = artifacts_mod.ref("design", written["version"])
-        _write_json(out / "design-spec.json", design_mod.to_contract(spec))
+        _write_json(out / "design-spec.json", design_mod.to_contract(spec, req_spec))
         _write_json(out / "design-spec.trace.json", spec)
         _write(out / "design-spec.md", render.render_design(spec, req_spec))
         return halt(row, "gate_design")
@@ -318,7 +318,7 @@ def _execute(raw_input: Dict[str, Any], input_name: str, out_dir: str,
             f"{'通过' if rnd['passed'] else '驳回'}")
 
     # ---- 落盘
-    contract = design_mod.to_contract(final_spec)
+    contract = design_mod.to_contract(final_spec, req_spec)
     _write_json(out / "design-spec.json", contract)
     _write_json(out / "design-spec.trace.json", final_spec)
     _write(out / "design-spec.md", render.render_design(final_spec, req_spec))

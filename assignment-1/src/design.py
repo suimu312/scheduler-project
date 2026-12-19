@@ -184,13 +184,28 @@ def build_design_spec(planner: Any, requirement: Dict[str, Any], cfg: Dict[str, 
     return spec
 
 
-def to_contract(spec: Dict[str, Any]) -> Dict[str, Any]:
-    """契约版：只保留 docs/contract.md 约定的 6 个字段，字段顺序也照抄。"""
+def to_contract(spec: Dict[str, Any], requirement: Dict[str, Any]) -> Dict[str, Any]:
+    """契约版：只保留约定的 6 个字段，字段顺序也照抄。
+
+    ``requirements`` 按作业2 S1 模板口径输出对象数组（id / text / priority /
+    acceptance）。内容逐条搬运 requirement-spec，一字不改；只把 ``ears`` 改名为
+    ``text``（A 侧模板的字段名）。顶层 ``acceptance`` 仍从 design spec 取。
+    """
+    req_items: List[Dict[str, Any]] = []
+    for item in requirement.get("requirements", []):
+        if not isinstance(item, dict):
+            continue
+        req_items.append({
+            "id": item.get("id", ""),
+            "text": item.get("ears", ""),
+            "priority": item.get("priority", "must"),
+            "acceptance": list(item.get("acceptance", [])),
+        })
     return {
         "spec_id": spec.get("spec_id", ""),
         "title": spec.get("title", ""),
         "goal": spec.get("goal", ""),
-        "requirements": list(spec.get("requirements", [])),
+        "requirements": req_items,
         "tasks": [
             {
                 "task_id": t["task_id"],

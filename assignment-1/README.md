@@ -124,7 +124,7 @@ Web 入口默认写 `runs/web/<run_id>/`；命令行不给 `--out` 且用 `offli
 
 | 文件 | 给谁看 | 内容 |
 |---|---|---|
-| `design-spec.json` | **作业2 直接读** | 契约版，字段严格只有 `spec_id / title / goal / requirements / tasks / acceptance`，多一个都不写 |
+| `design-spec.json` | **作业2 直接读** | 契约版，字段严格只有 `spec_id / title / goal / requirements / tasks / acceptance`，多一个都不写；`requirements` 为对象数组 `{id, text, priority, acceptance}`，按作业2 S1 模板口径 |
 | `design-spec.trace.json` | 评审 / 作业3 | 完整版：任务带 `module / kind / requirement_refs / verification / effort` |
 | `design-spec.md` | 人看 | 施工图：任务表、并行波次、关键路径、mermaid 依赖图、需求覆盖矩阵、逐任务施工说明、里程碑 |
 | `requirement-spec.json` / `.md` | 评审 / 人看 | 需求规格（设计图）：EARS 条目 + GIVEN/WHEN/THEN 验收 + 约束 + 非目标 + 未决项；`.md` 末尾附原始需求溯源表 |
@@ -160,8 +160,10 @@ proposal.v1 → discussion.v1 → requirement.v1 → design.v1 → review.v1
 ```
 
 评审砍过活（驳回后重写）才留初稿 `design.v1` + 终稿 `design.v2`，否则只有一版——版本号凭空涨没有意义。
-**根目录那 12 个文件一个字段没动**：`design-spec.json` 是作业2 的冻结点、`events.jsonl` 是作业3 的数据源，
-`artifacts/` 只是同一次运行的人读视图，不多一份真相。
+**根目录那 12 个文件是各组的冻结点**：`design-spec.json` 交给作业2、`events.jsonl` 交给作业3，
+`artifacts/` 只是同一次运行的人读视图，不多一份真相。`design-spec.json` 的 6 个顶层字段始终没动；
+2026-12-18 按作业2 S1 模板要求，`requirements` 元素从字符串改为对象数组 `{id, text, priority, acceptance}`，
+内容逐条从 `requirement-spec.json` 原样搬运，一字未改——只换装法，不换内容。
 
 事件流字段（额外多带 `run_id`、`seq`，方便作业3 分 run 回放）：
 
@@ -291,7 +293,8 @@ python -m unittest discover -s tests -p "test_*.py"      # 120 条，约 7 秒�
 
 - 作业1 只负责把 `assignment-1/outputs/design-spec.json` 写对；
 - 作业2 读这个文件（或它自带的样例），**两边都不读对方源码**；
-- 字段变更流程：先改 `docs/contract.md` → 通知作业2 组 → 再改代码（本组已按此执行，`design-spec.json` 的 6 个字段与契约逐字一致）。
+- 6 个顶层字段 `spec_id / title / goal / requirements / tasks / acceptance` 自始至终没动。2026-12-18 按 A 侧 S1 模板要求，`requirements` 元素由字符串改为对象数组 `{id, text, priority, acceptance}`：`text` 取 `requirement-spec.json` 的 `ears` 原文，`acceptance` 取同条验收断言，内容一字不改。A 侧验证：`S1 spec-validation.json.passed=true` 且无 `legacy_requirement_format` warning。
+- 字段变更流程：先通知对方组 → 再改代码与产物 → 最后更新对接说明（`docs/contract.md` 在本仓不存在，契约以本文件和 `outputs/` 产物为准）。
 
 ## 九、已知限制（写在明面上）
 

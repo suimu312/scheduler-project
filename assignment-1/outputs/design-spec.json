@@ -3,11 +3,46 @@
   "title": "实验室设备借用管理系统需求规格",
   "goal": "实现实验室设备借用的电子化管理，提高透明度和效率",
   "requirements": [
-    "R1 WHEN 用户发起借用请求, THE SYSTEM SHALL 记录谁借哪台设备以及预计的借用与归还时间",
-    "R2 WHEN 用户查询特定设备状态, THE SYSTEM SHALL 显示该设备是否被借用及其借用详情",
-    "R3 WHEN 借用到期但未归还, THE SYSTEM SHALL 自动发送提醒通知给相关用户",
-    "R4 WHEN 用户申请借用贵重设备, THE SYSTEM SHALL 发起一个需要老师审批的流程",
-    "R5 WHEN 用户请求生成每月设备使用情况报表, THE SYSTEM SHALL 自动生成包含每台设备借用人和使用次数等信息的汇总表"
+    {
+      "id": "R1",
+      "text": "WHEN 用户发起借用请求, THE SYSTEM SHALL 记录谁借哪台设备以及预计的借用与归还时间",
+      "priority": "must",
+      "acceptance": [
+        "GIVEN 系统已部署完毕 WHEN 用户登录系统并尝试借用设备 THEN 系统应提示用户输入借用相关信息并保存记录"
+      ]
+    },
+    {
+      "id": "R2",
+      "text": "WHEN 用户查询特定设备状态, THE SYSTEM SHALL 显示该设备是否被借用及其借用详情",
+      "priority": "must",
+      "acceptance": [
+        "GIVEN 设备已被借用且用户查询该设备状态 WHEN 用户选择查看设备状态 THEN 系统显示当前借用者及预计归还时间"
+      ]
+    },
+    {
+      "id": "R3",
+      "text": "WHEN 借用到期但未归还, THE SYSTEM SHALL 自动发送提醒通知给相关用户",
+      "priority": "must",
+      "acceptance": [
+        "GIVEN 设备借用到期且未按时归还 WHEN 超过预定归还时间 THEN 系统自动发送提醒邮件至用户邮箱"
+      ]
+    },
+    {
+      "id": "R4",
+      "text": "WHEN 用户申请借用贵重设备, THE SYSTEM SHALL 发起一个需要老师审批的流程",
+      "priority": "must",
+      "acceptance": [
+        "GIVEN 用户申请借用一台标记为贵重的设备 WHEN 提交借用请求 THEN 系统将请求转至指定老师进行审批"
+      ]
+    },
+    {
+      "id": "R5",
+      "text": "WHEN 用户请求生成每月设备使用情况报表, THE SYSTEM SHALL 自动生成包含每台设备借用人和使用次数等信息的汇总表",
+      "priority": "must",
+      "acceptance": [
+        "GIVEN 月底且有生成报表的需求 WHEN 用户触发报表生成功能 THEN 系统自动生成并提供下载包含所需信息的报表"
+      ]
+    }
   ],
   "tasks": [
     {
