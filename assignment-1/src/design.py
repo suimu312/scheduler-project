@@ -93,6 +93,36 @@ def validate_design(spec: Dict[str, Any], requirement: Dict[str, Any],
     reqs = requirement.get("requirements", [])
     req_ids = {r["id"] for r in reqs}
 
+    # 设计规格的 requirements 要交给作业2 的 S1：编号必须唯一、每条都要带可测验收。
+    # 历史产物是字符串数组，S1 只给 warning 不阻断，这里同样放行，避免旧记录无法复核。
+    design_reqs = spec.get("requirements", [])
+    design_ids = [r.get("id", "") for r in design_reqs if isinstance(r, dict)]
+    if len(set(design_ids)) != len(design_ids):
+        dup = sorted({rid for rid in design_ids if design_ids.count(rid) > 1})
+        findings.append({"code": "E-REQ-ID", "severity": "blocker", "target": ",".join(dup),
+                         "message": f"设计规格的需求编号重复：{dup}",
+                         "fix": "按需求规格重新编号 R1..Rn"})
+    for item in design_reqs:
+        if isinstance(item, str):
+            if not item.strip():
+                findings.append({"code": "E-REQ-FORMAT", "severity": "blocker",
+                                 "target": "requirements", "message": "设计规格的需求条目不能是空文本",
+                                 "fix": "按作业2 设计规格模板输出对象数组"})
+            continue
+        if not isinstance(item, dict):
+            findings.append({"code": "E-REQ-FORMAT", "severity": "blocker",
+                             "target": "requirements", "message": "设计规格的需求条目必须是对象 {id, text, acceptance}",
+                             "fix": "按作业2 设计规格模板输出对象数组"})
+            continue
+        if not str(item.get("id", "")).strip():
+            findings.append({"code": "E-REQ-NO-ID", "severity": "blocker", "target": "requirements",
+                             "message": "设计规格的需求条目缺少 id", "fix": "补上与需求规格一致的编号"})
+        if not [a for a in item.get("acceptance") or [] if str(a).strip()]:
+            findings.append({"code": "E-REQ-NO-ACCEPT", "severity": "blocker",
+                             "target": str(item.get("id", "")),
+                             "message": "需求没有可测的验收断言，作业2 的 S1 会判 blocker",
+                             "fix": "补至少一条 GIVEN/WHEN/THEN"})
+
     if len(set(ids)) != len(ids):
         dup = sorted({tid for tid in ids if ids.count(tid) > 1})
         findings.append({"code": "E-TASK-ID", "severity": "blocker", "target": ",".join(dup),

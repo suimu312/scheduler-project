@@ -56,6 +56,27 @@ class DesignValidationTest(unittest.TestCase):
         ])
         self.assertEqual(design.validate_design(spec, self.req, self.cfg), [])
 
+    def test_object_requirements_need_unique_id_and_acceptance(self):
+        """作业2 S1 口径：对象格式需求缺 id/验收、编号重复都要在作业1 先拦下。"""
+        spec = make_design([task("T1", refs=("R1",))])
+        spec["requirements"] = [
+            {"id": "R1", "text": "需求一", "priority": "must", "acceptance": ["GIVEN a WHEN b THEN c"]},
+            {"id": "R1", "text": "需求二", "priority": "must", "acceptance": []},
+            {"id": "", "text": "需求三", "priority": "must", "acceptance": ["GIVEN a WHEN b THEN d"]},
+        ]
+        codes = {f["code"] for f in design.validate_design(spec, self.req, self.cfg)}
+        self.assertIn("E-REQ-ID", codes)
+        self.assertIn("E-REQ-NO-ID", codes)
+        self.assertIn("E-REQ-NO-ACCEPT", codes)
+
+    def test_legacy_string_requirements_still_pass(self):
+        """历史字符串格式放行，不改旧记录的复核结果。"""
+        spec = make_design([task("T1", refs=("R1",))])
+        spec["requirements"] = ["R1 WHEN a, THE SYSTEM SHALL b"]
+        codes = {f["code"] for f in design.validate_design(spec, self.req, self.cfg)}
+        self.assertNotIn("E-REQ-FORMAT", codes)
+        self.assertNotIn("E-REQ-NO-ID", codes)
+
     def test_cycle_is_blocker(self):
         spec = make_design([
             task("T1", deps=("T2",)),
