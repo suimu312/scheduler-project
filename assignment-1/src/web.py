@@ -16,18 +16,20 @@ import traceback
 import webbrowser
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 SRC_DIR = pathlib.Path(__file__).resolve().parent
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 import runner  # noqa: E402
+import web_history  # noqa: E402
+import confirmation_service  # noqa: E402
 from llm import LlmError  # noqa: E402
 
 ROOT = SRC_DIR.parent
 WEB_DIR = ROOT / "web"
-SAMPLE_PATH = ROOT / "samples" / "inputs" / "club-signup.json"
+SAMPLE_PATH = ROOT / "samples" / "inputs" / "lab-equipment.json"
 
 _STATE_LOCK = threading.Lock()
 _STATE = {
@@ -38,6 +40,12 @@ _STATE = {
     "run_id": "",
     "out_dir": "",
     "files": [],
+    "events": [],
+    "status": "idle",
+    "error": "",
+    "title": "",
+    "raw_input": None,
+    "confirming": False,
 }
 
 
@@ -66,7 +74,7 @@ def _config_defaults() -> dict:
     except (OSError, ValueError):
         cfg = {}
     return {
-        "title": "社团活动报名与签到",
+        "title": "实验室设备借用登记",
         "consistency_threshold": cfg.get("consistency_threshold", 0.6),
         "candidate_count": cfg.get("candidate_count", 3),
         "max_rounds": cfg.get("max_rounds", 4),
@@ -78,6 +86,35 @@ def _state(**changes) -> dict:
     with _STATE_LOCK:
         _STATE.update(changes)
         return dict(_STATE)
+
+
+def _status() -> dict:
+    """Read only the current run's files, including while its next phase runs."""
+    with _STATE_LOCK:
+        state = dict(_STATE)
+        state["events"] = list(_STATE["events"])
+    directory = web_history.current_directory(ROOT, state.get("out_dir", ""))
+    saved = web_history.snapshot(ROOT, directory) if directory else {}
+    artifacts = saved.get("artifacts", {"json": {}, "text": {}, "files": []})
+    # Gateway restoration predates status/title/input fields; derive those from
+    # the exact restored folder instead of exposing an unrelated previous run.
+    status = "running" if state["running"] else (state.get("status") or "idle")
+    if status == "idle" and saved:
+        status = saved["status"]
+    return {**state, "status": status, "history_id": saved.get("id"),
+            "title": state.get("title") or saved.get("title", ""),
+            "raw_input": state.get("raw_input") or saved.get("raw_input"),
+            "input": state.get("raw_input") or saved.get("raw_input"),
+            "artifacts": artifacts, "files": artifacts["files"],
+            "summary": saved.get("summary", {}),
+            "rounds_used": saved.get("rounds_used", 0),
+            "stages": web_history.stages(artifacts, state["events"], status)}
+
+
+def _selected_directory(query: dict):
+    if "run" in query:
+        return web_history.resolve_run(ROOT, query["run"][0])
+    return web_history.current_directory(ROOT, _state().get("out_dir", ""))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -106,54 +143,104 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, path.read_bytes(), content_type)
 
     def do_GET(self):
-        route = urlparse(self.path).path
+        parsed = urlparse(self.path)
+        route = unquote(parsed.path)
+        query = parse_qs(parsed.query, keep_blank_values=True)
         if route in ("/", "/index.html"):
             self._send_file(WEB_DIR / "index.html", "text/html; charset=utf-8")
         elif route == "/app.js":
             self._send_file(WEB_DIR / "app.js", "application/javascript; charset=utf-8")
+        elif route == "/workflow.js":
+            self._send_file(WEB_DIR / "workflow.js", "application/javascript; charset=utf-8")
+        elif route == "/confirmations.js":
+            self._send_file(WEB_DIR / "confirmations.js", "application/javascript; charset=utf-8")
         elif route == "/styles.css":
             self._send_file(WEB_DIR / "styles.css", "text/css; charset=utf-8")
         elif route == "/api/sample":
             self._send_json(200, {"ideas": _sample_text(), "config": _config_defaults()})
         elif route == "/api/status":
-            with _STATE_LOCK:
-                self._send_json(200, dict(_STATE))
+            self._send_json(200, _status())
+        elif route == "/api/runs":
+            self._send_json(200, {"items": web_history.list_runs(ROOT)})
+        elif route == "/api/confirmations":
+            token = query.get("run", [_status().get("history_id")])[0]
+            try:
+                self._send_json(200, confirmation_service.get_catalog(ROOT, token))
+            except confirmation_service.ConfirmationError as exc:
+                self._send_json(exc.status, {"error": str(exc), "kind": "confirmation"})
+        elif route.startswith("/api/runs/"):
+            directory = web_history.resolve_run(ROOT, route[len("/api/runs/"):])
+            if directory is None:
+                self._send_json(404, {"error": "历史记录不存在"})
+                return
+            self._send_json(200, web_history.snapshot(ROOT, directory))
         elif route.startswith("/api/file/"):
-            name = pathlib.Path(route[len("/api/file/"):]).name
-            current = _state()
-            out_dir = pathlib.Path(current["out_dir"]) if current["out_dir"] else None
-            path = (out_dir / name) if out_dir else None
-            if name not in runner.ARTIFACTS or path is None or not path.is_file():
+            name = route[len("/api/file/"):]
+            out_dir = _selected_directory(query)
+            path = web_history.safe_file(ROOT, out_dir, name) if out_dir else None
+            if path is None:
                 self._send_json(404, {"error": "产物不存在"})
                 return
             self._send_file(path, "text/plain; charset=utf-8")
         elif route == "/api/download":
-            current = _state()
-            out_dir = pathlib.Path(current["out_dir"]) if current["out_dir"] else None
+            out_dir = _selected_directory(query)
             if out_dir is None or not out_dir.is_dir():
                 self._send_json(404, {"error": "还没有跑过一次，无法下载"})
                 return
             buffer = io.BytesIO()
             with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-                for item in sorted(out_dir.iterdir()):
-                    if item.is_file():
-                        archive.write(item, item.name)
+                for name in runner.ARTIFACTS:
+                    item = web_history.safe_file(ROOT, out_dir, name)
+                    if item:
+                        archive.write(item, name)
             self._send(200, buffer.getvalue(), "application/zip",
                        {"Content-Disposition": 'attachment; filename="a1-run.zip"'})
         else:
             self._send_json(404, {"error": "未知路径"})
 
     def do_POST(self):
-        if urlparse(self.path).path != "/api/run":
+        route = urlparse(self.path).path
+        if route not in ("/api/run", "/api/confirmations"):
             self._send_json(404, {"error": "未知路径"})
             return
         try:
             length = int(self.headers.get("Content-Length", 0))
+            if length < 0 or length > 2_000_000:
+                raise ValueError("请求内容过长")
             payload = json.loads(self.rfile.read(length).decode("utf-8"))
         except (ValueError, UnicodeDecodeError) as exc:
             self._send_json(400, {"error": f"请求不是合法 JSON：{exc}", "kind": "runner"})
             return
 
+        if not isinstance(payload, dict):
+            self._send_json(400, {"error": "请求必须是 JSON 对象", "kind": "runner"})
+            return
+        if route == "/api/confirmations":
+            origin = self.headers.get("Origin")
+            if origin and urlparse(origin).netloc != self.headers.get("Host"):
+                self._send_json(403, {"error": "请从当前网站提交确认。", "kind": "confirmation"})
+                return
+            with _STATE_LOCK:
+                if _STATE["running"] or _STATE.get("confirming"):
+                    self._send_json(409, {"error": "当前操作尚未完成，请稍后保存确认。", "kind": "busy"})
+                    return
+                _STATE["confirming"] = True
+            try:
+                result = confirmation_service.save(ROOT, payload.get("run"),
+                                                   payload.get("version"), payload.get("decisions"))
+                snapshot = result["snapshot"]
+                _state(running=False, model_calls=0, message="已保存人工确认版本，规格待复核",
+                       mode="manual", run_id=snapshot["run_id"], out_dir=snapshot["out_dir"],
+                       files=snapshot["files"], events=snapshot["events"], status=snapshot["status"],
+                       title=snapshot["title"], raw_input=snapshot["raw_input"], error="")
+                self._send_json(200, result)
+            except confirmation_service.ConfirmationError as exc:
+                self._send_json(exc.status, {"error": str(exc), "kind": "confirmation"})
+            except (OSError, ValueError) as exc:
+                self._send_json(500, {"error": "确认版本保存失败：" + str(exc), "kind": "confirmation"})
+            finally:
+                _state(confirming=False)
+            return
         mode = payload.get("mode", "offline")
         if mode not in ("live", "offline"):
             self._send_json(400, {"error": "mode 只能是 live 或 offline", "kind": "runner"})
@@ -173,15 +260,28 @@ class Handler(BaseHTTPRequestHandler):
         }
         overrides = {k: v for k, v in overrides.items() if v is not None}
 
+        def on_start(info: dict) -> None:
+            _state(out_dir=info["out_dir"], run_id=info["run_id"],
+                   title=info["title"], raw_input=info["raw_input"])
+
         def on_event(event: dict) -> None:
             with _STATE_LOCK:
                 if event.get("model_called") and event.get("action") == "调用模型":
                     _STATE["model_calls"] += 1
                 _STATE["message"] = f"第 {event.get('seq', '?')} 步：{event.get('stage', '')} · {event.get('action', '')}"
                 _STATE["run_id"] = event.get("run_id", _STATE["run_id"])
+                _STATE["events"].append(event)
 
-        # 失败时保留上一次成功的产物，文件/下载按钮不会突然变成 404。
-        _state(running=True, model_calls=0, message="正在准备输入…", mode=mode, run_id="")
+        # A new execution must never inherit files or events from its predecessor.
+        # Previous documents remain accessible through the history APIs.
+        with _STATE_LOCK:
+            if _STATE["running"] or _STATE.get("confirming"):
+                self._send_json(409, {"error": "已有任务正在运行", "kind": "busy"})
+                return
+            _STATE.update(running=True, model_calls=0, message="正在准备输入…",
+                          mode=mode, run_id="", out_dir="", events=[], files=[],
+                          title=str(raw_input["title"]), raw_input=raw_input,
+                          status="running", error="")
         try:
             runner.check_input(raw_input)
             summary = runner.run_from_dict(
@@ -189,33 +289,35 @@ class Handler(BaseHTTPRequestHandler):
                 out_dir=None,          # 默认 runs/web/<run_id>/，绝不写 outputs/
                 overrides=overrides,
                 on_event=on_event,
+                on_start=on_start,
                 quiet=True,
                 input_name="<界面输入>",
             )
             artifacts = runner.load_artifacts(summary["out_dir"])
             _state(running=False, message="已完成", out_dir=summary["out_dir"],
-                   files=artifacts["files"], run_id=summary["run_id"])
+                   files=artifacts["files"], run_id=summary["run_id"],
+                   status=summary.get("status", "finished"))
             self._send_json(200, {
                 "summary": summary,
                 "artifacts": artifacts,
                 "out_dir": summary["out_dir"],
             })
         except LlmError as exc:
-            _state(running=False, message="模型调用失败")
+            _state(running=False, message="模型调用失败", status="failed", error=str(exc))
             self._send_json(400, {
                 "error": str(exc),
                 "kind": "llm",
                 "retry_offline": True,
             })
         except runner.RunnerError as exc:
-            _state(running=False, message="输入或配置有误")
+            _state(running=False, message="输入或配置有误", status="failed", error=str(exc))
             self._send_json(400, {
                 "error": str(exc),
                 "kind": "runner",
                 "retry_offline": mode == "live",
             })
         except Exception as exc:  # noqa: BLE001 - 不吞异常，把 traceback 交给界面折叠展示
-            _state(running=False, message="运行失败")
+            _state(running=False, message="运行失败", status="failed", error=str(exc))
             self._send_json(500, {
                 "error": str(exc),
                 "kind": "unknown",

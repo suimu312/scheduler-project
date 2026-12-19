@@ -201,6 +201,20 @@ def to_contract(spec: Dict[str, Any], requirement: Dict[str, Any]) -> Dict[str, 
             "priority": item.get("priority", "must"),
             "acceptance": list(item.get("acceptance", [])),
         })
+    # S1 在作业2 侧会判 blocker 的两条，作业1 这边先拦一次：编号重复、缺 id。
+    # 落到契约里的需求必须编号唯一，否则对接方无法把任务溯源回需求。
+    # acceptance 为空不拦：需求规格那边已对「无验收条目」判过 blocker，
+    # 这里只保证字段形状对得上，判定权留给作业2 的 S1。
+    seen: set = set()
+    for item in req_items:
+        rid = str(item.get("id") or "")
+        if not rid:
+            raise ValueError("设计规格的需求条目缺少 id")
+        if rid in seen:
+            raise ValueError(f"设计规格的需求编号重复：{rid}")
+        seen.add(rid)
+        if not str(item.get("text") or "").strip():
+            raise ValueError(f"设计规格的需求 {rid} 缺少 text")
     return {
         "spec_id": spec.get("spec_id", ""),
         "title": spec.get("title", ""),

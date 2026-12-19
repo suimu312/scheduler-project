@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from llm import LlmClient, SYSTEM_JSON
 from schemas import normalize_solution
@@ -55,6 +55,7 @@ def _dispute_table(disputes: Sequence[Dict[str, Any]]) -> str:
 class LlmPlanner:
     is_live = True
     mode = "live"
+    supports_solution_callback = True
 
     def __init__(self, cfg: Dict[str, Any], client: LlmClient):
         self.cfg = cfg
@@ -101,7 +102,9 @@ class LlmPlanner:
 
     # ------------------------------------------------------------ 一、候选方案
     def propose_solutions(self, raw_input: Dict[str, Any],
-                          ctx: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+                          ctx: Optional[Dict[str, Any]] = None,
+                          on_solution: Optional[Callable[[Dict[str, Any]], None]] = None
+                          ) -> List[Dict[str, Any]]:
         raw_lines = "\n".join(
             f"{i}. {text}" for i, text in enumerate(raw_input.get("raw_requirements") or [], start=1)
         )
@@ -149,7 +152,10 @@ class LlmPlanner:
             if isinstance(data.get("solutions"), list) and data["solutions"]:
                 data = data["solutions"][0]
             data.setdefault("solution_id", f"S{index}")
-            output.append(normalize_solution(data, index, persona))
+            solution = normalize_solution(data, index, persona)
+            output.append(solution)
+            if on_solution is not None:
+                on_solution(solution)
         return output
 
     # ------------------------------------------------------------ 二、需求规格
