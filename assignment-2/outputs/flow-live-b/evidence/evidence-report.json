@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T18:29:45+08:00",
+  "generated_at": "2026-12-20T18:00:09+08:00",
   "run_id": "20261218-182802-A2-WEB-TODO",
   "status": "done",
   "mode": "live",
@@ -10,7 +10,7 @@
     "delivery_passed": true,
     "functional_status": "功能已完成",
     "evaluation_grade": "excellent",
-    "evaluation_north_star": 1.0,
+    "evaluation_north_star": 0.9775,
     "severe_error_count": 0
   },
   "source_distribution": {
@@ -62,8 +62,8 @@
     },
     {
       "path": "evaluation-report.json",
-      "bytes": 11448,
-      "sha256": "4cf7fd3e2a5052809a66c82ae5fa1015973e46e533727768b4400c87c47b2bac"
+      "bytes": 13381,
+      "sha256": "a2f441714da13d8f44a5abc005795a7210cdd0e5c1860607bb6d2a0b8225ccc4"
     },
     {
       "path": "remediation-report.json",
@@ -87,8 +87,8 @@
     },
     {
       "path": "events.jsonl",
-      "bytes": 21809,
-      "sha256": "f2fac1ee3ced8932273f04559ce7448b4d5114fe1aeaf4c60a96ccd0c37abeae"
+      "bytes": 22632,
+      "sha256": "ad2a80cbf71782ba2fc031773bcfce20835c021845bddf34761a2c99ab51a523"
     }
   ],
   "task_result_hashes": [

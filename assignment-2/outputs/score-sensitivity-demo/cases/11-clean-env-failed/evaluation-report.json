@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T17:31:52+08:00",
+  "generated_at": "2026-12-20T17:59:53+08:00",
   "run_id": "sensitivity",
   "spec_id": "S-DEMO",
   "north_star": {
@@ -76,6 +76,17 @@
           "detail": "CLI 产物无网页接口检查（N/A）",
           "applicable": false,
           "na_reason": "非网页产物，无接口一致性检查项"
+        },
+        {
+          "id": "acceptance_coverage",
+          "name": "验收充分度",
+          "layer": "technical",
+          "value": null,
+          "weight": 0.2,
+          "source": "acceptance-matrix.json",
+          "detail": "无验收矩阵（未跑验收断言矩阵）",
+          "applicable": false,
+          "na_reason": "未生成 acceptance-matrix.json，验收充分度无法量化"
         }
       ]
     },
@@ -127,6 +138,17 @@
           "detail": "回退/重试 0/2",
           "applicable": true,
           "na_reason": ""
+        },
+        {
+          "id": "spec_review_quality",
+          "name": "规格评审质量",
+          "layer": "business",
+          "value": null,
+          "weight": 0.2,
+          "source": "review-report.json scores.overall",
+          "detail": "评审报告无 overall 评分",
+          "applicable": false,
+          "na_reason": "review-report.json 无 scores.overall 字段"
         }
       ]
     },
@@ -156,6 +178,17 @@
           "detail": "返工率 0.0",
           "applicable": true,
           "na_reason": ""
+        },
+        {
+          "id": "artifact_substance",
+          "name": "交付文档实质度",
+          "layer": "experience",
+          "value": null,
+          "weight": 0.35,
+          "source": "final-project/*.md / deliverables/*.md",
+          "detail": "无交付文档可测实质度",
+          "applicable": false,
+          "na_reason": "产物目录无 .md 文档，无法量化文档实质度"
         },
         {
           "id": "nps_satisfaction",
@@ -228,6 +261,13 @@
             "value": null,
             "applicable": false,
             "weight": 0.15
+          },
+          {
+            "id": "acceptance_coverage",
+            "name": "验收充分度",
+            "value": null,
+            "applicable": false,
+            "weight": 0.2
           }
         ]
       },
@@ -264,6 +304,13 @@
             "value": 1.0,
             "applicable": true,
             "weight": 0.15
+          },
+          {
+            "id": "spec_review_quality",
+            "name": "规格评审质量",
+            "value": null,
+            "applicable": false,
+            "weight": 0.2
           }
         ]
       },
@@ -286,6 +333,13 @@
             "value": 1.0,
             "applicable": true,
             "weight": 0.45
+          },
+          {
+            "id": "artifact_substance",
+            "name": "交付文档实质度",
+            "value": null,
+            "applicable": false,
+            "weight": 0.35
           },
           {
             "id": "nps_satisfaction",
@@ -353,7 +407,20 @@
         "todo.py"
       ],
       "has_test": true,
-      "look_dir": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\score-sensitivity-demo\\cases\\11-clean-env-failed\\final-project"
+      "look_dir": "outputs\\score-sensitivity-demo\\cases\\11-clean-env-failed\\final-project"
+    },
+    "acceptance": {
+      "exists": false,
+      "ratio": null,
+      "passed": null,
+      "total": null,
+      "verdict": null
+    },
+    "review_quality": null,
+    "substance": {
+      "doc_chars": 0,
+      "doc_files": 0,
+      "ratio": null
     },
     "module_test_mismatch": [],
     "pipeline_all_done": false,
@@ -361,6 +428,9 @@
   },
   "notes": [
     "接口一致性 未参与评分：非网页产物，无接口一致性检查项",
+    "验收充分度 未参与评分：未生成 acceptance-matrix.json，验收充分度无法量化",
+    "规格评审质量 未参与评分：review-report.json 无 scores.overall 字段",
+    "交付文档实质度 未参与评分：产物目录无 .md 文档，无法量化文档实质度",
     "满意度 / NPS 未参与评分：内部工具，未采集用户满意度/NPS，不伪造数据"
   ],
   "method": {

@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-17T22:06:45+08:00",
+  "generated_at": "2026-12-20T17:59:52+08:00",
   "run_id": "20261217-220643-A2-WEB-TODO",
   "spec_id": "A2-WEB-TODO",
   "north_star": {
     "id": "delivery_trust",
     "name": "交付可信度",
-    "value": 1.0,
-    "raw_value": 1.0,
+    "value": 0.9198,
+    "raw_value": 0.9198,
     "gate_passed": true,
     "grade": "excellent"
   },
@@ -15,22 +15,22 @@
     "note": "立体评测优秀，无严重错误"
   },
   "phase": {
-    "current": "offline-template",
-    "label": "阶段一 · 离线模板链路",
-    "focus": "technical",
+    "current": "full-verification",
+    "label": "阶段三 · 全流程复测",
+    "focus": "experience",
     "weights": {
-      "technical": 0.6,
-      "business": 0.3,
-      "experience": 0.1
+      "technical": 0.3,
+      "business": 0.35,
+      "experience": 0.35
     },
     "entry": {
-      "mode": "offline"
+      "pipeline_all_done": true
     }
   },
   "layers": {
     "technical": {
       "name": "技术层 · 能不能",
-      "score": 1.0,
+      "score": 0.9445,
       "weight": 0.35,
       "metrics": [
         {
@@ -76,12 +76,23 @@
           "detail": "29/29 项一致",
           "applicable": true,
           "na_reason": ""
+        },
+        {
+          "id": "acceptance_coverage",
+          "name": "验收充分度",
+          "layer": "technical",
+          "value": 0.667,
+          "weight": 0.2,
+          "source": "acceptance-matrix.json",
+          "detail": "验收标准绑定证据 4/6，判定 hold",
+          "applicable": true,
+          "na_reason": ""
         }
       ]
     },
     "business": {
       "name": "业务层 · 值不值",
-      "score": 1.0,
+      "score": 0.9833,
       "weight": 0.4,
       "metrics": [
         {
@@ -127,12 +138,23 @@
           "detail": "回退/重试 0/8",
           "applicable": true,
           "na_reason": ""
+        },
+        {
+          "id": "spec_review_quality",
+          "name": "规格评审质量",
+          "layer": "business",
+          "value": 0.9,
+          "weight": 0.2,
+          "source": "review-report.json scores.overall",
+          "detail": "规格评审 overall=0.9",
+          "applicable": true,
+          "na_reason": ""
         }
       ]
     },
     "experience": {
       "name": "体验层 · 好不好用",
-      "score": 1.0,
+      "score": 0.8351,
       "weight": 0.25,
       "metrics": [
         {
@@ -154,6 +176,17 @@
           "weight": 0.45,
           "source": "run-state.json counters",
           "detail": "返工率 0.0",
+          "applicable": true,
+          "na_reason": ""
+        },
+        {
+          "id": "artifact_substance",
+          "name": "交付文档实质度",
+          "layer": "experience",
+          "value": 0.364,
+          "weight": 0.35,
+          "source": "final-project/*.md / deliverables/*.md",
+          "detail": "交付文档 4 篇 / 728 字符 / 2000 封顶",
           "applicable": true,
           "na_reason": ""
         },
@@ -187,13 +220,13 @@
   "metric_tree": {
     "id": "delivery_trust",
     "name": "交付可信度（北极星）",
-    "value": 1.0,
+    "value": 0.9198,
     "children": [
       {
         "id": "technical",
         "name": "技术层 · 能不能",
-        "value": 1.0,
-        "weight": 0.6,
+        "value": 0.9445,
+        "weight": 0.3,
         "children": [
           {
             "id": "unit_test_pass_rate",
@@ -222,14 +255,21 @@
             "value": 1.0,
             "applicable": true,
             "weight": 0.15
+          },
+          {
+            "id": "acceptance_coverage",
+            "name": "验收充分度",
+            "value": 0.667,
+            "applicable": true,
+            "weight": 0.2
           }
         ]
       },
       {
         "id": "business",
         "name": "业务层 · 值不值",
-        "value": 1.0,
-        "weight": 0.3,
+        "value": 0.9833,
+        "weight": 0.35,
         "children": [
           {
             "id": "task_completion_rate",
@@ -258,14 +298,21 @@
             "value": 1.0,
             "applicable": true,
             "weight": 0.15
+          },
+          {
+            "id": "spec_review_quality",
+            "name": "规格评审质量",
+            "value": 0.9,
+            "applicable": true,
+            "weight": 0.2
           }
         ]
       },
       {
         "id": "experience",
         "name": "体验层 · 好不好用",
-        "value": 1.0,
-        "weight": 0.1,
+        "value": 0.8351,
+        "weight": 0.35,
         "children": [
           {
             "id": "output_usability",
@@ -280,6 +327,13 @@
             "value": 1.0,
             "applicable": true,
             "weight": 0.45
+          },
+          {
+            "id": "artifact_substance",
+            "name": "交付文档实质度",
+            "value": 0.364,
+            "applicable": true,
+            "weight": 0.35
           },
           {
             "id": "nps_satisfaction",
@@ -356,11 +410,24 @@
         "app.js"
       ],
       "has_test": true,
-      "look_dir": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\交付样例-网页\\final-project"
+      "look_dir": "outputs\\交付样例-网页\\final-project"
+    },
+    "acceptance": {
+      "exists": true,
+      "ratio": 0.667,
+      "passed": 4,
+      "total": 6,
+      "verdict": "hold"
+    },
+    "review_quality": 0.9,
+    "substance": {
+      "doc_chars": 728,
+      "doc_files": 4,
+      "ratio": 0.364
     },
     "module_test_mismatch": [],
-    "pipeline_all_done": false,
-    "inferred_phase": "offline-template"
+    "pipeline_all_done": true,
+    "inferred_phase": "full-verification"
   },
   "notes": [
     "满意度 / NPS 未参与评分：内部工具，未采集用户满意度/NPS，不伪造数据"
@@ -376,13 +443,13 @@
     "empty_policy": "无数据指标 applicable=false，不参与加权，不视为成功"
   },
   "transition": {
-    "current": "offline-template",
-    "next": "model-connected",
+    "current": "full-verification",
+    "next": null,
     "conditions": [
       {
-        "label": "技术层得分 ≥ 0.90",
-        "path": "layers.technical.score",
-        "actual": 1.0,
+        "label": "北极星（交付可信度）≥ 0.90",
+        "path": "north_star.value",
+        "actual": 0.9198,
         "op": ">=",
         "required": 0.9,
         "met": true
@@ -394,14 +461,22 @@
         "op": "==",
         "required": 0,
         "met": true
+      },
+      {
+        "label": "返工率 ≤ 10%",
+        "path": "derived.rework_rate",
+        "actual": 0.0,
+        "op": "<=",
+        "required": 0.1,
+        "met": true
       }
     ],
     "conditions_met_now": true,
-    "consecutive_required": 2,
+    "consecutive_required": 3,
     "consecutive_achieved": 1,
     "can_switch": false,
-    "trigger": "连续 2 次离线运行同时达标（数据驱动，非时间驱动）",
+    "trigger": "连续 3 次全流程运行稳定达标，进入常态化观测",
     "trigger_type": "数据达标 + 连续次数（非时间驱动）",
-    "note": "本次达标；需连续 2 次达标才切换，当前连续 1 次"
+    "note": "本次达标；需连续 3 次达标才切换，当前连续 1 次"
   }
 }

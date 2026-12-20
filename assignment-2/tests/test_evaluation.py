@@ -174,6 +174,70 @@ class EvaluationLayerTest(unittest.TestCase):
             self.assertIn("三层评测报告", paths["md"].read_text(encoding="utf-8"))
 
 
+class QualityDepthTest(unittest.TestCase):
+    """质量深度指标：同样跑通的运行，因真实质量差异得不同分。"""
+
+    def test_same_pipeline_different_substance_scores_differ(self) -> None:
+        """唯一差别是交付文档篇幅（模板占位 vs 真实生成），分数必须不同。"""
+        with tempfile.TemporaryDirectory() as td1, tempfile.TemporaryDirectory() as td2:
+            thin, thick = Path(td1), Path(td2)
+            _good(thin)
+            _good(thick)
+            (thin / "final-project" / "analysis.md").write_text("占位\n", encoding="utf-8")
+            (thick / "final-project" / "analysis.md").write_text("正文" * 1500, encoding="utf-8")
+            r_thin = evaluate(thin)
+            r_thick = evaluate(thick)
+            self.assertLess(r_thin["north_star"]["value"], r_thick["north_star"]["value"])
+            sub_thin = next(m for m in r_thin["layers"]["experience"]["metrics"]
+                            if m["id"] == "artifact_substance")
+            sub_thick = next(m for m in r_thick["layers"]["experience"]["metrics"]
+                             if m["id"] == "artifact_substance")
+            self.assertLess(sub_thin["value"], sub_thick["value"])
+            self.assertEqual(sub_thick["value"], 1.0)  # 篇幅达 2000 字封顶
+
+    def test_acceptance_coverage_and_review_quality_feed_score(self) -> None:
+        """验收矩阵覆盖度与评审分直接进入评分。"""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _good(root)
+            _write(root / "acceptance-matrix.json", {
+                "verdict": "hold",
+                "coverage": {"acceptance_ratio": 0.5, "passed": 1, "acceptance_total": 2},
+            })
+            _write(root / "review-report.json", {"conclusion": "go", "scores": {"overall": 0.5}})
+            r = evaluate(root)
+            acc = next(m for m in r["layers"]["technical"]["metrics"]
+                       if m["id"] == "acceptance_coverage")
+            rev = next(m for m in r["layers"]["business"]["metrics"]
+                       if m["id"] == "spec_review_quality")
+            self.assertEqual(acc["value"], 0.5)
+            self.assertEqual(rev["value"], 0.5)
+            self.assertLess(r["north_star"]["value"], 1.0)
+
+    def test_depth_metrics_never_break_severe_gate(self) -> None:
+        """深度指标满分也不能抵消严重错误的一票否决。"""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _good(root)
+            for doc in ("analysis.md", "architecture.md", "README.md"):
+                (root / "final-project" / doc).write_text("正文" * 1500, encoding="utf-8")
+            _write(root / "acceptance-matrix.json", {
+                "verdict": "pass",
+                "coverage": {"acceptance_ratio": 1.0, "passed": 3, "acceptance_total": 3},
+            })
+            _write(root / "review-report.json", {"conclusion": "go", "scores": {"overall": 1.0}})
+            t = _read_json(root / "test-report.json")
+            t["passed"] = False
+            _write(root / "test-report.json", t)
+            r = evaluate(root)
+            self.assertFalse(r["north_star"]["gate_passed"])
+            self.assertEqual(r["conclusion"]["grade"], "blocked")
+
+
+def _read_json(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def _good(root: Path) -> None:
     _good_artifacts(root)
 

@@ -47,23 +47,29 @@ DEFAULT_LAYER_WEIGHTS: dict[str, float] = {
     "experience": 0.25,
 }
 
-# 三层内部各指标权重
+# 三层内部各指标权重。
+# 原有指标是「达标型」饱和二值（跑通即 1.0），另加 3 个「质量深度型」连续指标
+# （验收充分度 / 规格评审质量 / 文档实质度），让同样跑通的运行之间也能分出高低。
+# 深度指标权重刻意压低：完美交付仍满分，只有真实存在质量缺口时才扣分。
 DEFAULT_METRIC_WEIGHTS: dict[str, dict[str, float]] = {
     "technical": {
         "unit_test_pass_rate": 0.35,
         "clean_env_verify": 0.25,
         "content_validation": 0.25,
         "interface_consistency": 0.15,
+        "acceptance_coverage": 0.20,   # 深度：验收标准绑定证据的比例
     },
     "business": {
         "task_completion_rate": 0.35,
         "artifact_completeness": 0.30,
         "automation_rate": 0.20,
         "rework_inverse": 0.15,
+        "spec_review_quality": 0.20,   # 深度：规格评审 overall 分
     },
     "experience": {
         "output_usability": 0.55,
         "first_pass_rate": 0.45,
+        "artifact_substance": 0.35,    # 深度：交付文档实质度（字符数/2000 封顶）
     },
 }
 
@@ -282,6 +288,39 @@ def collect_signals(output_dir: Path) -> dict[str, Any]:
         "scores": review.get("scores") if review else None,
     }
 
+    # 质量深度信号：这些是「跑通了也分高低」的连续量，来自既有产物，不臆造。
+    # 1) 验收充分度：验收矩阵里多少条验收标准绑定到了真实证据。
+    matrix = _read_json(root / "acceptance-matrix.json")
+    cov = (matrix or {}).get("coverage") or {}
+    acceptance_ratio = cov.get("acceptance_ratio") if isinstance(cov, dict) else None
+    acceptance_sig = {
+        "exists": matrix is not None,
+        "ratio": float(acceptance_ratio) if isinstance(acceptance_ratio, (int, float)) else None,
+        "passed": cov.get("passed") if isinstance(cov, dict) else None,
+        "total": cov.get("acceptance_total") if isinstance(cov, dict) else None,
+        "verdict": (matrix or {}).get("verdict"),
+    }
+    # 2) 规格评审质量：review.scores.overall 已在 review_sig.scores 里，这里取 overall。
+    scores = (review or {}).get("scores") or {}
+    overall = scores.get("overall") if isinstance(scores, dict) else None
+    review_quality = float(overall) if isinstance(overall, (int, float)) else None
+    # 3) 交付文档实质度：final-project/deliverables 下 .md 文档累计字符数，按 2000 字封顶。
+    #    模板占位文档（百余字）与真实生成文档（数千字）由此拉开差距。
+    doc_chars = 0
+    doc_files = 0
+    if look.is_dir():
+        for doc in look.glob("*.md"):
+            try:
+                doc_chars += len(doc.read_text(encoding="utf-8", errors="replace"))
+                doc_files += 1
+            except OSError:
+                continue
+    substance_sig = {
+        "doc_chars": doc_chars,
+        "doc_files": doc_files,
+        "ratio": round(min(1.0, doc_chars / 2000), 4) if doc_files else None,
+    }
+
     # 任务信号（优先 task-results，回退 run-state.tasks）
     results_dir = root / "task-results"
     tasks: list[dict[str, Any]] = []
@@ -344,6 +383,9 @@ def collect_signals(output_dir: Path) -> dict[str, Any]:
         "review": review_sig,
         "tasks": tasks_sig,
         "artifact": artifact,
+        "acceptance": acceptance_sig,
+        "review_quality": review_quality,
+        "substance": substance_sig,
         "module_test_mismatch": _module_test_mismatch(look),
         "pipeline_all_done": pipeline_all_done,
         "inferred_phase": phase,
@@ -420,6 +462,7 @@ def compute_metrics(signals: dict[str, Any],
     """按三层计算指标。体验层对内部工具弱化：无问卷/NPS 时显式标注 N/A，不伪造。"""
     t, i, d, r = signals["test"], signals["integration"], signals["delivery"], signals["review"]
     a, task, w = signals["artifact"], signals["tasks"], metric_weights
+    acc, qual, sub = signals["acceptance"], signals["review_quality"], signals["substance"]
 
     technical = [
         _metric("unit_test_pass_rate", "单元测试通过率", "technical",
@@ -445,6 +488,12 @@ def compute_metrics(signals: dict[str, Any],
                 f"{i['interface_ok']}/{i['interface_total']} 项一致" if i["interface_total"] else
                 "CLI 产物无网页接口检查（N/A）",
                 na_reason="非网页产物，无接口一致性检查项"),
+        _metric("acceptance_coverage", "验收充分度", "technical",
+                acc["ratio"], w["technical"].get("acceptance_coverage", 0.0),
+                "acceptance-matrix.json",
+                (f"验收标准绑定证据 {acc['passed']}/{acc['total']}，判定 {acc['verdict']}"
+                 if acc["ratio"] is not None else "无验收矩阵（未跑验收断言矩阵）"),
+                na_reason="未生成 acceptance-matrix.json，验收充分度无法量化"),
     ]
 
     automation = _safe_ratio(task["total"] - task["human"], task["total"])
@@ -469,6 +518,11 @@ def compute_metrics(signals: dict[str, Any],
                  if task["total"] else None),
                 w["business"]["rework_inverse"], "run-state.json counters",
                 f"回退/重试 {task['retried']}/{task['total']}", na_reason="无重试计数"),
+        _metric("spec_review_quality", "规格评审质量", "business",
+                qual, w["business"].get("spec_review_quality", 0.0),
+                "review-report.json scores.overall",
+                (f"规格评审 overall={qual}" if qual is not None else "评审报告无 overall 评分"),
+                na_reason="review-report.json 无 scores.overall 字段"),
     ]
 
     rework_rate = _safe_ratio(task["retried"], task["total"])
@@ -484,6 +538,12 @@ def compute_metrics(signals: dict[str, Any],
                 w["experience"]["first_pass_rate"], "run-state.json counters",
                 f"返工率 {rework_rate if rework_rate is not None else 'N/A'}",
                 na_reason="无重试计数"),
+        _metric("artifact_substance", "交付文档实质度", "experience",
+                sub["ratio"], w["experience"].get("artifact_substance", 0.0),
+                "final-project/*.md / deliverables/*.md",
+                (f"交付文档 {sub['doc_files']} 篇 / {sub['doc_chars']} 字符 / 2000 封顶"
+                 if sub["ratio"] is not None else "无交付文档可测实质度"),
+                na_reason="产物目录无 .md 文档，无法量化文档实质度"),
         # 内部工具：满意度问卷 / NPS / 采纳率无真实用户数据，显式标注 N/A，不参与加权
         _metric("nps_satisfaction", "满意度 / NPS", "experience", None,
                 0.0, "（无用户问卷）", "内部工具无真实用户问卷数据，按方法论「体验层可弱化」处理",

@@ -248,11 +248,17 @@ B 侧细节以 `src/agents/registry.py` 文件头注释为准。
 
 | 层 | 三级指标 | 数据来源 |
 |---|---|---|
-| 技术层 · 能不能 | 单测通过率、干净环境复验、生成内容校验、接口一致性 | `test-report.json` / `integration-report.json` / `task-results/` |
-| 业务层 · 值不值 | 任务完成率、产物齐全度、自动化率（省人工）、无返工率 | `run-state.json` / `task-results/` / `delivery-report.json` |
-| 体验层 · 好不好用 | 产出可用率、首轮通过率（NPS 对内部工具标 N/A） | `test-report.json` business-acceptance |
+| 技术层 · 能不能 | 单测通过率、干净环境复验、生成内容校验、接口一致性、**验收充分度** | `test-report.json` / `integration-report.json` / `task-results/` / `acceptance-matrix.json` |
+| 业务层 · 值不值 | 任务完成率、产物齐全度、自动化率（省人工）、无返工率、**规格评审质量** | `run-state.json` / `task-results/` / `delivery-report.json` / `review-report.json` |
+| 体验层 · 好不好用 | 产出可用率、首轮通过率、**交付文档实质度**（NPS 对内部工具标 N/A） | `test-report.json` business-acceptance / `final-project/*.md` |
 
-- **北极星指标**：交付可信度 = 三层按阶段权重加权 − 严重错误扣分；`metric_tree` 字段给出「北极星 → 三层 → 12 项三级指标」的完整拆解。
+- **达标型 vs 深度型指标**：前 10 项是「达标型」饱和二值（跑通即 1.0），另加 3 项「深度型」连续指标让同样跑通的运行也能分高低——
+  验收充分度 = 验收标准绑定证据比例（`acceptance_ratio`，实测 0.667~1.0）、
+  规格评审质量 = `review.scores.overall`（实测 0.9~0.94）、
+  交付文档实质度 = 交付 `.md` 字符数 / 2000 封顶（模板占位 0.34 vs 真实模型生成 1.0）。
+  深度指标权重压得低（每层 17%~26%），完美交付仍满分，只有真实质量缺口才扣分；
+  数据缺失一律 N/A 不参与，绝不臆造。历史 run 重算后分数从清一色 1.0 变为 0.92 / 0.94 / 0.98 三档。
+- **北极星指标**：交付可信度 = 三层按阶段权重加权 − 严重错误扣分；`metric_tree` 字段给出「北极星 → 三层 → 15 项三级指标」的完整拆解。
 - **严重错误一票否决**：测试失败 / 用例 FAIL / 产物缺失 / 功能仅骨架 / 主模块与测试脚本对不上 / 接口不一致 / 评审 no-go 等单独标记，权重 0.15/个且触发 `gate_passed=false`、档位 `blocked`，**不与普通小瑕疵平均**。评测刻意不改 CLI 机械通过契约——它是诊断层，作业 3 读报告展示。
 - **动态阶段切换（可量化，回答「什么时候切」）**：
 
@@ -268,13 +274,16 @@ B 侧细节以 `src/agents/registry.py` 文件头注释为准。
   单跑评测 `python src/evaluation.py --output-dir <dir> --history <history.jsonl>`。
   权重/阈值可配：`evaluate_run(..., layer_weights=..., metric_weights=...)` 与模块级 `PHASES`。
 
-- **为什么报告里都是 1.0？**（答辩高频质疑：分数是不是写死的）
-  不是写死。流水线 S06 测试不过就停下，只有全绿的运行才会走到 S09 评测并落盘，
-  于是 evaluation-report 恒为 1.0 —— 这是幸存者偏差。判分本身对输入敏感：
-  `python tools/demo_score_sensitivity.py` 用同一份全绿产物注入 11 类缺陷，
-  北极星从 1.0 一路降到 0.61、档位覆盖 excellent/pass/blocked，证据落在
-  `outputs/score-sensitivity-demo/`（含每个场景的产物快照，可单独复现）。
-  单场景核对：`python src/evaluation.py --output-dir outputs/score-sensitivity-demo/cases/<场景>`。
+- **为什么报告里都是 1.0 / 怎么让分数有真实差异？**（答辩高频质疑：分数是不是写死的）
+  两条原因，都已解决：
+  1. *幸存者偏差*：流水线 S06 测试不过就停下，只有全绿的运行才会走到 S09 评测并落盘。
+     判分对输入敏感——`python tools/demo_score_sensitivity.py` 用同一份全绿产物注入 11 类缺陷，
+     北极星从 1.0 一路降到 0.61、档位覆盖 excellent/pass/blocked，证据在 `outputs/score-sensitivity-demo/`。
+  2. *指标饱和*：原 10 项达标指标跑通即满分，无梯度。已加 3 项质量深度指标（见上），
+     历史 run 重算后分数从清一色 1.0 变为 0.92 / 0.94 / 0.98 三档，差异全部来自真实产物。
+  两种验证都落在 `outputs/`：缺陷注入看 `score-sensitivity-demo/`，真实质量差异看各 run 的
+  `evaluation-report.md`（三级指标明细里能看到 3 个深度指标的值）。
+  单场景核对：`python src/evaluation.py --output-dir <dir>`。
 
 ### 评测后处置闭环 `src/remediation.py`（答辩重点：评测不通过之后怎么办）
 
