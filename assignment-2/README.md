@@ -268,6 +268,14 @@ B 侧细节以 `src/agents/registry.py` 文件头注释为准。
   单跑评测 `python src/evaluation.py --output-dir <dir> --history <history.jsonl>`。
   权重/阈值可配：`evaluate_run(..., layer_weights=..., metric_weights=...)` 与模块级 `PHASES`。
 
+- **为什么报告里都是 1.0？**（答辩高频质疑：分数是不是写死的）
+  不是写死。流水线 S06 测试不过就停下，只有全绿的运行才会走到 S09 评测并落盘，
+  于是 evaluation-report 恒为 1.0 —— 这是幸存者偏差。判分本身对输入敏感：
+  `python tools/demo_score_sensitivity.py` 用同一份全绿产物注入 11 类缺陷，
+  北极星从 1.0 一路降到 0.61、档位覆盖 excellent/pass/blocked，证据落在
+  `outputs/score-sensitivity-demo/`（含每个场景的产物快照，可单独复现）。
+  单场景核对：`python src/evaluation.py --output-dir outputs/score-sensitivity-demo/cases/<场景>`。
+
 ### 评测后处置闭环 `src/remediation.py`（答辩重点：评测不通过之后怎么办）
 
 评测只说"好不好"，处置闭环决定"不好之后怎么办"。答案不是笼统重跑、也不是一刀切转人工，而是**分诊 + 升级 + 复评**：
@@ -425,6 +433,7 @@ python assignment-2/tools/check_llm.py --json   # 顺带测 JSON 模式（评审
 | `--policy policy.json` | 策略文件（字段同 `policies`） |
 | `--fresh` | 清空**本次运行**的产物再跑（同级的历史 run 目录保留，演示证据不会丢） |
 | `--debug-task "T1=fail:1,T2=fail:always,T3=slow:3"` | 仅演示/自测：注入失败或延迟，用来稳定复现重试 / 跳过 / 超时 |
+| `python assignment-2/tools/demo_score_sensitivity.py` | 评分敏感性实验：注入 11 类缺陷，证明分数随输入变化、非写死 |
 
 > ⚠️ `--fresh` 会删掉目标目录里上次运行的 `final-project`、`test-report.json` 等产物（命令行会打印清理清单）。
 > 演示 live 时请用 `--output-dir outputs/run-live`，**不要对默认的 `outputs/` 加 `--fresh`**，

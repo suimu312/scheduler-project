@@ -1,0 +1,399 @@
+{
+  "generated_at": "2026-12-20T17:31:52+08:00",
+  "run_id": "sensitivity",
+  "spec_id": "S-DEMO",
+  "north_star": {
+    "id": "delivery_trust",
+    "name": "交付可信度",
+    "value": 0.85,
+    "raw_value": 0.85,
+    "gate_passed": true,
+    "grade": "pass"
+  },
+  "conclusion": {
+    "grade": "pass",
+    "note": "通过立体评测，无严重错误"
+  },
+  "phase": {
+    "current": "offline-template",
+    "label": "阶段一 · 离线模板链路",
+    "focus": "technical",
+    "weights": {
+      "technical": 0.6,
+      "business": 0.3,
+      "experience": 0.1
+    },
+    "entry": {
+      "mode": "offline"
+    }
+  },
+  "layers": {
+    "technical": {
+      "name": "技术层 · 能不能",
+      "score": 1.0,
+      "weight": 0.35,
+      "metrics": [
+        {
+          "id": "unit_test_pass_rate",
+          "name": "单元测试通过率",
+          "layer": "technical",
+          "value": 1.0,
+          "weight": 0.35,
+          "source": "test-report.json",
+          "detail": "通过 2/2 个用例",
+          "applicable": true,
+          "na_reason": ""
+        },
+        {
+          "id": "clean_env_verify",
+          "name": "干净环境复验",
+          "layer": "technical",
+          "value": 1.0,
+          "weight": 0.25,
+          "source": "test-report.json / delivery-report.json",
+          "detail": "冷启动复验通过",
+          "applicable": true,
+          "na_reason": ""
+        },
+        {
+          "id": "content_validation",
+          "name": "生成内容校验通过率",
+          "layer": "technical",
+          "value": 1.0,
+          "weight": 0.25,
+          "source": "task-results/*.json",
+          "detail": "implemented 2 / skeleton 0",
+          "applicable": true,
+          "na_reason": ""
+        },
+        {
+          "id": "interface_consistency",
+          "name": "接口一致性",
+          "layer": "technical",
+          "value": null,
+          "weight": 0.15,
+          "source": "integration-report.json",
+          "detail": "CLI 产物无网页接口检查（N/A）",
+          "applicable": false,
+          "na_reason": "非网页产物，无接口一致性检查项"
+        }
+      ]
+    },
+    "business": {
+      "name": "业务层 · 值不值",
+      "score": 0.65,
+      "weight": 0.4,
+      "metrics": [
+        {
+          "id": "task_completion_rate",
+          "name": "任务完成率",
+          "layer": "business",
+          "value": 1.0,
+          "weight": 0.35,
+          "source": "run-state.json / task-results",
+          "detail": "完成 2/2",
+          "applicable": true,
+          "na_reason": ""
+        },
+        {
+          "id": "artifact_completeness",
+          "name": "交付产物齐全度",
+          "layer": "business",
+          "value": 1.0,
+          "weight": 0.3,
+          "source": "final-project/ / delivery-report.json",
+          "detail": "1/1 个核心产物",
+          "applicable": true,
+          "na_reason": ""
+        },
+        {
+          "id": "automation_rate",
+          "name": "自动化率（省人工环节）",
+          "layer": "business",
+          "value": 0.0,
+          "weight": 0.2,
+          "source": "task-results/*.json",
+          "detail": "非人工来源 0/2；人工干预 2 次",
+          "applicable": true,
+          "na_reason": ""
+        },
+        {
+          "id": "rework_inverse",
+          "name": "无返工率",
+          "layer": "business",
+          "value": 0.0,
+          "weight": 0.15,
+          "source": "run-state.json counters",
+          "detail": "回退/重试 6/2",
+          "applicable": true,
+          "na_reason": ""
+        }
+      ]
+    },
+    "experience": {
+      "name": "体验层 · 好不好用",
+      "score": 0.55,
+      "weight": 0.25,
+      "metrics": [
+        {
+          "id": "output_usability",
+          "name": "产出可用率",
+          "layer": "experience",
+          "value": 1.0,
+          "weight": 0.55,
+          "source": "test-report.json business-acceptance",
+          "detail": "业务验收：功能已完成",
+          "applicable": true,
+          "na_reason": ""
+        },
+        {
+          "id": "first_pass_rate",
+          "name": "首轮通过率（少返工）",
+          "layer": "experience",
+          "value": 0.0,
+          "weight": 0.45,
+          "source": "run-state.json counters",
+          "detail": "返工率 1.0",
+          "applicable": true,
+          "na_reason": ""
+        },
+        {
+          "id": "nps_satisfaction",
+          "name": "满意度 / NPS",
+          "layer": "experience",
+          "value": null,
+          "weight": 0.0,
+          "source": "（无用户问卷）",
+          "detail": "内部工具无真实用户问卷数据，按方法论「体验层可弱化」处理",
+          "applicable": false,
+          "na_reason": "内部工具，未采集用户满意度/NPS，不伪造数据"
+        }
+      ]
+    }
+  },
+  "derived": {
+    "task_completion_rate": 1.0,
+    "rework_rate": 1.0,
+    "automation_rate": 0.0
+  },
+  "severe_errors": {
+    "count": 0,
+    "rate": 0.0,
+    "items": [],
+    "penalty": 0.0,
+    "gate_passed": true,
+    "note": "严重错误单独加权、一票否决，不与普通小瑕疵一起平均分"
+  },
+  "metric_tree": {
+    "id": "delivery_trust",
+    "name": "交付可信度（北极星）",
+    "value": 0.85,
+    "children": [
+      {
+        "id": "technical",
+        "name": "技术层 · 能不能",
+        "value": 1.0,
+        "weight": 0.6,
+        "children": [
+          {
+            "id": "unit_test_pass_rate",
+            "name": "单元测试通过率",
+            "value": 1.0,
+            "applicable": true,
+            "weight": 0.35
+          },
+          {
+            "id": "clean_env_verify",
+            "name": "干净环境复验",
+            "value": 1.0,
+            "applicable": true,
+            "weight": 0.25
+          },
+          {
+            "id": "content_validation",
+            "name": "生成内容校验通过率",
+            "value": 1.0,
+            "applicable": true,
+            "weight": 0.25
+          },
+          {
+            "id": "interface_consistency",
+            "name": "接口一致性",
+            "value": null,
+            "applicable": false,
+            "weight": 0.15
+          }
+        ]
+      },
+      {
+        "id": "business",
+        "name": "业务层 · 值不值",
+        "value": 0.65,
+        "weight": 0.3,
+        "children": [
+          {
+            "id": "task_completion_rate",
+            "name": "任务完成率",
+            "value": 1.0,
+            "applicable": true,
+            "weight": 0.35
+          },
+          {
+            "id": "artifact_completeness",
+            "name": "交付产物齐全度",
+            "value": 1.0,
+            "applicable": true,
+            "weight": 0.3
+          },
+          {
+            "id": "automation_rate",
+            "name": "自动化率（省人工环节）",
+            "value": 0.0,
+            "applicable": true,
+            "weight": 0.2
+          },
+          {
+            "id": "rework_inverse",
+            "name": "无返工率",
+            "value": 0.0,
+            "applicable": true,
+            "weight": 0.15
+          }
+        ]
+      },
+      {
+        "id": "experience",
+        "name": "体验层 · 好不好用",
+        "value": 0.55,
+        "weight": 0.1,
+        "children": [
+          {
+            "id": "output_usability",
+            "name": "产出可用率",
+            "value": 1.0,
+            "applicable": true,
+            "weight": 0.55
+          },
+          {
+            "id": "first_pass_rate",
+            "name": "首轮通过率（少返工）",
+            "value": 0.0,
+            "applicable": true,
+            "weight": 0.45
+          },
+          {
+            "id": "nps_satisfaction",
+            "name": "满意度 / NPS",
+            "value": null,
+            "applicable": false,
+            "weight": 0.0
+          }
+        ]
+      }
+    ]
+  },
+  "signals": {
+    "run_id": "sensitivity",
+    "spec_id": "S-DEMO",
+    "spec_present": true,
+    "mode": "offline",
+    "run_status": "done",
+    "test": {
+      "exists": true,
+      "passed": true,
+      "kind": "todo",
+      "case_total": 2,
+      "case_ok": 2,
+      "case_fail": 0,
+      "unit_test_pass": true,
+      "clean_env_pass": true,
+      "delivery_clean_pass": true,
+      "functional_status": "功能已完成"
+    },
+    "integration": {
+      "exists": true,
+      "passed": true,
+      "missing": [],
+      "conflicts": [],
+      "interface_total": 0,
+      "interface_ok": 0
+    },
+    "delivery": {
+      "exists": true,
+      "passed": true,
+      "file_count": 4,
+      "model_calls": 0
+    },
+    "review": {
+      "exists": true,
+      "conclusion": "go",
+      "scores": {}
+    },
+    "tasks": {
+      "total": 2,
+      "done": 2,
+      "llm": 0,
+      "human": 2,
+      "implemented": 2,
+      "skeleton": 0,
+      "retried": 6
+    },
+    "artifact": {
+      "kind": "todo",
+      "expected": [
+        "todo.py"
+      ],
+      "present": [
+        "todo.py"
+      ],
+      "has_test": true,
+      "look_dir": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\score-sensitivity-demo\\cases\\04-rework-heavy\\final-project"
+    },
+    "module_test_mismatch": [],
+    "pipeline_all_done": false,
+    "inferred_phase": "offline-template"
+  },
+  "notes": [
+    "接口一致性 未参与评分：非网页产物，无接口一致性检查项",
+    "满意度 / NPS 未参与评分：内部工具，未采集用户满意度/NPS，不伪造数据"
+  ],
+  "method": {
+    "layers": [
+      "technical",
+      "business",
+      "experience"
+    ],
+    "severity_policy": "严重错误单独加权 + 一票否决，不并入平均分",
+    "dynamic_phase": "切换 = 数据达标 + 连续达标次数，非时间驱动",
+    "empty_policy": "无数据指标 applicable=false，不参与加权，不视为成功"
+  },
+  "transition": {
+    "current": "offline-template",
+    "next": "model-connected",
+    "conditions": [
+      {
+        "label": "技术层得分 ≥ 0.90",
+        "path": "layers.technical.score",
+        "actual": 1.0,
+        "op": ">=",
+        "required": 0.9,
+        "met": true
+      },
+      {
+        "label": "严重错误数 = 0（闸门）",
+        "path": "severe_errors.count",
+        "actual": 0,
+        "op": "==",
+        "required": 0,
+        "met": true
+      }
+    ],
+    "conditions_met_now": true,
+    "consecutive_required": 2,
+    "consecutive_achieved": 1,
+    "can_switch": false,
+    "trigger": "连续 2 次离线运行同时达标（数据驱动，非时间驱动）",
+    "trigger_type": "数据达标 + 连续次数（非时间驱动）",
+    "note": "本次达标；需连续 2 次达标才切换，当前连续 1 次"
+  }
+}

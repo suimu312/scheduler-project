@@ -1,0 +1,209 @@
+{
+  "purpose": "证明三层评测分数随输入信号变化，非固定写死",
+  "conclusion": "分数区间 0.61 ~ 1.0，档位覆盖 excellent/pass/blocked",
+  "scenarios": [
+    {
+      "slug": "01-baseline",
+      "label": "全绿基线",
+      "result": {
+        "north_star": 1.0,
+        "grade": "excellent",
+        "gate_passed": true,
+        "severe_count": 0,
+        "severe_codes": [],
+        "layers": {
+          "technical": 1.0,
+          "business": 1.0,
+          "experience": 1.0
+        },
+        "change": "无缺陷：所有信号全绿"
+      }
+    },
+    {
+      "slug": "02-rework-light",
+      "label": "轻微返工（重试1）",
+      "result": {
+        "north_star": 0.955,
+        "grade": "excellent",
+        "gate_passed": true,
+        "severe_count": 0,
+        "severe_codes": [],
+        "layers": {
+          "technical": 1.0,
+          "business": 0.925,
+          "experience": 0.775
+        },
+        "change": "注入 1 次重试、0 个人工任务（不触发严重错误，纯看加权下降）"
+      }
+    },
+    {
+      "slug": "03-rework-medium",
+      "label": "中等返工（重试3+人工2）",
+      "result": {
+        "north_star": 0.85,
+        "grade": "pass",
+        "gate_passed": true,
+        "severe_count": 0,
+        "severe_codes": [],
+        "layers": {
+          "technical": 1.0,
+          "business": 0.65,
+          "experience": 0.55
+        },
+        "change": "注入 3 次重试、2 个人工任务（不触发严重错误，纯看加权下降）"
+      }
+    },
+    {
+      "slug": "04-rework-heavy",
+      "label": "严重返工（重试6+人工4）",
+      "result": {
+        "north_star": 0.85,
+        "grade": "pass",
+        "gate_passed": true,
+        "severe_count": 0,
+        "severe_codes": [],
+        "layers": {
+          "technical": 1.0,
+          "business": 0.65,
+          "experience": 0.55
+        },
+        "change": "注入 6 次重试、2 个人工任务（不触发严重错误，纯看加权下降）"
+      }
+    },
+    {
+      "slug": "05-unit-test-failed",
+      "label": "单元测试失败",
+      "result": {
+        "north_star": 0.7,
+        "grade": "blocked",
+        "gate_passed": false,
+        "severe_count": 2,
+        "severe_codes": [
+          "TEST_SUITE_FAILED",
+          "UNIT_TEST_FAILED"
+        ],
+        "layers": {
+          "technical": 1.0,
+          "business": 1.0,
+          "experience": 1.0
+        },
+        "change": "单元测试执行失败（exit_code=1）→ 严重错误 TEST_SUITE_FAILED / UNIT_TEST_FAILED"
+      }
+    },
+    {
+      "slug": "06-business-incomplete",
+      "label": "业务验收未完成",
+      "result": {
+        "north_star": 0.795,
+        "grade": "blocked",
+        "gate_passed": false,
+        "severe_count": 1,
+        "severe_codes": [
+          "BUSINESS_INCOMPLETE"
+        ],
+        "layers": {
+          "technical": 1.0,
+          "business": 1.0,
+          "experience": 0.45
+        },
+        "change": "业务验收判定「功能未完成」→ 严重错误 BUSINESS_INCOMPLETE"
+      }
+    },
+    {
+      "slug": "07-core-file-missing",
+      "label": "核心产物缺失",
+      "result": {
+        "north_star": 0.61,
+        "grade": "blocked",
+        "gate_passed": false,
+        "severe_count": 2,
+        "severe_codes": [
+          "MODULE_TEST_MISMATCH",
+          "CORE_FILE_MISSING"
+        ],
+        "layers": {
+          "technical": 1.0,
+          "business": 0.7,
+          "experience": 1.0
+        },
+        "change": "删除核心产物 todo.py → 严重错误 CORE_FILE_MISSING"
+      }
+    },
+    {
+      "slug": "08-integration-missing",
+      "label": "集成发现产物缺失",
+      "result": {
+        "north_star": 0.85,
+        "grade": "blocked",
+        "gate_passed": false,
+        "severe_count": 1,
+        "severe_codes": [
+          "ARTIFACT_MISSING"
+        ],
+        "layers": {
+          "technical": 1.0,
+          "business": 1.0,
+          "experience": 1.0
+        },
+        "change": "集成报告声明产物缺失 → 严重错误 ARTIFACT_MISSING"
+      }
+    },
+    {
+      "slug": "09-skeleton-only",
+      "label": "任务仅产出骨架",
+      "result": {
+        "north_star": 0.7617,
+        "grade": "blocked",
+        "gate_passed": false,
+        "severe_count": 1,
+        "severe_codes": [
+          "FUNCTIONAL_INCOMPLETE"
+        ],
+        "layers": {
+          "technical": 0.8529,
+          "business": 1.0,
+          "experience": 1.0
+        },
+        "change": "任务声明完成但功能仅骨架（且本轮有规格）→ 严重错误 FUNCTIONAL_INCOMPLETE"
+      }
+    },
+    {
+      "slug": "10-interface-mismatch",
+      "label": "接口一致性未全过",
+      "result": {
+        "north_star": 0.805,
+        "grade": "blocked",
+        "gate_passed": false,
+        "severe_count": 1,
+        "severe_codes": [
+          "INTERFACE_MISMATCH"
+        ],
+        "layers": {
+          "technical": 0.925,
+          "business": 1.0,
+          "experience": 1.0
+        },
+        "change": "网页接口一致性 1/2 → 严重错误 INTERFACE_MISMATCH"
+      }
+    },
+    {
+      "slug": "11-clean-env-failed",
+      "label": "干净环境复验失败",
+      "result": {
+        "north_star": 0.6735,
+        "grade": "blocked",
+        "gate_passed": false,
+        "severe_count": 1,
+        "severe_codes": [
+          "CLEAN_ENV_FAILED"
+        ],
+        "layers": {
+          "technical": 0.7059,
+          "business": 1.0,
+          "experience": 1.0
+        },
+        "change": "干净环境复验失败 → 严重错误 CLEAN_ENV_FAILED"
+      }
+    }
+  ]
+}

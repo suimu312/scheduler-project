@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "file_count": 4,
+  "checks": [
+    {
+      "name": "clean-env-unit-test",
+      "exit_code": 0
+    }
+  ],
+  "reverification": {
+    "model_calls": 0
+  }
+}

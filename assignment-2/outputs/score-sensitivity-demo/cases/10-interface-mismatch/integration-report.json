@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "missing": [],
+  "conflicts": [],
+  "interface_checks": [
+    {
+      "name": "dom#app",
+      "passed": true
+    },
+    {
+      "name": "dom#add-btn",
+      "passed": false
+    }
+  ]
+}
