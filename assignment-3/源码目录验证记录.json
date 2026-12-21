@@ -1,0 +1,49 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "name": "categorized-source-hashes",
+      "passed": true,
+      "unchanged_files": 93
+    },
+    {
+      "name": "delivered-example-tests",
+      "passed": true,
+      "tests": 77,
+      "skipped": 0
+    },
+    {
+      "name": "delivered-example-business",
+      "passed": true,
+      "scenarios": 8
+    },
+    {
+      "name": "assignment-one-offline-pipeline",
+      "passed": true
+    },
+    {
+      "name": "both-online-clients-local-stub",
+      "passed": true,
+      "paid_model_calls": 0,
+      "model": "deepseek-v4-flash-ga-260731"
+    },
+    {
+      "name": "categorized-launcher",
+      "passed": true
+    },
+    {
+      "name": "categorized-unified-website-and-handoff",
+      "passed": true,
+      "endpoints": 9
+    },
+    {
+      "name": "assignment-one-regression-suite",
+      "passed": true,
+      "tests": 155,
+      "skipped": 3
+    }
+  ],
+  "paid_model_calls": 0,
+  "private_credentials_used": false,
+  "configuration_test_files_removed": true
+}

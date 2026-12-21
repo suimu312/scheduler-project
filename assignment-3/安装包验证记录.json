@@ -1,0 +1,55 @@
+{
+  "passed": true,
+  "archive": "FlowPilot-最终版-Windows64-20261212.zip",
+  "sha256": "6c7d159035ae1042d6bca7e4ccd1672b930050119494ed066a37a3543ecdf889",
+  "checks": [
+    {
+      "name": "archive-integrity-and-private-file-exclusion",
+      "passed": true,
+      "files": 2073
+    },
+    {
+      "name": "frozen-core-source-hashes-and-secret-scan",
+      "passed": true,
+      "files": 98
+    },
+    {
+      "name": "relocated-portable-python-and-tls",
+      "passed": true
+    },
+    {
+      "name": "delivered-example-real-tests",
+      "passed": true,
+      "tests": 77,
+      "skipped": 0
+    },
+    {
+      "name": "delivered-example-independent-business",
+      "passed": true,
+      "scenarios": 8
+    },
+    {
+      "name": "assignment-one-offline-full-pipeline",
+      "passed": true
+    },
+    {
+      "name": "both-online-clients-local-stub",
+      "passed": true,
+      "calls": 2,
+      "paid_calls": 0,
+      "model": "deepseek-v4-flash-ga-260731"
+    },
+    {
+      "name": "portable-launcher-configuration-precedence",
+      "passed": true
+    },
+    {
+      "name": "relocated-unified-website-online-flags-and-handoff",
+      "passed": true,
+      "endpoints": 9,
+      "address": "http://127.0.0.1:52680/"
+    }
+  ],
+  "real_model_calls": 0,
+  "private_credentials_used": false
+}
