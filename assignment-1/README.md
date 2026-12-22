@@ -144,7 +144,7 @@ Web 入口默认写 `runs/web/<run_id>/`；命令行不给 `--out` 且用 `offli
 | `requirement-spec.trace.json` | 评审 / 作业3 | 每条原始需求落到哪条需求/约束/非目标、得分与依据（`字面`/`相似度`），落不上的记 `null` |
 | `prompt-spec.json` / `.md` | 讨论复盘 / 作业3 | 提示词结构化简报：意图、角色、场景、能力项、约束、明确不做、口径不明、待确认问题，以及拼好的「结构化提示词」全文 |
 | `frontend-spec.json` / `.md` | **作业3 的前端输入** | 前端样式契约：token（浅色/深色成对）、组件配方、布局、硬性规则、无障碍要求、`fingerprint`（契约指纹） |
-| `frontend-style.css` | **作业3 直接引用** | 入库资产 `assets/design-system.css` 的内容，贴进实现即可，不改一个字 |
+| `frontend-style.css` | **作业3 直接引用** | 入库资产 `assets/design-system.css` 的内容，**逐字节相同**（`asset_sha256` 就是它的 sha256），贴进实现即可，不改一个字 |
 | `discussion-history.json` | 作业3 / 复盘 | 每轮方案全文、两两得分矩阵、分歧账本（D1…，谁支持、缺谁、第几轮提出、第几轮关闭） |
 | `review-report.json` | 作业3 / 复盘 | 每轮评审分数（五维）、blocker/major 清单、驳回与修正过程、覆盖矩阵 |
 | `run-summary.json` | 演示摘要 | 模式、模型、调用次数、token、耗时、收敛轮数与得分、评审结论 |
@@ -167,6 +167,28 @@ Web 入口默认写 `runs/web/<run_id>/`；命令行不给 `--out` 且用 `offli
 >
 > 需求数与任务数会随模型有方差（实测 5–8 条需求、8–10 个任务），**别背上一次的数字**，
 > 现场以当次 `run-summary.json` 为准。
+
+### 作业3 怎么接（已备好接口，不用改作业1 的代码）
+
+作业3 侧已经有现成的读取入口 `assignment-3/FlowPilot-统一网站/handoff.py`：
+
+```python
+import handoff
+workspace = Path("..").resolve()
+
+handoff.list_specs(workspace)              # 列出可导入的设计规格
+handoff.load_spec(workspace, spec_id)      # 取六字段契约，原样返回不改写
+handoff.load_frontend(workspace)           # 取前端契约 + 样式表原文
+```
+
+`load_frontend()` 返回的 `css` 与 `assets/design-system.css` **逐字节相同**，
+作业3 贴进实现即可；`spec["fingerprint"]` 是契约指纹（`sha256:6204bd30e07ff369`），
+两边对一下就知道是不是同一套样式。
+
+> **一条踩过的坑**：作业1 的 `requirements` 从字符串数组改成了对象数组（作业2 S1 模板口径），
+> 而作业3 的 `handoff.py` 一度还按旧格式校验——**结果是所有新产物被静默丢弃，导入列表永远是空的还不报错**。
+> 现在两边都收两种格式，并且 `assignment-3/tests/test_handoff_contract.py`
+> 直接拿仓库里真实入库的产物做断言，这种「校验口径漂移」以后当场就能发现。
 
 ### 人工门（`gates.json`）
 
