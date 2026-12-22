@@ -25,6 +25,7 @@ if str(SRC_DIR) not in sys.path:
 import runner  # noqa: E402
 import web_history  # noqa: E402
 import confirmation_service  # noqa: E402
+import requirement_service  # noqa: E402
 from llm import LlmError  # noqa: E402
 
 ROOT = SRC_DIR.parent
@@ -156,6 +157,10 @@ class Handler(BaseHTTPRequestHandler):
             self._send_file(WEB_DIR / "confirmations.js", "application/javascript; charset=utf-8")
         elif route == "/styles.css":
             self._send_file(WEB_DIR / "styles.css", "text/css; charset=utf-8")
+        elif route == "/design-system.css":
+            # 设计系统资产：界面直接用这一份，不复制、不改写。
+            # 这样「界面长什么样」和「下游拿到的契约」永远是同一套 token。
+            self._send_file(ROOT / "assets" / "design-system.css", "text/css; charset=utf-8")
         elif route == "/api/sample":
             self._send_json(200, {"ideas": _sample_text(), "config": _config_defaults()})
         elif route == "/api/status":
@@ -168,6 +173,12 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(200, confirmation_service.get_catalog(ROOT, token))
             except confirmation_service.ConfirmationError as exc:
                 self._send_json(exc.status, {"error": str(exc), "kind": "confirmation"})
+        elif route == "/api/requirements":
+            token = query.get("run", [_status().get("history_id")])[0]
+            try:
+                self._send_json(200, requirement_service.catalog(ROOT, token))
+            except requirement_service.RequirementError as exc:
+                self._send_json(exc.status, {"error": str(exc), "kind": "requirement"})
         elif route.startswith("/api/runs/"):
             directory = web_history.resolve_run(ROOT, route[len("/api/runs/"):])
             if directory is None:
@@ -181,7 +192,9 @@ class Handler(BaseHTTPRequestHandler):
             if path is None:
                 self._send_json(404, {"error": "产物不存在"})
                 return
-            self._send_file(path, "text/plain; charset=utf-8")
+            content_type = ("text/css; charset=utf-8" if name.endswith(".css")
+                            else "text/plain; charset=utf-8")
+            self._send_file(path, content_type)
         elif route == "/api/download":
             out_dir = _selected_directory(query)
             if out_dir is None or not out_dir.is_dir():
@@ -200,7 +213,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         route = urlparse(self.path).path
-        if route not in ("/api/run", "/api/confirmations"):
+        if route not in ("/api/run", "/api/confirmations", "/api/requirements"):
             self._send_json(404, {"error": "未知路径"})
             return
         try:
@@ -238,6 +251,37 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(exc.status, {"error": str(exc), "kind": "confirmation"})
             except (OSError, ValueError) as exc:
                 self._send_json(500, {"error": "确认版本保存失败：" + str(exc), "kind": "confirmation"})
+            finally:
+                _state(confirming=False)
+            return
+        if route == "/api/requirements":
+            origin = self.headers.get("Origin")
+            if origin and urlparse(origin).netloc != self.headers.get("Host"):
+                self._send_json(403, {"error": "请从当前网站提交修改。", "kind": "requirement"})
+                return
+            with _STATE_LOCK:
+                if _STATE["running"] or _STATE.get("confirming"):
+                    self._send_json(409, {"error": "当前操作尚未完成，请稍后再保存。", "kind": "busy"})
+                    return
+                _STATE["confirming"] = True
+            try:
+                result = requirement_service.save(
+                    ROOT, payload.get("run"), payload.get("version"),
+                    {"edits": payload.get("edits") or [],
+                     "additions": payload.get("additions") or [],
+                     "note": payload.get("note") or ""})
+                snapshot = result["snapshot"]
+                _state(running=False, model_calls=0,
+                       message="已保存需求修订" + ("，设计规格已重新生成"
+                                                if result["design_regenerated"] else "，设计规格待重新生成"),
+                       mode="manual", run_id=snapshot["run_id"], out_dir=snapshot["out_dir"],
+                       files=snapshot["files"], events=snapshot["events"], status=snapshot["status"],
+                       title=snapshot["title"], raw_input=snapshot["raw_input"], error="")
+                self._send_json(200, result)
+            except requirement_service.RequirementError as exc:
+                self._send_json(exc.status, {"error": str(exc), "kind": "requirement"})
+            except (OSError, ValueError) as exc:
+                self._send_json(500, {"error": "需求修订保存失败：" + str(exc), "kind": "requirement"})
             finally:
                 _state(confirming=False)
             return

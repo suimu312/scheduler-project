@@ -29,7 +29,9 @@ from typing import Any, Dict, List
 import artifacts as artifacts_mod
 import design as design_mod
 import discuss
+import frontend_spec as frontend_mod
 import gates as gates_mod
+import prompt_structuring
 import render
 import requirement as requirement_mod
 import review as review_mod
@@ -124,9 +126,27 @@ def _execute(raw_input: Dict[str, Any], input_name: str, out_dir: str,
 
     store = artifacts_mod.ArtifactStore(out, events.run_id)
     gate_rows: List[Dict[str, Any]] = []
-    state: Dict[str, Any] = {"convergence": None, "requirement": None,
+    state: Dict[str, Any] = {"prompt": None, "convergence": None, "requirement": None,
                              "design": None, "review": None}
     refs: Dict[str, str] = {}          # 工件链：kind -> "kind.vN"
+
+    # ---- 第零步：提示词结构化。先把想法整理成结构化简报，再拿去讨论。
+    brief = prompt_structuring.structure(planner, raw_input, cfg, events)
+    raw_input["structured"] = brief
+    _write_json(out / "prompt-spec.json", brief)
+    _write(out / "prompt-spec.md", prompt_structuring.to_markdown(brief))
+    events.log("idea", "pipeline", "结构化提示词已保存", "prompt-spec.json / prompt-spec.md",
+               model_called=False, extra={"files_ready": ["prompt-spec.json", "prompt-spec.md"],
+                                          "brief_id": brief["brief_id"]})
+    say(f"[结构化] {brief['capability_count']} 个能力项，"
+        f"{len(brief['ambiguities'])} 处口径不明，{len(brief['questions'])} 个待确认问题")
+    state["prompt"] = {
+        "brief_id": brief["brief_id"],
+        "capabilities": brief["capability_count"],
+        "ambiguities": len(brief["ambiguities"]),
+        "questions": len(brief["questions"]),
+        "constraints": len(brief["constraints"]),
+    }
 
     def pass_gate(after: str, ctx: Dict[str, Any]) -> Dict[str, Any]:
         """判一道门、记一条事件。判定理由一律是程序事实，和评审 blocker 同一原则。"""
@@ -167,6 +187,7 @@ def _execute(raw_input: Dict[str, Any], input_name: str, out_dir: str,
                 "max_review_rounds", "review_pass_score", "min_requirements",
                 "min_tasks", "max_tasks") if k in cfg} | {"facet_weights": cfg["facet_weights"]},
             "convergence": state["convergence"],
+            "prompt": state["prompt"],
             "requirement": state["requirement"],
             "design": state["design"],
             "review": state["review"],
@@ -237,6 +258,10 @@ def _execute(raw_input: Dict[str, Any], input_name: str, out_dir: str,
     req_spec = requirement_mod.build_requirement_spec(
         planner, talk["final_solution"], raw_input, talk["ledger"],
         talk["status"], cfg, events)
+    # 前端样式契约由程序挂上去：需求规格里多一条「固定前端样式」，
+    # 并把契约本身写进规格——样式由程序定，不交给模型，否则界面每次都不一样。
+    frontend = frontend_mod.build()
+    req_spec = requirement_mod.apply_frontend_requirement(req_spec, frontend)
     if talk["status"] == "unconverged":
         # 分数没到阈值就必须写清为什么交给人工，且放在未决项第一条；
         # 后面即使还有单点功能点分歧，也不能把这条结论埋掉。
@@ -309,7 +334,19 @@ def _execute(raw_input: Dict[str, Any], input_name: str, out_dir: str,
         "critical_path_points": points,
         "coverage": covered,
         "coverage_total": len(req_spec["requirements"]),
+        "frontend": frontend.get("id"),
+        "frontend_fingerprint": frontend.get("fingerprint"),
     }
+
+    # 前端样式契约单独落一份产物：下游（作业3）直接拿它对齐界面，
+    # 不必从设计规格里猜「界面该长什么样」。
+    _write_json(out / "frontend-spec.json", frontend)
+    _write(out / "frontend-spec.md", frontend_mod.to_markdown(frontend))
+    events.log("design", "pipeline", "前端样式契约已保存",
+               f"{frontend['id']}（指纹 {frontend['fingerprint']}）",
+               model_called=False, extra={"files_ready": ["frontend-spec.json",
+                   "frontend-spec.md", "frontend-style.css"]})
+    _write(out / "frontend-style.css", frontend_mod.css_text(frontend))
 
     # The initial design is a real draft while review is running. The strict
     # six-field downstream contract stays unchanged; review status is separate.

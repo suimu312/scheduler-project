@@ -35,7 +35,10 @@ def safe_file(root: pathlib.Path, directory: pathlib.Path, name: str):
 
 
 def run_id(root: pathlib.Path, directory: pathlib.Path) -> str:
-    relative = directory.relative_to(root).as_posix()
+    # macOS 上 /var 是 /private/var 的符号链接：两边都 resolve() 再算相对路径，
+    # 否则同一个目录会算出两个 id（历史记录里就再也找不回来）。
+    relative = (pathlib.Path(directory).resolve()
+                .relative_to(pathlib.Path(root).resolve()).as_posix())
     return hashlib.sha256(relative.encode("utf-8")).hexdigest()[:16]
 
 
