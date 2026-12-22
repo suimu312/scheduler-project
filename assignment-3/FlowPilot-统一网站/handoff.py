@@ -102,7 +102,7 @@ def _timestamp(value: str, fallback: float) -> float:
 
 def _discover(workspace: Path) -> list[tuple[dict[str, Any], dict[str, Any], float, Path]]:
     workspace = Path(workspace).resolve()
-    base = workspace / "assignment-1-check" / "assignment-1"
+    base = workspace / "assignment-1"
     output_scope, web_scope = base / "outputs", base / "runs" / "web"
     candidates = [(output_scope / "design-spec.json", output_scope, False)]
     # Glob only one level: arbitrary directories and supplied paths never enter.

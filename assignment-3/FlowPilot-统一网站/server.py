@@ -18,8 +18,8 @@ import webbrowser
 HERE = Path(__file__).resolve().parent
 WORKSPACE = HERE.parent / "runtime"
 APPS = {
-    "assignment-1": WORKSPACE / "assignment-1-check" / "assignment-1" / "src" / "web.py",
-    "assignment-2": WORKSPACE / "demo-workbench" / "server.py",
+    "assignment-1": WORKSPACE / "assignment-1" / "src" / "web.py",
+    "assignment-2": WORKSPACE / "assignment-2" / "server.py",
 }
 HOP_HEADERS = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
                "te", "trailer", "transfer-encoding", "upgrade"}
@@ -144,8 +144,8 @@ def worker_environment(name: str, settings: dict | None = None, bridge=None) -> 
         env["ARK_MODEL"] = selected_model.strip()
     # Use the user's existing Ark credentials only in child-process memory.
     # Explicit project configuration keeps precedence; no key is written to disk.
-    a1_env = WORKSPACE / "assignment-1-check" / "assignment-1" / ".env"
-    a2_env = WORKSPACE / "demo-workbench" / ".env"
+    a1_env = WORKSPACE / "assignment-1" / ".env"
+    a2_env = WORKSPACE / "assignment-2" / ".env"
     project_env = a1_env if name == "assignment-1" else a2_env
     if not env.get("LLM_API_KEY") and not env.get("OPENAI_API_KEY") and not project_env.exists():
         if env.get("ARK_API_KEY") and env.get("ARK_MODEL"):
