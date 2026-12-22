@@ -10,7 +10,10 @@
 把「群里七嘴八舌的一堆想法」变成一份**能直接拿去施工的设计规格**，中间不留人工补写的空档：
 
 ```
-零散需求 ──► 第1轮 3 个方案 ──► 两两一致性比对
+零散需求 ──► 提示词结构化（意图/角色/能力项/约束/歧义/待确认问题）
+                                   │
+                                   ▼
+                         第1轮 3 个方案 ──► 两两一致性比对
                                    │  ≥0.6 → 收敛
                                    │  <0.6 → 方案+分歧账本 作为下一轮输入（记一轮）
                                    ▼
@@ -19,11 +22,13 @@
                             需求规格（设计图，EARS + 验收）
                                    ▼
                             设计规格（施工图，任务/DAG/覆盖矩阵）
+                                   │   ↑ 附「前端样式契约」：token/组件/规则
                                    ▼
                             评审（打分 + blocker）──驳回──► 带着意见重写
                                    │通过
                                    ▼
                             outputs/design-spec.json
+```
 
 入口两个、流水线一条：
   main.py   （命令行）──┐
@@ -38,6 +43,14 @@
 | 作业1 和作业2 做的是同一件事，作业2 的编排器没落地 | 作业1 止于设计规格：**不写业务代码、不排执行顺序、不做智能体分工**，产物只有需求规格 + 设计规格 + 评审记录 |
 | 分工互相依赖，谁不在就跑不了 | 两个人各自负责一条线（收敛线 / 规格线），对外只有一个入口；两人都用 `--mode offline` 也能跑通全链路，有 key 的人用 live 跑真结果 |
 | 没有真实模型产出 | `.env` 接 OpenAI 兼容接口（默认阿里百炼 qwen-max），每次调用进事件流，产物标 `live`/`offline` |
+
+这一轮补的三件事（2026-12-22）：
+
+| 上一版的问题 | 这一版怎么改的 |
+|---|---|
+| 设计规格里没有任何前端的描述，成果每次都不一样 | 新增**前端样式契约** `frontend_spec.py`：设计系统 token、组件配方、布局、硬性规则全部写死，写进 `frontend-spec.json` / `design-spec.md` / `design-spec.trace.json`；需求规格里多一条「固定前端样式」，设计里多一个 `ui` 任务。样式资产是入库的 `assets/design-system.css`，契约指纹可逐字比对。**作业1 自己的 Web 界面也直接加载这一份资产**（路由 `/design-system.css`），并提供浅色/深色主题切换——界面与下游拿到的契约是同一套 token |
+| 想法直接进讨论，三个视角各读各的 | 新增**提示词结构化**这一步（第零步）：想法先整理成结构化简报（意图/角色/场景/能力项/约束/明确不做/歧义/待确认问题），再由程序拼成固定格式的「结构化提示词」喂给讨论。产物 `prompt-spec.json` / `prompt-spec.md` |
+| 需求规格画错了只能重跑 | 需求规格**可编辑**：页面上能改条目、能追加新需求；保存后重新校验结构并按新需求重新生成设计规格与评审，结果落成新修订版本（`/api/requirements`，见 `docs/interface-a1.md` §十二） |
 
 ## 二、怎么独立跑
 
@@ -125,16 +138,33 @@ Web 入口默认写 `runs/web/<run_id>/`；命令行不给 `--out` 且用 `offli
 | 文件 | 给谁看 | 内容 |
 |---|---|---|
 | `design-spec.json` | **作业2 直接读** | 契约版，字段严格只有 `spec_id / title / goal / requirements / tasks / acceptance`，多一个都不写；`requirements` 为对象数组 `{id, text, priority, acceptance}`，按作业2 S1 模板口径 |
-| `design-spec.trace.json` | 评审 / 作业3 | 完整版：任务带 `module / kind / requirement_refs / verification / effort` |
-| `design-spec.md` | 人看 | 施工图：任务表、并行波次、关键路径、mermaid 依赖图、需求覆盖矩阵、逐任务施工说明、里程碑 |
-| `requirement-spec.json` / `.md` | 评审 / 人看 | 需求规格（设计图）：EARS 条目 + GIVEN/WHEN/THEN 验收 + 约束 + 非目标 + 未决项；`.md` 末尾附原始需求溯源表 |
+| `design-spec.trace.json` | 评审 / 作业3 | 完整版：任务带 `module / kind / requirement_refs / verification / effort`，另带 `frontend`（前端样式契约） |
+| `design-spec.md` | 人看 | 施工图：任务表、并行波次、关键路径、mermaid 依赖图、需求覆盖矩阵、逐任务施工说明、里程碑、前端样式契约 |
+| `requirement-spec.json` / `.md` | 评审 / 人看 | 需求规格（设计图）：EARS 条目 + GIVEN/WHEN/THEN 验收 + 约束 + 非目标 + 未决项；`.md` 末尾附原始需求溯源表。`origin="design-system"` 的那条是程序写入的「固定前端样式」 |
 | `requirement-spec.trace.json` | 评审 / 作业3 | 每条原始需求落到哪条需求/约束/非目标、得分与依据（`字面`/`相似度`），落不上的记 `null` |
+| `prompt-spec.json` / `.md` | 讨论复盘 / 作业3 | 提示词结构化简报：意图、角色、场景、能力项、约束、明确不做、口径不明、待确认问题，以及拼好的「结构化提示词」全文 |
+| `frontend-spec.json` / `.md` | **作业3 的前端输入** | 前端样式契约：token（浅色/深色成对）、组件配方、布局、硬性规则、无障碍要求、`fingerprint`（契约指纹） |
+| `frontend-style.css` | **作业3 直接引用** | 入库资产 `assets/design-system.css` 的内容，贴进实现即可，不改一个字 |
 | `discussion-history.json` | 作业3 / 复盘 | 每轮方案全文、两两得分矩阵、分歧账本（D1…，谁支持、缺谁、第几轮提出、第几轮关闭） |
 | `review-report.json` | 作业3 / 复盘 | 每轮评审分数（五维）、blocker/major 清单、驳回与修正过程、覆盖矩阵 |
 | `run-summary.json` | 演示摘要 | 模式、模型、调用次数、token、耗时、收敛轮数与得分、评审结论 |
 | `gates.json` / `.md` | 演示 / 作业3 | 四道人工门的判定记录：`status`（`approved`/`open`/`rejected`）、`decided_by`、以及**能核对的程序事实**（分数、条数、覆盖数） |
 | `events.jsonl` | **作业3 的数据源** | 每行一条事件，字段按规范 7.2 |
 | `artifacts/` | 人看 / 作业3 | 工件版本链：`<kind>.vN.md` 带 YAML front-matter（`id/kind/status/version/inputs/created`），旧版置 `superseded`，`<kind>.md` 恒为当前版；`index.json` 记版本与依赖 |
+
+> **`outputs/` 里现在这一份是 2026-12-10 的 live 运行**（`run_id a1-20261210-172709-44e7f8`），
+> 需求 5 条、任务 8 个，**还没有本轮新增的 `prompt-spec.json` / `frontend-spec.json` / `frontend-style.css`**
+> （那三个文件是 2026-12-22 这一轮才加的产物）。重新跑一次 live 即可补齐：
+>
+> ```bash
+> python assignment-1/src/main.py \
+>   --input assignment-1/samples/inputs/lab-equipment.json \
+>   --out assignment-1/outputs
+> ```
+>
+> 跑完 `outputs/` 里的需求数会变成 6 条（多一条「固定前端样式」）、任务 9 个（多一个前端界面任务），
+> `run-summary.json` 里多出 `prompt` 与 `design.frontend` 两段。**不要用 offline 产物覆盖 `outputs/`** ——
+> 入库的必须是真实模型跑出来的那一份。
 
 ### 人工门（`gates.json`）
 
@@ -160,7 +190,7 @@ proposal.v1 → discussion.v1 → requirement.v1 → design.v1 → review.v1
 ```
 
 评审砍过活（驳回后重写）才留初稿 `design.v1` + 终稿 `design.v2`，否则只有一版——版本号凭空涨没有意义。
-**根目录那 12 个文件是各组的冻结点**：`design-spec.json` 交给作业2、`events.jsonl` 交给作业3，
+**根目录那些文件是各组的冻结点**：`design-spec.json` 交给作业2、`events.jsonl` 与 `frontend-style.css` 交给作业3，
 `artifacts/` 只是同一次运行的人读视图，不多一份真相。`design-spec.json` 的 6 个顶层字段始终没动；
 2026-12-18 按作业2 S1 模板要求，`requirements` 元素从字符串改为对象数组 `{id, text, priority, acceptance}`，
 内容逐条从 `requirement-spec.json` 原样搬运，一字未改——只换装法，不换内容。
@@ -209,11 +239,13 @@ proposal.v1 → discussion.v1 → requirement.v1 → design.v1 → review.v1
 
 ```bash
 cd assignment-1
-python -m unittest discover -s tests -p "test_*.py"      # 120 条，约 7 秒，全程离线
+python -m unittest discover -s tests -p "test_*.py"      # 190 条通过 / 2 条跳过，全程离线，约 10 秒
+# 等价写法（pytest 会额外统计 skip）：
+python -m pytest tests/ -q
 ```
 
 | 用例文件 | 覆盖 |
-|---|---|
+|---|---|---|
 | `test_textsim.py` | 相似度复算：同文=1、加词≥0.7、改写≥0.45、不相干≤0.25 |
 | `test_consistency.py` | 一致性三条路径：**达标提前收敛（1 轮）/ 多轮收敛（2 轮，分歧被关闭）/ 用完轮数不收敛交人**；阈值与权重可配；功能范围硬下限 |
 | `test_design.py` | DAG：环（带环路径报错）、缺依赖、覆盖不足、缺验证、无测试任务；契约字段恰好 6 个 |
@@ -229,6 +261,11 @@ python -m unittest discover -s tests -p "test_*.py"      # 120 条，约 7 秒�
 | `test_artifacts.py` | 版本链：首次 v1、重写 superseded 且正文不变、`<kind>.md` 等于当前版、index 与文件状态一致、换实例（进程重启）接着编码、index 坏掉能降级 |
 | `test_main.py` | 默认产物目录：不给 `--out` 时 live 写 `outputs/`、offline 写 `runs/offline-<时间>/`（不许覆盖 live 证据）；显式给 `--out` 一律照办 |
 | `test_runner.py` | 内存入口与文件入口产物一致、事件可订阅且与文件逐条相等、订阅方崩溃不影响流水线、Web 产物不写 `outputs/`、失败时落中断事件、overrides 子字典合并不吞 key、规则引擎兜底不丢需求也不掺无关功能 |
+| `test_frontend_spec.py` | 前端契约：token 从资产解析、浅色/深色成对、**指纹两次调用相同**、CSS 资产是唯一真相、md 含 token/组件/规则三节；前端需求由程序写入且不重排编号；`ui` 任务缺 token 报 major |
+| `test_prompt_structuring.py` | 提示词结构化：段落顺序固定、无内容也写「（无）」、能力项能落回原始需求、原文不被改写、`structured_prompt` 拼装稳定 |
+| `test_requirement_service.py` | 需求编辑：改条目、追加入口、乐观锁冲突 409、结构校验不过 400、追加需求写「需人工细化」、保存后重新生成设计规格、**原件不动** |
+| `test_confirmation_service.py` / `test_human_confirmation.py` | 人工确认：逐条接受/驳回/改口径、版本冲突、留痕 |
+| `test_web_progress_history.py` | Web 进度与历史：运行中状态、历史列表、按 history_id 取回产物 |
 
 ## 七、实测记录
 
@@ -275,11 +312,29 @@ python -m unittest discover -s tests -p "test_*.py"      # 120 条，约 7 秒�
 
 | 样例 / 参数 | 收敛 | 需求 | 设计 | 评审 | 耗时 |
 |---|---|---|---|---|---|
-| `lab-equipment` | 2 轮，0.57 → 0.89，converged | 5 条 / 10 条验收 | 8 任务 / 5 波次 / 覆盖 5-5 | `passed` 8.8 | 0.13s |
+| `lab-equipment`（2026-12-22，前端契约加入后） | 2 轮，0.57 → 0.89，converged | 6 条 / 13 条验收（5 业务 + 1「固定前端样式」） | 9 任务（含 T7 前端界面与设计系统落地）/ 覆盖 **6-6** | `passed` 8.8 | 0.13s |
+| `lab-equipment`（2026-12-10，前端契约加入前） | 2 轮，0.57 → 0.89，converged | 5 条 / 10 条验收 | 8 任务 / 5 波次 / 覆盖 5-5 | `passed` 8.8 | 0.13s |
 | `club-signup` | 2 轮，0.48 → 0.89，converged | 3 条 / 6 条验收（活动报名·现场签到·名单统计） | 6 任务 / 5 波次 / 覆盖 3-3 | `passed` 8.8 | 0.12s |
 | `lab-equipment --threshold 0.99` | 3 轮，0.89 < 0.99，**unconverged** | 5 条，未决项 1 条 | 8 任务 | 照常产出并标注 | 0.1s |
 | 自由文本「面馆点单」（主题不在目录内） | 2 轮，converged | 3 条（全部兜底生成）/ 覆盖 3-3 | 6 任务 | `passed` | 0.15s |
 | 只填 1 条需求（页面边界） | converged | 1 条 | 4 任务 | `passed` | 0.1s |
+
+> 2026-12-22 起，每条流水线都会**多出一条需求与一个前端任务**：需求规格里追加一条
+> `origin="design-system"` 的「固定前端样式」（3 条验收，由程序写死），设计里多一个 `module="ui"` 的
+> 「前端界面与设计系统落地」任务。所以同一份输入现在的需求数、任务数、覆盖数都比上表多 1，
+> 收敛轮数与一致性分数**不受影响**（前端需求是收敛之后才追加的）。
+
+**需求规格编辑（2026-12-22，真实 HTTP 端到端实测）**
+
+| 步骤 | 结果 |
+|---|---|
+| `POST /api/run`（offline） | 200；`design-spec.json` 仍是 6 个顶层字段，产物齐（含 `prompt-spec.*` / `frontend-spec.*` / `frontend-style.css`） |
+| `GET /api/requirements` | 200；6 条需求，其中「固定前端样式」那条 `editable=false`；`counts={total:6, editable:5, acceptance:13}` |
+| `POST /api/requirements`（改 R1 + 追加 R7「设备使用时长统计」） | 200；新修订 `a1-req-20261222-115329-d7e775b3` 写进 `runs/web/`，**原件不动** |
+| 追加需求的验收 | 程序补成草稿，并在 `open_items` 标「需人工细化：R7」，不假装可验收 |
+| 保存后重跑设计与评审 | `design_regenerated=true`；需求变 7 条，设计 10 任务且新需求有任务承接，评审 `passed` |
+| 契约自检 | `design-spec.json` 仍严格 6 字段，作业2 / 作业3 的校验不受影响 |
+
 
 > 坑记录（实测踩到的，都已修）：
 > ① 第一版 live 4 轮不收敛、得分 0.04-0.40。原因一：相似度用纯二元组 Jaccard，模型把「月报导出」写成「月度借用报表导出」就判成两件事 → 改为单字层 + 二元组层各取 (Jaccard+包含度)/2 再平均；
@@ -342,3 +397,20 @@ python -m unittest discover -s tests -p "test_*.py"      # 120 条，约 7 秒�
   **判据没动**：收敛仍是「五维加权 ≥ 阈值 且 功能范围 ≥ 0.6」的可复算打分 ——
   am-workflow 用的是会议闭合规则（`no_objection` / `unanimous`），它没有这个数，而这正是作业规范要的那个数。
   测试 95 → 120 条。
+- 2026-12-22（前端契约 + 提示词结构化 + 需求可编辑，三件事一起做完）：
+  - **前端样式固定**（`src/frontend_spec.py` + `assets/design-system.css`）：样式不再是「实现方自由发挥」，
+    而是一份写死的数据契约——token（浅色/深色成对）、13 个组件配方、布局、12 条硬性规则、无障碍要求；
+    需求规格里由程序追加一条 `origin="design-system"` 的「固定前端样式」（3 条验收），
+    设计里必有一个 `module="ui"` 的前端任务（缺了就报 major）。
+    产物：`frontend-spec.json` / `frontend-spec.md` / `frontend-style.css`，契约指纹可逐字比对。
+    **6 字段契约没动**——前端契约走 `design-spec.trace.json` 与独立产物，不进 `design-spec.json`。
+  - **提示词结构化**（`src/prompt_structuring.py`）：想法进讨论之前先整理成结构化简报
+    （意图/角色/场景/能力项/约束/明确不做/口径不明/待确认问题），由程序拼成固定格式的「结构化提示词」喂给三个视角，
+    产物 `prompt-spec.json` / `prompt-spec.md`；live 模式的讨论、合并、需求合成三个提示词都注入了这份结构化简报。
+    事件流用 `stage="idea"` + `action="提示词结构化"`，**没有新增 stage 取值**，作业3 的解析规则不用改。
+  - **需求规格可编辑**（`src/requirement_service.py` + `GET/POST /api/requirements`）：能改条目、能追加新需求；
+    乐观锁防覆盖，结构校验不过返回 400，追加需求的验收一律标「需人工细化」，
+    保存后按新需求重跑设计与评审（生成不了就标 `needs_revalidation`），
+    结果写进 `runs/web/a1-req-<时间戳>-<随机>/`，**原件只读**。
+  - 顺带修掉 `web_history.run_id()` 在 macOS 上 `/var` 与 `/private/var` 符号链接不一致导致历史记录 id 失配的问题。
+  - 测试 120 → 190 条（新增 `test_frontend_spec.py` / `test_prompt_structuring.py` / `test_requirement_service.py`）。
