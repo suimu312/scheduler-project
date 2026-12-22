@@ -101,6 +101,7 @@ def _validate_spec(spec: Any) -> None:
 def _safe_file(path: Path, scope: Path) -> Path:
     """Resolve Windows junctions and symlinks before checking artifact scope."""
     resolved = path.resolve(strict=True)
+    scope = scope.resolve(strict=True)
     if not resolved.is_relative_to(scope) or not resolved.is_file():
         raise ValueError("产物路径不在作业一允许的目录内。")
     # A file link to a different run cannot borrow that run's completion summary.
