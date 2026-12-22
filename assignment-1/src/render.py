@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional, Tuple
 
 import design as design_mod
+import frontend_spec as frontend_mod
 
 
 def _dict(value: Any) -> Dict[str, Any]:
@@ -66,6 +67,19 @@ def render_requirement(spec: Optional[Dict[str, Any]],
     if spec.get("open_items"):
         lines += ["## 未决项（需人拍板，未并入正文）", ""] + [
             f"- {_text(c)}" for c in _list(spec["open_items"])] + [""]
+
+    frontend = _dict(spec.get("frontend"))
+    if frontend:
+        lines += [
+            "## 前端样式契约（固定）", "",
+            f"- 设计系统：`{_text(frontend.get('id', ''))}`"
+            f"（{_text(frontend.get('name', ''))}）",
+            f"- 契约指纹：`{_text(frontend.get('fingerprint', ''))}`",
+            f"- 样式资产：`{_text(frontend.get('asset', ''))}`",
+            "- 完整契约见同目录 `frontend-spec.json` / `frontend-spec.md`，"
+            "实现方只能引用里面的 token 与组件配方，不得自行发明样式。",
+            "",
+        ]
 
     rows = [_dict(row) for row in _list(trace)]
     if rows:
@@ -183,6 +197,34 @@ def render_design(spec: Optional[Dict[str, Any]],
         lines += ["## 五、里程碑", ""] + [f"- {_text(m)}" for m in _list(spec["milestones"])] + [""]
     if spec.get("acceptance"):
         lines += ["## 六、整体验收", ""] + [f"- {_text(a)}" for a in _list(spec["acceptance"])] + [""]
+
+    frontend = _dict(spec.get("frontend"))
+    if frontend:
+        rows = frontend_mod.token_table(frontend)
+        lines += [
+            "## 七、前端样式契约（固定，界面必须长成同一副样子）", "",
+            f"- 设计系统：`{_text(frontend.get('id', ''))}`"
+            f"（{_text(frontend.get('name', ''))}，版本 {_text(frontend.get('version', ''))}）",
+            f"- 契约指纹：`{_text(frontend.get('fingerprint', ''))}`",
+            f"- 样式资产：`{_text(frontend.get('asset', ''))}`"
+            "（完整内容见同目录 `frontend-style.css`）",
+            "- 契约全文见 `frontend-spec.json` / `frontend-spec.md`；"
+            "实现方只能引用下面的 token 与组件配方，不得自行发明色值、圆角与阴影。",
+            "",
+            "| token | 浅色 | 深色 |", "|---|---|---|",
+        ]
+        for row in rows:
+            lines.append(f"| `{_cell(row['token'])}` | `{_cell(row['light'])}` "
+                         f"| `{_cell(row['dark'])}` |")
+        lines += ["", "组件配方："]
+        for component in _list(frontend.get("components")):
+            item = _dict(component)
+            lines.append(f"- **{_text(item.get('name', ''))}**"
+                         f"（`{_text(item.get('selector', ''))}`）：{_text(item.get('usage', ''))}")
+        lines += ["", "硬性规则：", ""]
+        for index, rule in enumerate(_list(frontend.get("rules")), start=1):
+            lines.append(f"{index}. {_text(rule)}")
+        lines.append("")
     return _finish(lines)
 
 
@@ -272,6 +314,12 @@ def render_discussion(history: Optional[Dict[str, Any]]) -> str:
         lines += ["", f"账本共 {len(ledger)} 条，其中 {len(opened)} 条未关闭"
                       "（未关闭的会进需求规格的未决项，交人拍板）。"]
     return _finish(lines)
+
+
+def render_prompt(brief: Optional[Dict[str, Any]]) -> str:
+    """结构化提示词简报 → Markdown（复用 prompt_structuring 的那份排版）。"""
+    import prompt_structuring
+    return prompt_structuring.to_markdown(brief)
 
 
 def render_review(report: Optional[Dict[str, Any]]) -> str:

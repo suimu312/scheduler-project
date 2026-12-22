@@ -84,6 +84,7 @@ class LlmClient:
         self.max_tokens = int(llm.get("max_tokens", 2600))
         self.temperature = float(llm.get("temperature", 0.8))
         self.json_retries = int(llm.get("json_retries", 1))
+        self.thinking = llm.get("thinking")
 
         # 账本
         self.calls = 0
@@ -180,6 +181,8 @@ class LlmClient:
             "max_tokens": self.max_tokens,
             "stream": False,
         }
+        if self.thinking in ("enabled", "disabled", "auto"):
+            payload["thinking"] = {"type": self.thinking}
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         req = urllib.request.Request(
             f"{self.base_url}/chat/completions",

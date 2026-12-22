@@ -309,6 +309,47 @@ def _stable_id(prefix: str, text: str) -> str:
     return f"{prefix}-{digest}"
 
 
+def _frontend_task(task_id: str, requirement: Dict[str, Any],
+                   frontend: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """前端界面任务：样式按固定设计系统写死，不让实现方自由发挥。
+
+    这条任务承接需求规格里那条「固定前端样式」，描述里点名要用的 token，
+    程序校验（frontend_spec.validate_frontend）会反过来核对它有没有真用上。
+    """
+    import frontend_spec as frontend_mod
+    contract = frontend or requirement.get("frontend") or frontend_mod.build()
+    system_id = contract.get("id", frontend_mod.DESIGN_SYSTEM_ID)
+    tokens = [row["token"] for row in frontend_mod.token_table(contract)]
+    named = "、".join(tokens[:12])
+    return {
+        "task_id": task_id,
+        "name": "前端界面与设计系统落地",
+        "module": "ui",
+        "kind": "code",
+        "depends_on": [],
+        "description": (
+            f"按固定设计系统 {system_id} 实现界面层（契约指纹 {contract.get('fingerprint', '')}）：\n"
+            f"1. 颜色/圆角/阴影/字体/动效一律取自 frontend-spec.json 的 token，"
+            f"实现里不许出现裸色值；本项目用到的 token 包括 {named} 等；\n"
+            f"2. 骨架按 .app 两栏布局：左侧栏宽 var(--sidebar-w)，右侧主区，"
+            f"顶栏 .topbar 固定，内容区居中留白；\n"
+            f"3. 玻璃表面必须同时有半透明底色与 backdrop-filter: blur(var(--glass-blur))；\n"
+            f"4. 浅色与深色两套主题成对声明每个颜色 token，切换主题只改变量不改结构；\n"
+            f"5. 图标用内联 SVG（1.7px 描边），不引第三方图标库与外部字体；\n"
+            f"6. 直接引用 assets/design-system.css 这份样式资产，不要另写一套。"
+        ),
+        "requirement_refs": [],
+        "acceptance": [
+            "GIVEN 打开任一界面, WHEN 统计该界面声明的颜色值, "
+            "THEN 全部来自 frontend-spec.json 的 CSS 变量且没有硬编码色值",
+            "GIVEN 在浅色主题与深色主题之间切换, WHEN 任一界面重新渲染, "
+            "THEN 表面、边框与文字颜色全部随主题变量变化且布局尺寸保持不变",
+        ],
+        "verification": "pytest tests/test_frontend_tokens.py",
+        "effort": "M",
+    }
+
+
 class OfflinePlanner:
     """规则版规划器：接口与 LlmPlanner 完全一致，pipeline 不需要知道用的是哪个。"""
 
@@ -318,6 +359,13 @@ class OfflinePlanner:
 
     def __init__(self, cfg: Dict[str, Any]):
         self.cfg = cfg
+
+    # ------------------------------------------------------------ 零、提示词结构化
+    def structure_prompt(self, raw_input: Dict[str, Any],
+                         cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """把零散想法整理成结构化简报（规则版，与讨论环节同一套取词逻辑）。"""
+        import prompt_structuring
+        return prompt_structuring.offline_brief(raw_input)
 
     # ------------------------------------------------------------ 一、候选方案
     def propose_solutions(self, raw_input: Dict[str, Any],
@@ -540,6 +588,8 @@ class OfflinePlanner:
         for req in reqs:
             if req["id"] in covered:
                 continue
+            if req.get("origin") == "design-system":
+                continue  # 前端界面由下面的固定设计系统任务统一承接，不走通用兜底
             slug = req["id"].lower()
             tasks.append({
                 "task_id": f"T{next_id}",
@@ -556,6 +606,17 @@ class OfflinePlanner:
             })
             all_dev.append(f"T{next_id}")
             next_id += 1
+
+        # 前端界面任务：需求规格里那条「固定前端样式」由它承接，
+        # 样式按设计系统写死，界面才不会每次都不一样。
+        frontend_req = next((r for r in reqs if r.get("origin") == "design-system"), None)
+        if frontend_req:
+            ui = _frontend_task(f"T{next_id}", requirement)
+            ui["requirement_refs"] = [frontend_req["id"]]
+            tasks.append(ui)
+            all_dev.append(ui["task_id"])
+            next_id += 1
+
         tasks.append({
             "task_id": f"T{next_id}",
             "name": "端到端测试与验收脚本",

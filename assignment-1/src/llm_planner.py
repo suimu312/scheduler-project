@@ -11,10 +11,12 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from llm import LlmClient, SYSTEM_JSON
 from schemas import normalize_solution
+
+import frontend_spec as frontend_mod
 
 PERSONAS = [
     ("产品视角", "你从使用者与场景出发：关心流程顺不顺、谁在用、上手成本、边界场景。"
@@ -52,9 +54,22 @@ def _dispute_table(disputes: Sequence[Dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+def _structured_block(raw_input: Dict[str, Any]) -> str:
+    """结构化简报块：讨论环节真正吃进去的东西（没有就退回原始需求）。"""
+    brief = raw_input.get("structured") or {}
+    prompt = str(brief.get("structured_prompt") or "")
+    if not prompt:
+        return ""
+    return ("\n\n【结构化提示词（已整理过，按它的口径讨论）】\n" + prompt
+            + "\n【原始零散需求（仍是唯一的事实来源）】\n"
+            + "\n".join(f"{i}. {text}" for i, text in
+                        enumerate(raw_input.get("raw_requirements") or [], start=1)))
+
+
 class LlmPlanner:
     is_live = True
     mode = "live"
+    supports_solution_callback = True
 
     def __init__(self, cfg: Dict[str, Any], client: LlmClient):
         self.cfg = cfg
@@ -75,6 +90,7 @@ class LlmPlanner:
             f"- {x}" for x in raw_input.get("raw_requirements") or [])
         user = (
             "【原始零散需求（唯一的事实来源）】\n" + raw_lines
+            + _structured_block(raw_input)
             + "\n\n【上一轮各方案】\n"
             + json.dumps([_brief(s) for s in previous], ensure_ascii=False, indent=1)
             + "\n\n【分歧账本】\n" + _dispute_table(disputes)
@@ -99,12 +115,53 @@ class LlmPlanner:
         data.setdefault("persona", "主持人合并稿")
         return normalize_solution(data, 0, "主持人合并稿")
 
-    # ------------------------------------------------------------ 一、候选方案
-    def propose_solutions(self, raw_input: Dict[str, Any],
-                          ctx: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    # ------------------------------------------------------------ 零、提示词结构化
+    def structure_prompt(self, raw_input: Dict[str, Any],
+                         cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """把零散想法整理成结构化简报：讨论之前的必经一步。
+
+        模型只负责填内容，字段、顺序与拼装格式由程序写死（prompt_structuring.py），
+        所以两次跑出来的简报结构一致，便于核对。
+        """
         raw_lines = "\n".join(
             f"{i}. {text}" for i, text in enumerate(raw_input.get("raw_requirements") or [], start=1)
         )
+        user = (
+            "【项目标题】" + str(raw_input.get("title") or "") + "\n"
+            "【零散需求原文（唯一的事实来源，不得增删）】\n" + raw_lines + "\n"
+            + (("【补充说明】" + str(raw_input.get("notes"))) if raw_input.get("notes") else "")
+            + "\n\n【任务】把上面这堆口语需求整理成结构化简报，供后续讨论使用：\n"
+            "1. intent：一句话说清这个项目要解决什么问题，不要复述标题；\n"
+            "2. actors：谁会用（原文里出现过的角色，别编）；\n"
+            "3. scenarios：典型使用场景或触发时机；\n"
+            "4. capabilities：**一条原始需求对应一个能力项**，name 是 4-10 个汉字的名词短语"
+            "（如「借用登记」「超期提醒」），intent 说明这条能力要做到什么程度，"
+            "source 写它来自第几条原始需求；\n"
+            "5. constraints：硬约束（运行环境、上线范围这类）；\n"
+            "6. out_of_scope：原文里明确说「先不做」的那几条，照抄原话；\n"
+            "7. ambiguities：口径不明确的地方（原文里有「大概」「差不多」「还是」这类词的）；\n"
+            "8. questions：需要跟人确认的问题，每个歧义点配一个；\n"
+            "9. 不得引入原文之外的新功能，一个字都不能加。\n\n"
+            "【输出 JSON】\n"
+            '{"intent": "...", "actors": ["..."], "scenarios": ["..."],\n'
+            ' "capabilities": [{"name": "四到十字名词短语", "intent": "...", "source": "第几条原始需求"}],\n'
+            ' "constraints": ["..."], "out_of_scope": ["..."],\n'
+            ' "ambiguities": ["..."], "questions": ["..."]}'
+        )
+        data = self.client.chat_json(SYSTEM_JSON, user, tag="prompt|structure")
+        if isinstance(data.get("brief"), dict):
+            data = data["brief"]
+        return data
+
+    # ------------------------------------------------------------ 一、候选方案
+    def propose_solutions(self, raw_input: Dict[str, Any],
+                          ctx: Optional[Dict[str, Any]] = None,
+                          on_solution: Optional[Callable[[Dict[str, Any]], None]] = None
+                          ) -> List[Dict[str, Any]]:
+        raw_lines = "\n".join(
+            f"{i}. {text}" for i, text in enumerate(raw_input.get("raw_requirements") or [], start=1)
+        )
+        structured = _structured_block(raw_input)
         output: List[Dict[str, Any]] = []
         for index, (persona, role_desc) in enumerate(self.personas, start=1):
             round_no = int((ctx or {}).get("round") or 1)
@@ -113,6 +170,7 @@ class LlmPlanner:
                 # 第二轮起：对合并稿做 review，而不是重新写一份
                 user = (
                     "【原始零散需求（唯一的事实来源）】\n" + raw_lines
+                    + structured
                     + "\n\n【主持人合并稿（你要 review 的对象）】\n"
                     + json.dumps(draft, ensure_ascii=False, indent=1)
                     + "\n\n【仍未关闭的分歧】\n" + _dispute_table((ctx or {}).get("disputes", []))
@@ -132,6 +190,7 @@ class LlmPlanner:
                 user = (
                     "【项目标题】" + str(raw_input.get("title") or "") + "\n"
                     "【零散需求原文】\n" + raw_lines + "\n"
+                    + structured
                     + (("【补充说明】" + str(raw_input.get("notes"))) if raw_input.get("notes") else "")
                     + "\n\n【你的角色】" + persona + "。" + role_desc
                     + "\n\n【输出】严格按下面的 JSON 结构给一版完整方案：\n"
@@ -149,7 +208,10 @@ class LlmPlanner:
             if isinstance(data.get("solutions"), list) and data["solutions"]:
                 data = data["solutions"][0]
             data.setdefault("solution_id", f"S{index}")
-            output.append(normalize_solution(data, index, persona))
+            solution = normalize_solution(data, index, persona)
+            output.append(solution)
+            if on_solution is not None:
+                on_solution(solution)
         return output
 
     # ------------------------------------------------------------ 二、需求规格
@@ -169,6 +231,7 @@ class LlmPlanner:
             + json.dumps(chosen, ensure_ascii=False, indent=1)
             + "\n\n【原始零散需求】\n"
             + "\n".join(f"- {x}" for x in raw_input.get("raw_requirements") or [])
+            + _structured_block(raw_input)
             + "\n\n【未决分歧】\n"
             + (_dispute_table([d for d in ledger if d.get("status") == "open"]) or "（无）")
             + fix_part
@@ -211,11 +274,20 @@ class LlmPlanner:
             fix_part += "\n\n【上一版任务清单】\n" + json.dumps(
                 [{"task_id": t["task_id"], "name": t["name"], "depends_on": t["depends_on"]}
                  for t in previous.get("tasks", [])], ensure_ascii=False, indent=1)
+        contract = requirement.get("frontend") or frontend_mod.build()
+        frontend_part = (
+            "\n\n【固定前端样式契约（必须照着写，不许自己发明样式）】\n"
+            + frontend_mod.prompt_summary(contract)
+            + "\n前端界面任务的写法：module 填 \"ui\"，description 里写明所用的 token 名"
+              "（至少 --accent、--card、--radius、--shadow-2、--glass-blur 五个）"
+              "与组件选择器，requirement_refs 填承接「固定前端样式」那条需求（R 编号以需求规格为准）。"
+        )
         user = (
             "【需求规格】\n标题：" + requirement.get("title", "") + "\n目标：" + requirement.get("goal", "")
             + "\n需求条目：\n" + req_lines
             + "\n约束：" + "；".join(requirement.get("constraints", []))
             + "\n非目标：" + "；".join(requirement.get("non_goals", []))
+            + frontend_part
             + fix_part
             + "\n\n【任务】翻译成一份可施工、可验收的设计规格（施工图）。硬性要求：\n"
               f"1. 任务数 {cfg.get('min_tasks', 4)}-{cfg.get('max_tasks', 12)} 个，task_id 从 T1 连续编号；\n"
@@ -227,10 +299,12 @@ class LlmPlanner:
               "7. 不要为约束单独立任务，也不要发明需求之外的功能（安全加固、操作日志、二次确认、备份、大屏之类）；"
               "每个任务都要挂至少一条 requirement_refs，唯一例外是「其它任务都依赖它」的基础设施任务"
               "（如存储层）和测试/交付任务；\n"
-              "8. 粒度：一个任务由单个智能体一次交付，别把整个系统塞进一个任务。\n\n"
+              "8. 粒度：一个任务由单个智能体一次交付，别把整个系统塞进一个任务；\n"
+              "9. 必须有一个前端界面任务（module=ui），承接需求规格里「固定前端样式」那条需求，"
+              "并按上面的前端契约写清楚用哪些 token 与组件选择器。\n\n"
             "【输出 JSON】\n"
             '{"spec_id": "SPEC-001", "title": "...", "goal": "...",\n'
-            ' "tasks": [{"task_id": "T1", "name": "...", "module": "store|borrow|query|approve|notify|report|test|docs",\n'
+            ' "tasks": [{"task_id": "T1", "name": "...", "module": "store|borrow|query|approve|notify|report|ui|test|docs",\n'
             '   "kind": "code|test|docs", "depends_on": [], "description": "做什么、做到什么程度",\n'
             '   "requirement_refs": ["R1"], "acceptance": ["GIVEN ... WHEN ... THEN ..."],\n'
             '   "verification": "跑什么命令判定通过", "effort": "S|M|L"}],\n'

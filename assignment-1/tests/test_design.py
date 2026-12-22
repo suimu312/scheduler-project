@@ -215,6 +215,24 @@ class ContractTest(unittest.TestCase):
         after = design.to_contract(spec, requirement)["requirements"]
         self.assertEqual(before, after)
 
+    def test_contract_rejects_duplicate_requirement_id(self):
+        """编号重复会让作业2 溯源失效，作业1 这边直接拦下。"""
+        spec = make_design([task("T1", refs=("R1",))])
+        requirement = {"requirements": [
+            {"id": "R1", "ears": "WHEN a, THE SYSTEM SHALL b", "priority": "must", "acceptance": []},
+            {"id": "R1", "ears": "WHEN c, THE SYSTEM SHALL d", "priority": "must", "acceptance": []},
+        ]}
+        with self.assertRaises(ValueError):
+            design.to_contract(spec, requirement)
+
+    def test_contract_rejects_requirement_without_id(self):
+        spec = make_design([task("T1", refs=("R1",))])
+        requirement = {"requirements": [
+            {"id": "", "ears": "WHEN a, THE SYSTEM SHALL b", "priority": "must", "acceptance": []},
+        ]}
+        with self.assertRaises(ValueError):
+            design.to_contract(spec, requirement)
+
 
 if __name__ == "__main__":
     unittest.main()

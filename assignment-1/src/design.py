@@ -18,6 +18,8 @@ from typing import Any, Dict, List, Sequence, Tuple
 
 from schemas import normalize_design
 
+import frontend_spec as frontend_mod
+
 EFFORT_POINTS = {"S": 1, "M": 2, "L": 3, "XL": 5}
 
 
@@ -188,7 +190,13 @@ def validate_design(spec: Dict[str, Any], requirement: Dict[str, Any],
 def build_design_spec(planner: Any, requirement: Dict[str, Any], cfg: Dict[str, Any],
                       events: Any, findings: Sequence[Dict[str, Any]] | None = None,
                       previous: Dict[str, Any] | None = None) -> Dict[str, Any]:
-    """生成 + 校验 + 打回重写，直到结构检查通过或用完修复次数。"""
+    """生成 + 校验 + 打回重写，直到结构检查通过或用完修复次数。
+
+    校验有两层：
+    - ``validate_design``：任务图、覆盖、验收这些「能不能施工」的问题；
+    - ``frontend_mod.validate_frontend``：前端任务有没有真的按固定设计系统写样式。
+      这一层只报 major——样式没写好可以改，但不该让整条流水线判失败。
+    """
     limit = int(cfg.get("max_design_repair", 2))
     feedback = list(findings) if findings else None
     spec: Dict[str, Any] = {}
@@ -196,21 +204,24 @@ def build_design_spec(planner: Any, requirement: Dict[str, Any], cfg: Dict[str, 
         raw = planner.design_tasks(requirement, cfg, feedback, previous)
         spec = normalize_design(raw, requirement)
         problems = validate_design(spec, requirement, cfg)
+        problems += frontend_mod.validate_frontend(spec, requirement, cfg)
         blockers = [p for p in problems if p["severity"] == "blocker"]
         events.log("design", "architect", "生成设计规格",
                    f"{len(spec['tasks'])} 个任务，结构问题 {len(problems)} 条"
                    f"（阻塞 {len(blockers)}）", model_called=planner.is_live)
         if not problems:
-            return spec
+            break
         if not blockers and attempt == 0:
             # 只有非阻塞问题，先交给评审看，不再耗一次模型调用
-            return spec
+            break
         if attempt < limit:
             feedback = problems
             previous = spec
             events.log("design", "checker", "打回重写",
                        "；".join(f"{p['target']} {p['message']}" for p in blockers) or "非阻塞问题",
                        model_called=False)
+    # 前端样式契约由程序挂上去，不交给模型写：规格里的界面必须长成同一副样子
+    spec["frontend"] = requirement.get("frontend") or frontend_mod.build()
     return spec
 
 
@@ -231,6 +242,20 @@ def to_contract(spec: Dict[str, Any], requirement: Dict[str, Any]) -> Dict[str, 
             "priority": item.get("priority", "must"),
             "acceptance": list(item.get("acceptance", [])),
         })
+    # S1 在作业2 侧会判 blocker 的两条，作业1 这边先拦一次：编号重复、缺 id。
+    # 落到契约里的需求必须编号唯一，否则对接方无法把任务溯源回需求。
+    # acceptance 为空不拦：需求规格那边已对「无验收条目」判过 blocker，
+    # 这里只保证字段形状对得上，判定权留给作业2 的 S1。
+    seen: set = set()
+    for item in req_items:
+        rid = str(item.get("id") or "")
+        if not rid:
+            raise ValueError("设计规格的需求条目缺少 id")
+        if rid in seen:
+            raise ValueError(f"设计规格的需求编号重复：{rid}")
+        seen.add(rid)
+        if not str(item.get("text") or "").strip():
+            raise ValueError(f"设计规格的需求 {rid} 缺少 text")
     return {
         "spec_id": spec.get("spec_id", ""),
         "title": spec.get("title", ""),
@@ -310,4 +335,12 @@ def to_markdown(spec: Dict[str, Any], requirement: Dict[str, Any]) -> str:
         lines += ["## 五、里程碑", ""] + [f"- {m}" for m in spec["milestones"]] + [""]
     if spec.get("acceptance"):
         lines += ["## 六、整体验收", ""] + [f"- {a}" for a in spec["acceptance"]] + [""]
+    frontend = spec.get("frontend") or {}
+    if frontend:
+        lines += ["", "## 七、前端样式契约（固定）", "",
+                  f"- 设计系统：`{frontend.get('id', '')}`（{frontend.get('name', '')}）",
+                  f"- 契约指纹：`{frontend.get('fingerprint', '')}`",
+                  f"- 样式资产：`{frontend.get('asset', '')}`"
+                  "（完整内容见 frontend-style.css，契约全文见 frontend-spec.json）",
+                  "- 实现方只能引用该契约里的 token 与组件配方，不得自行发明样式。"]
     return "\n".join(lines).rstrip() + "\n"

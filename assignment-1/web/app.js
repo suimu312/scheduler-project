@@ -7,6 +7,31 @@ const obj = (value) => value && typeof value === 'object' ? value : {};
 
 let pollTimer = null;
 
+// ---- 主题：浅色 / 深色。切换只改变量不改结构，这是设计系统的硬性规则 ----
+const THEME_KEY = 'a1-theme';
+
+function currentTheme() {
+  return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+}
+
+function setTheme(theme) {
+  if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  else document.documentElement.removeAttribute('data-theme');
+  try { localStorage.setItem(THEME_KEY, theme); } catch (err) { /* 隐私模式下写不进去也不影响使用 */ }
+  const button = $('btn-theme');
+  if (button) button.title = theme === 'dark' ? '切换到浅色主题' : '切换到深色主题';
+}
+
+function initTheme() {
+  const button = $('btn-theme');
+  if (button) {
+    button.title = currentTheme() === 'dark' ? '切换到浅色主题' : '切换到深色主题';
+    button.addEventListener('click', () => {
+      setTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+    });
+  }
+}
+
 async function api(url, options = {}) {
   const response = await fetch(url, options);
   let data = {};
@@ -23,7 +48,7 @@ function setStatus(text, kind) {
   pill.className = 'status-pill' + (kind ? ' ' + kind : '');
 }
 
-function showError(message, kind, traceback) {
+function showError(message, kind, traceback, soft) {
   $('error-message').textContent = message;
   $('error').classList.remove('hidden');
   $('btn-retry-offline').classList.toggle('hidden', kind !== 'llm');
@@ -31,7 +56,7 @@ function showError(message, kind, traceback) {
   box.classList.toggle('hidden', !traceback);
   $('traceback-text').textContent = traceback || '';
   $('loading').classList.add('hidden');
-  setStatus('运行失败', 'bad');
+  if (!soft) setStatus('运行失败', 'bad');
 }
 
 function clearError() {
@@ -44,7 +69,7 @@ function activateTab(name) {
   document.querySelectorAll('#tabs button').forEach((button) => {
     button.classList.toggle('active', button.dataset.tab === name);
   });
-  ['consistency', 'requirements', 'design', 'review', 'files'].forEach((item) => {
+  ['consistency', 'prompt', 'requirements', 'design', 'review', 'files'].forEach((item) => {
     $('panel-' + item).classList.toggle('hidden', item !== name);
   });
 }
@@ -92,6 +117,7 @@ async function pollStatus() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  initTheme();
   $('cfg-threshold').addEventListener('input', (event) => {
     $('threshold-value').textContent = fx(event.target.value);
   });
@@ -153,7 +179,7 @@ function verdictInfo(verdict) {
   return [verdict || '—', ''];
 }
 
-function render(data) {
+function render(data, activeTab) {
   const summary = obj(data.summary);
   const artifacts = obj(data.artifacts);
   const json = obj(artifacts.json);
@@ -161,13 +187,51 @@ function render(data) {
   renderKpis(summary);
   renderPipeline(summary);
   renderConsistency(json['discussion-history.json'], obj(summary.convergence));
+  renderPrompt(json['prompt-spec.json']);
   renderRequirements(json['requirement-spec.json'], json['requirement-spec.trace.json'], obj(summary.requirement));
-  renderDesign(json['design-spec.trace.json'], obj(summary.design));
+  renderDesign(json['design-spec.trace.json'], obj(summary.design), json['frontend-spec.json']);
   renderReview(json['review-report.json'], obj(summary.review));
   renderFiles(arr(artifacts.files).length ? arr(artifacts.files) : arr(summary.artifacts));
   const mode = summary.mode === 'live' ? '已完成 · 真实模型' : '已完成 · 离线规则';
   setStatus(mode, 'ok');
-  activateTab('consistency');
+  activateTab(activeTab || 'consistency');
+  loadRequirementEditor();
+}
+
+// 结构化简报：想法输入之后、讨论之前的那一步
+function renderPrompt(brief) {
+  const data = obj(brief);
+  if (!data.brief_id) {
+    $('panel-prompt').innerHTML = '<div class="round-card"><div class="subtle">本次运行没有结构化简报（旧产物）。</div></div>';
+    return;
+  }
+  const rows = arr(data.capabilities);
+  let html = `<div class="round-card"><div class="round-head"><h4>${esc(data.title || '结构化简报')}</h4>
+    <span class="badge info">${esc(data.brief_id)}</span></div>
+    <div class="subtle">${esc(data.intent || '')}</div>
+    <div class="chips">
+      <span class="chip">能力项 ${rows.length}</span>
+      <span class="chip">使用者 ${arr(data.actors).length}</span>
+      <span class="chip">约束 ${arr(data.constraints).length}</span>
+      <span class="chip">口径不明 ${arr(data.ambiguities).length}</span>
+      <span class="chip">待确认 ${arr(data.questions).length}</span>
+    </div></div>`;
+  html += `<div class="round-card"><div class="round-head"><h4>能力项</h4></div>
+    <table><thead><tr><th>编号</th><th>能力项</th><th>要达到什么</th><th>来源</th></tr></thead><tbody>
+    ${rows.map((row) => `<tr><td>${esc(row.id)}</td><td>${esc(row.name)}</td>
+      <td>${esc(row.intent || '')}</td><td>${esc(row.source || '')}</td></tr>`).join('')
+      || '<tr><td colspan="4" class="subtle">没有识别出能力项</td></tr>'}
+    </tbody></table></div>`;
+  html += `<div class="round-card"><div class="round-head"><h4>约束与明确不做</h4></div>
+    <div class="chips">${arr(data.constraints).map((item) => `<span class="chip core">${esc(item)}</span>`).join('')}</div>
+    <div class="chips">${arr(data.out_of_scope).map((item) => `<span class="chip">${esc(item)}</span>`).join('')}</div></div>`;
+  if (arr(data.questions).length) {
+    html += `<div class="round-card"><div class="round-head"><h4>待确认问题</h4></div>
+      <ul class="goal-list">${arr(data.questions).map((item) => `<li>${esc(item)}</li>`).join('')}</ul></div>`;
+  }
+  html += `<div class="round-card"><div class="round-head"><h4>结构化提示词（讨论环节实际吃进去的内容）</h4></div>
+    <pre><code>${esc(data.structured_prompt || '')}</code></pre></div>`;
+  $('panel-prompt').innerHTML = html;
 }
 
 function renderKpis(summary) {
@@ -194,9 +258,13 @@ function renderPipeline(summary) {
   const convergence = obj(summary.convergence);
   const requirement = obj(summary.requirement);
   const design = obj(summary.design);
+  const prompt = obj(summary.prompt);
   const llm = obj(summary.llm);
   const steps = [
     ['输入需求', `${summary.title || '未命名项目'} · ${arr(summary.artifacts).length} 份产物`],
+    ['提示词结构化', prompt.brief_id
+      ? `${prompt.brief_id} · ${prompt.capabilities || 0} 个能力项 · ${prompt.ambiguities || 0} 处口径不明`
+      : '未记录'],
     ['多轮讨论', `${convergence.rounds_used || 0} 轮 · 最终 ${fx(convergence.final_score, 3)}`],
     ['需求规格', `${requirement.count || 0} 条需求 · ${requirement.acceptance_count || 0} 条验收`],
     ['设计规格', `${design.tasks || 0} 个任务 · ${design.waves || 0} 个波次 · 覆盖 ${design.coverage || 0}/${design.coverage_total || 0}`],
@@ -283,10 +351,234 @@ function renderRequirements(spec, trace, counters) {
       <td class="${row.landed_on ? '' : 'trace-lost'}">${esc(row.landed_on || '未落地')}</td>
       <td>${esc(row.score)}</td><td>${esc(row.by || '—')}</td></tr>`).join('') || '<tr><td colspan="4" class="subtle">没有溯源数据</td></tr>'}
     </tbody></table></div>`;
+  // 可编辑区：改条目、追加新需求都在这里
+  html += '<div id="requirement-editor"></div>';
   $('panel-requirements').innerHTML = html;
 }
 
-function renderDesign(spec, counters) {
+// ---- 需求规格编辑器：改条目 + 追加新需求，保存后落成一个新的修订版本 ----
+const requirementEditor = {
+  version: '', run: '', items: [], baseline: {}, additions: [], busy: false,
+};
+
+async function loadRequirementEditor() {
+  let run = '';
+  try {
+    const state = await api('/api/status');
+    run = state.history_id || '';
+  } catch (err) { return; }
+  if (!run) {
+    $('requirement-editor').innerHTML = '<div class="round-card"><div class="subtle">还没有可编辑的运行记录。</div></div>';
+    return;
+  }
+  try {
+    const data = await api('/api/requirements?run=' + encodeURIComponent(run));
+    requirementEditor.version = data.version;
+    requirementEditor.run = data.run;
+    requirementEditor.items = arr(data.items).map((item) => ({ ...item, acceptance: arr(item.acceptance) }));
+    requirementEditor.baseline = {};
+    arr(data.items).forEach((item) => {
+      requirementEditor.baseline[item.id] = {
+        title: item.title, ears: item.ears, priority: item.priority,
+        acceptance: arr(item.acceptance).join('\n'),
+      };
+    });
+    requirementEditor.additions = [];
+    renderRequirementEditor(data);
+  } catch (err) {
+    $('requirement-editor').innerHTML = `<div class="round-card"><div class="trace-lost">${esc(err.message)}</div></div>`;
+  }
+}
+
+function renderRequirementEditor(catalog) {
+  const items = requirementEditor.items;
+  let html = `<div class="round-card editor-panel">
+    <div class="round-head"><h4>编辑需求规格</h4>
+      <span class="badge ${requirementEditor.additions.length ? 'warn' : 'info'}">${items.length} 条可改 · 新增 ${requirementEditor.additions.length} 条</span></div>
+    <div class="subtle">改完点「保存修改」：程序会重新校验结构，并按新需求重新生成设计规格与评审。
+      原运行不会被覆盖，保存结果是一个新的修订版本。</div>`;
+  html += items.map((item) => `
+    <div class="req-item" data-id="${esc(item.id)}">
+      <div class="req-head"><span class="req-id">${esc(item.id)}</span>
+        <span class="req-origin">${esc(item.source || '')}</span>
+        ${item.editable === false ? '<span class="badge info">固定项，不改</span>' : ''}</div>
+      <div class="field-grid two">
+        <label class="field"><span>标题</span>
+          <input type="text" data-field="title" value="${esc(item.title)}" ${item.editable === false ? 'disabled' : ''}></label>
+        <label class="field"><span>优先级</span>
+          <select data-field="priority" ${item.editable === false ? 'disabled' : ''}>
+            ${['must', 'should', 'could'].map((p) => `<option value="${p}" ${p === item.priority ? 'selected' : ''}>${p}</option>`).join('')}
+          </select></label>
+      </div>
+      <label class="field"><span>EARS 需求</span>
+        <textarea data-field="ears" rows="2" ${item.editable === false ? 'disabled' : ''}>${esc(item.ears)}</textarea></label>
+      <label class="field"><span>验收（每行一条 GIVEN/WHEN/THEN）</span>
+        <textarea data-field="acceptance" rows="3" ${item.editable === false ? 'disabled' : ''}>${esc(arr(item.acceptance).join('\n'))}</textarea></label>
+    </div>`).join('');
+  if (requirementEditor.additions.length) {
+    html += requirementEditor.additions.map((item, index) => `
+      <div class="req-item new" data-new="${index}">
+        <div class="req-head"><span class="req-id">新增</span>
+          <span class="req-origin">${esc(item.source || '人工追加')}</span>
+          <button class="btn ghost small" type="button" data-remove-new="${index}">移除</button></div>
+        <label class="field"><span>标题</span><input type="text" data-new-field="title" value="${esc(item.title)}"></label>
+        <label class="field"><span>EARS 需求（留空则由程序按原话补句式）</span>
+          <textarea data-new-field="ears" rows="2">${esc(item.ears)}</textarea></label>
+        <label class="field"><span>验收（每行一条，留空则由程序补草稿并标注需人工细化）</span>
+          <textarea data-new-field="acceptance" rows="2">${esc(arr(item.acceptance).join('\n'))}</textarea></label>
+      </div>`).join('');
+  }
+  html += `<div class="append-box">
+    <label class="field"><span>追加新需求 <em>每行一条；可用「标题 | EARS 正文 | 验收1;验收2」写全</em></span>
+      <textarea id="new-requirement-input" rows="3" placeholder="例如：希望能按实验室导出设备使用时长报表"></textarea></label>
+    <div class="btn-row">
+      <button class="btn small" type="button" id="btn-add-requirement">加入待保存</button>
+      <button class="btn small ghost" type="button" id="btn-reset-requirements">放弃未保存改动</button>
+    </div>
+  </div>`;
+  html += `<div class="btn-row editor-actions">
+    <button class="btn primary small" type="button" id="btn-save-requirements" ${requirementEditor.busy ? 'disabled' : ''}>保存修改</button>
+    <span class="subtle" id="requirement-save-hint">${requirementEditor.additions.length ? '有未保存的新增需求' : '暂无未保存改动'}</span>
+  </div>`;
+  html += '</div>';
+  $('requirement-editor').innerHTML = html;
+  bindRequirementEditor();
+}
+
+function bindRequirementEditor() {
+  const root = $('requirement-editor');
+  if (!root) return;
+  root.querySelectorAll('.req-item:not(.new)').forEach((box) => {
+    const id = box.dataset.id;
+    const item = requirementEditor.items.find((row) => row.id === id);
+    if (!item) return;
+    box.querySelectorAll('[data-field]').forEach((input) => {
+      input.addEventListener('input', () => {
+        const field = input.dataset.field;
+        item[field] = field === 'acceptance'
+          ? input.value.split('\n').map((line) => line.trim()).filter(Boolean)
+          : input.value;
+        markRequirementDirty();
+      });
+    });
+  });
+  root.querySelectorAll('.req-item.new').forEach((box) => {
+    const index = Number(box.dataset.new);
+    const item = requirementEditor.additions[index];
+    if (!item) return;
+    box.querySelectorAll('[data-new-field]').forEach((input) => {
+      input.addEventListener('input', () => {
+        const field = input.dataset.newField;
+        item[field] = field === 'acceptance'
+          ? input.value.split('\n').map((line) => line.trim()).filter(Boolean)
+          : input.value;
+      });
+    });
+  });
+  root.querySelectorAll('[data-remove-new]').forEach((button) => {
+    button.addEventListener('click', () => {
+      requirementEditor.additions.splice(Number(button.dataset.removeNew), 1);
+      renderRequirementEditor();
+    });
+  });
+  const add = $('btn-add-requirement');
+  if (add) add.addEventListener('click', addRequirementDraft);
+  const reset = $('btn-reset-requirements');
+  if (reset) reset.addEventListener('click', () => loadRequirementEditor());
+  const save = $('btn-save-requirements');
+  if (save) save.addEventListener('click', saveRequirementEdits);
+}
+
+function markRequirementDirty() {
+  const hint = $('requirement-save-hint');
+  if (hint) hint.textContent = '有未保存的改动';
+}
+
+function parseAdditionLine(line) {
+  const parts = line.split('|').map((part) => part.trim());
+  if (parts.length === 1) {
+    return { title: parts[0].slice(0, 24), ears: parts[0], acceptance: [] };
+  }
+  const acceptance = parts.slice(2)
+    .flatMap((part) => part.split(/[;；]/))
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return { title: parts[0], ears: parts[1], acceptance };
+}
+
+function addRequirementDraft() {
+  const input = $('new-requirement-input');
+  if (!input) return;
+  const lines = input.value.split('\n').map((line) => line.trim()).filter(Boolean);
+  if (!lines.length) {
+    showError('请先写至少一条新需求', 'requirement', '', true);
+    return;
+  }
+  lines.forEach((line) => requirementEditor.additions.push(parseAdditionLine(line)));
+  input.value = '';
+  renderRequirementEditor();
+  const hint = $('requirement-save-hint');
+  if (hint) hint.textContent = '有未保存的新增需求';
+}
+
+function collectRequirementEdits() {
+  const edits = requirementEditor.items.filter((item) => {
+    const base = requirementEditor.baseline[item.id];
+    if (!base) return false;
+    return base.title !== item.title || base.ears !== item.ears
+      || base.priority !== item.priority
+      || base.acceptance !== arr(item.acceptance).join('\n');
+  }).map((item) => ({
+    id: item.id, title: item.title, ears: item.ears,
+    priority: item.priority, acceptance: arr(item.acceptance),
+  }));
+  const additions = requirementEditor.additions.map((item) => ({
+    title: item.title, ears: item.ears, priority: 'must', acceptance: arr(item.acceptance),
+  }));
+  return { edits, additions };
+}
+
+async function saveRequirementEdits() {
+  const { edits, additions } = collectRequirementEdits();
+  if (!edits.length && !additions.length) {
+    showError('没有改动可保存', 'requirement', '', true);
+    return;
+  }
+  const button = $('btn-save-requirements');
+  if (button) { button.disabled = true; button.textContent = '保存中…'; }
+  requirementEditor.busy = true;
+  try {
+    const result = await api('/api/requirements', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        run: requirementEditor.run, version: requirementEditor.version,
+        edits, additions,
+      }),
+    });
+    setStatus('已保存需求修订', 'ok');
+    await refreshDashboard();
+    setStatus('已保存需求修订', 'ok');
+    await loadRequirementEditor();
+  } catch (err) {
+    showError(err.message, err.kind || 'requirement', err.traceback, true);
+  } finally {
+    requirementEditor.busy = false;
+    const again = $('btn-save-requirements');
+    if (again) { again.disabled = false; again.textContent = '保存修改'; }
+  }
+}
+
+async function refreshDashboard() {
+  try {
+    const state = await api('/api/status');
+    if (!state.artifacts || !Object.keys(obj(state.artifacts.json)).length) return;
+    // 停在需求规格页签：保存后别把人弹回收敛曲线
+    render({ summary: obj(state.summary), artifacts: obj(state.artifacts) }, 'requirements');
+  } catch (err) { /* 刷新失败不打断当前页面 */ }
+}
+
+function renderDesign(spec, counters, frontend) {
   const design = obj(spec);
   const tasks = arr(design.tasks);
   const path = arr(counters.critical_path);
@@ -304,7 +596,37 @@ function renderDesign(spec, counters) {
     ${tasks.map((t) => `<div class="proposal"><div class="proposal-role">${esc(t.task_id)} · ${esc(t.name)}</div>
       <div class="subtle">${esc(t.description || '')}</div>
       <div class="chips">${arr(t.acceptance).map((a) => `<span class="chip">${esc(a)}</span>`).join('')}</div></div>`).join('')}</div>`;
+  html += renderFrontendContract(frontend);
   $('panel-design').innerHTML = html;
+}
+
+// 前端样式契约：设计规格里固定下来的那套样式，实现方只能照着用
+function renderFrontendContract(frontend) {
+  const data = obj(frontend);
+  if (!data.id) return '';
+  const groups = obj(data.tokens);
+  const light = obj(groups.light);
+  const dark = obj(groups.dark);
+  let rows = '';
+  Object.keys(light).forEach((group) => {
+    const lightValues = obj(light[group]);
+    const darkValues = obj(dark[group]);
+    Object.keys(lightValues).forEach((name) => {
+      const darkValue = obj(darkValues)[name] || lightValues[name];
+      rows += `<tr><td>${esc(group)}</td><td><code>--${esc(name)}</code></td>
+        <td><code>${esc(lightValues[name])}</code></td><td><code>${esc(darkValue)}</code></td></tr>`;
+    });
+  });
+  return `<div class="round-card"><div class="round-head"><h4>前端样式契约（固定）</h4>
+    <span class="badge ok">${esc(data.id)}</span></div>
+    <div class="subtle">${esc(data.name || '')} · 契约指纹 <code>${esc(data.fingerprint || '')}</code>
+      · 样式资产 <code>${esc(data.asset || '')}</code></div>
+    <div class="chips">${arr(data.components).map((c) => `<span class="chip core">${esc(c.name)}</span>`).join('')}</div>
+    <table><thead><tr><th>分组</th><th>token</th><th>浅色</th><th>深色</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="proposal"><div class="proposal-role">硬性规则</div>
+      <ul class="goal-list">${arr(data.rules).map((rule) => `<li>${esc(rule)}</li>`).join('')}</ul></div>
+    <div class="chips"><span class="chip">完整契约：frontend-spec.json / frontend-spec.md</span>
+      <span class="chip">可直接引用：frontend-style.css</span></div></div>`;
 }
 
 function renderReview(report, counters) {
