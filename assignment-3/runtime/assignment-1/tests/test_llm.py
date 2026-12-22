@@ -6,7 +6,9 @@
 这里验证的是「墙钟到点就返回」，不是 socket 有没有按时断。
 """
 
+import io
 import json
+import urllib.error
 import time
 import unittest
 from unittest import mock
@@ -39,6 +41,21 @@ class _Resp:
 def _reply(content):
     return {"choices": [{"message": {"content": content}}],
             "usage": {"prompt_tokens": 10, "completion_tokens": 5}}
+
+
+class CodexResponseTest(unittest.TestCase):
+    def test_adapter_login_error_shows_its_own_diagnosis(self):
+        message = "启动工作台的环境未检测到 Codex 的 ChatGPT 登录。"
+        body = json.dumps({"error": {"code": "codex_error", "message": message}}).encode()
+        error = urllib.error.HTTPError("http://127.0.0.1/", 401, "Unauthorized", {}, io.BytesIO(body))
+        client = llm.LlmClient(_cfg())
+        with mock.patch.object(client, "_post_with_deadline", side_effect=error):
+            with self.assertRaises(llm.LlmError) as ctx:
+                client.chat_text("s", "u", tag="solution-gen|S1")
+        self.assertIn(message, str(ctx.exception))
+        self.assertIn("401", str(ctx.exception))
+        self.assertNotIn("余额不足", str(ctx.exception))
+        self.assertEqual(client.ledger()["fail"], 1)
 
 
 class TimeoutTest(unittest.TestCase):

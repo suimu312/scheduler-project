@@ -1,3 +1,4 @@
+const discussionDesk=window.frameElement?.flowDesk;
 const APP_BASE = location.pathname.startsWith('/assignment-1/') ? '/assignment-1' : '';
 const appUrl = path => APP_BASE + path;
 if (APP_BASE) document.documentElement.classList.add('unified-site');
@@ -10,7 +11,6 @@ let pollTimer=null, pollBusy=false, selectedHistoryId=null, historyItems=[], eve
 let viewSnapshot=null, liveSnapshot=null, running=false, draftView=true, selectionVersion=0;
 let liveGeneration=0, awaitingRunStart=false, previousRunId=null;
 const draftFields=['ideas','cfg-title','cfg-mode','cfg-threshold','cfg-rounds','cfg-candidates','cfg-review-score'];
-
 async function api(url,options={}) {
   const response=await fetch(appUrl(url),{cache:'no-store',...options});
   let data={};try{data=await response.json();}catch{}
@@ -20,6 +20,7 @@ async function api(url,options={}) {
 function setStatus(text,kind=''){$('status-pill').textContent=text;$('status-pill').className='status-pill '+kind;}
 function showError(message,kind,traceback) {
   $('error-message').textContent=message;$('error').classList.remove('hidden');
+  $('btn-retry-live').classList.toggle('hidden',kind!=='llm');
   $('btn-retry-offline').classList.toggle('hidden',kind!=='llm');
   $('traceback-box').classList.toggle('hidden',!traceback);$('traceback-text').textContent=traceback||'';
 }
@@ -80,7 +81,8 @@ function render(snapshot) {
   }
   if(checks.consistency)renderConsistency(json['discussion-history.json']||{rounds},summary.convergence);
   if(checks.requirements)renderRequirements(json['requirement-spec.json'],json['requirement-spec.trace.json'],summary.requirement);
-  if(checks.design)renderDesign(json['design-spec.trace.json']||json['design-spec.json'],summary.design);
+  if(checks.design)renderDesign(json['design-spec.trace.json']||json['design-spec.json'],summary.design,
+    obj(json['requirement-spec.json']),summary.run_id||snapshot.run_id||snapshot.history_id);
   if(checks.review)renderReview(json['review-report.json'],summary.review);
   window.flowView.update(viewSnapshot);
   const historical=!snapshot.running && (!!selectedHistoryId || !!summary.run_id);
@@ -93,6 +95,7 @@ function render(snapshot) {
   else setStatus('等待输入');
   $('btn-download').disabled=!arr(snapshot.artifacts?.files).length;
   window.confirmationView?.update(viewSnapshot);
+  if(discussionDesk?.ready)discussionDesk.update(viewSnapshot);
 }
 function blankView() {
   eventLog=[];viewSnapshot={summary:{},artifacts:{json:{},files:[]},events:[],status:'pending',running:false};
@@ -107,6 +110,7 @@ function renderHistory() {
 async function loadHistory() {const data=await api('/api/runs');historyItems=arr(data.items);renderHistory();}
 function updateControls() {
   $('btn-run').disabled=running;
+  $('btn-retry-live').disabled=$('btn-retry-offline').disabled=running;
   $('return-current').classList.toggle('hidden',!liveSnapshot || (!selectedHistoryId&&!draftView));
   $('return-current').textContent=running?'查看当前运行':'查看最近运行';
   $('loading').classList.toggle('hidden',!running||!!selectedHistoryId||draftView);
@@ -115,6 +119,10 @@ async function selectHistory(id) {
   const ticket=++selectionVersion;clearError();
   const data=await api('/api/runs/'+encodeURIComponent(id));if(ticket!==selectionVersion)return;
   selectedHistoryId=id;draftView=false;inputFromSnapshot(data);render({...data,running:data.status==='running'});renderHistory();updateControls();
+  if(data.status==='failed'&&data.mode==='live'&&/codex_error|Codex HTTP/i.test(data.error||'')){
+    const failedLogin=/HTTP 401/.test(data.error);
+    showError(failedLogin?'上次运行时，工作台未能使用本机 Codex 的登录状态。需求已保留，可点击「在线重试」。':data.error,'llm','');
+  }
   history.replaceState(null,'',location.pathname+'?run='+encodeURIComponent(id));
 }
 function showCurrent() {
@@ -127,8 +135,13 @@ function newProject() {
   $('ideas').value='';$('cfg-title').value='';saveForm();blankView();renderHistory();updateControls();
   history.replaceState(null,'',location.pathname);$('ideas').focus();
 }
-async function pollStatus() {
-  if(pollBusy)return;
+function userReadingDetails(){
+  const workspace=document.querySelector('.details-workspace');
+  if(!workspace)return false;
+  const active=document.activeElement;
+  return !!workspace.querySelector('details[open]') || !!(active&&workspace.contains(active));
+}
+async function pollStatus() {  if(pollBusy)return;
   pollBusy=true;
   const generation=liveGeneration;
   try{
@@ -139,7 +152,7 @@ async function pollStatus() {
       awaitingRunStart=false;
     }
     liveSnapshot=state;running=!!state.running;updateControls();
-    if((!selectedHistoryId&&!draftView)||selectedHistoryId===state.history_id)render(state);
+    if(!userReadingDetails() && ((!selectedHistoryId&&!draftView)||selectedHistoryId===state.history_id))render(state);
     $('loading-title').textContent='正在生成';
     $('loading-detail').textContent=state.message||'等待执行进展…';
   }catch(err){if(!viewSnapshot)showError(err.message,err.kind,err.traceback);}
@@ -185,7 +198,6 @@ function renderKpis(summary) {
   $('kpis').innerHTML=items.map((item,i)=>'<div class="kpi"><div class="kpi-label">'+esc(item[0])+'</div><div class="kpi-value">'+esc(item[1])+'</div><div class="kpi-note">'+(i===2&&req.open_items?'<button type="button" class="text-button" data-confirm>'+esc(item[2])+'</button>':esc(item[2]))+'</div></div>').join('');
 }
 
-
 function renderConsistency(history, convergence) {
   const rounds = arr(obj(history).rounds);
   const threshold = Number(convergence.threshold === undefined ? 0.6 : convergence.threshold);
@@ -193,7 +205,6 @@ function renderConsistency(history, convergence) {
   const innerWidth = width - left - right, innerHeight = height - top - bottom;
   const X = (index) => rounds.length <= 1 ? left + innerWidth / 2 : left + index * innerWidth / (rounds.length - 1);
   const Y = (value) => top + (1 - Math.max(0, Math.min(1, Number(value || 0)))) * innerHeight;
-
   let svg = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="每轮一致性变化曲线">`;
   [0, 0.25, 0.5, 0.75, 1].forEach((value) => {
     const y = Y(value);
@@ -213,11 +224,10 @@ function renderConsistency(history, convergence) {
     svg += `<text class="axis-label" x="${x}" y="${height - 10}" text-anchor="middle">第 ${r.round} 轮</text>`;
   });
   svg += '</svg>';
-
   let html = `<div class="chart-card"><h4>每轮一致性（${esc(convergenceStatus(convergence.status))}）</h4>${svg}</div>`;
   const state = obj(history);
   html += rounds.map((r) => `
-    <details class="round-card">
+    <details class="round-card" data-discussion-key="round-${esc(r.round)}">
       <summary><span class="round-head"><h4>第 ${esc(r.round)} 轮</h4>
         <span class="badge ${r.decision === 'converged' ? 'ok' : 'warn'}">${r.decision === 'converged' ? '已收敛' : '继续讨论'}</span></span></summary>
       <div class="subtle">均值 ${fx(obj(r.consistency).mean, 3)} · 最低对 ${fx(obj(r.consistency).min, 3)} · 未决分歧 ${arr(r.open_disputes).length} 条</div>
@@ -227,15 +237,27 @@ function renderConsistency(history, convergence) {
       <div class="subtle">本轮未决：${esc(arr(r.open_disputes).join('、')||'无')} · 本轮关闭：${esc(arr(r.closed_this_round).join('、')||'无')}</div>
     </details>`).join('');
   const ledger = arr(obj(state).ledger);
-  html += `<details class="round-card"><summary><span class="round-head"><h4>分歧账本</h4><span class="badge info">${ledger.length} 条</span></span></summary>
+  html += `<details class="round-card" data-discussion-key="ledger"><summary><span class="round-head"><h4>分歧账本</h4><span class="badge info">${ledger.length} 条</span></span></summary>
     ${ledger.length ? '<ul class="goal-list">' + ledger.map((item) => `<li>${esc(item.id+' · '+item.topic+' · '+(item.status==='closed'?'第 '+item.closed_round+' 轮关闭':'待决')+' · 支持 '+arr(item.holders).join('/')+' · 缺 '+(arr(item.missing_in).join('/')||'无'))}</li>`).join('') + '</ul>' : '<div class="subtle">无未决分歧。</div>'}</details>`;
-  $('panel-consistency').innerHTML = html;
+  const panel = $('panel-consistency');
+  // Polling must not replace interactive DOM when its content has not changed.
+  if (panel._discussionHtml === html) return;
+  const expanded = new Map();
+  panel.querySelectorAll('[data-discussion-key]').forEach(card => {
+    expanded.set(card.dataset.discussionKey, [card.open, ...Array.from(card.querySelectorAll('details'), d => d.open)]);
+  });
+  panel.innerHTML = html;
+  panel._discussionHtml = html;
+  panel.querySelectorAll('[data-discussion-key]').forEach(card => {
+    const state = expanded.get(card.dataset.discussionKey);
+    if (!state) return;
+    card.open = state[0];
+    card.querySelectorAll('details').forEach((detail, i) => { detail.open = state[i + 1] || false; });
+  });
 }
-
 function convergenceStatus(status) {
   return status === 'converged' ? '已收敛' : (status === 'unconverged' ? '未收敛' : '—');
 }
-
 function renderRequirements(spec, trace, counters) {
   const requirement = obj(spec);
   let html = `<div class="round-card"><div class="round-head"><h4>${esc(requirement.title || '需求规格')}</h4>
@@ -260,8 +282,65 @@ function renderRequirements(spec, trace, counters) {
     </tbody></table></div>`;
   $('panel-requirements').innerHTML = html;
 }
+function constructionCases(items) {
+  return `<ol class="build-cases">${items.map(raw=>{
+    const match=String(raw).match(/^\s*given\s+([\s\S]+?)(?:[,，]\s*|\s+)when\s+([\s\S]+?)(?:[,，]\s*|\s+)then\s+([\s\S]+)$/i);
+    if(!match)return `<li>${esc(raw)}</li>`;
+    return `<li><dl>${['前提','操作','预期'].map((label,i)=>
+      `<dt>${label}</dt><dd>${esc(match[i+1])}</dd>`).join('')}</dl></li>`;
+  }).join('')}</ol>`;
+}
 
-function renderDesign(spec, counters) {
+function constructionHtml(design,requirement,path) {
+  const tasks=arr(design.tasks);
+  const byId=new Map(tasks.map(t=>[t.task_id,t]));
+  const requirements=new Map(arr(requirement.requirements).map(r=>[r.id,r]));
+  const taskLinks=ids=>ids.map(id=>byId.has(id)
+    ? `<button type="button" data-build-link="${esc(id)}">${esc(id)} · ${esc(byId.get(id).name)}</button>`
+    : esc(id)).join('、')||'无';
+  const section=(title,content)=>content?`<section><h5>${esc(title)}</h5>${content}</section>`:'';
+  const types={code:'开发',test:'测试',docs:'文档'};
+  const priorities={must:'必须实现',should:'建议实现',could:'可选'};
+  const rows=tasks.map(t=>{
+    const refs=arr(t.requirement_refs), cases=arr(t.acceptance);
+    const steps=arr(t.implementation_steps);
+    const next=tasks.filter(other=>arr(other.depends_on).includes(t.task_id)).map(other=>other.task_id);
+    const meta=[types[t.kind]||t.kind,t.module&&'模块 '+t.module,t.effort&&'工作量 '+t.effort,
+      path.includes(t.task_id)&&'关键路径'].filter(Boolean);
+    const requirementsHtml=refs.map(id=>{
+      const r=requirements.get(id);
+      const fallback=arr(design.requirements).find(line=>String(line).startsWith(id+' '));
+      if(!r)return `<article>${esc(fallback||id)}</article>`;
+      const extra=arr(r.acceptance).filter(a=>!cases.includes(a));
+      return `<article><strong>${esc([id,r.title,priorities[r.priority]||r.priority].filter(Boolean).join(' · '))}</strong>
+        ${r.source?`<p class="build-source">原始需求　${esc(r.source)}</p>`:''}
+        <p>${esc(r.ears)}</p>${extra.length?`<b>需求验收</b>${constructionCases(extra)}`:''}</article>`;
+    }).join('');
+    return `<details class="build-task" data-build-id="${esc(t.task_id)}">
+      <summary><strong>${esc(t.task_id)} · ${esc(t.name)}</strong>
+        <span>${esc([refs.length&&refs.length+' 条需求',cases.length&&cases.length+' 个验收场景'].filter(Boolean).join(' · '))}</span>
+        <span class="build-action"></span></summary>
+      <div class="build-body">
+        ${meta.length?`<div class="build-meta">${esc(meta.join('　·　'))}</div>`:''}
+        ${section('实施内容',t.description&&`<p>${esc(t.description)}</p>`)}
+        ${section('实施步骤',steps.length?`<ol>${steps.map(step=>`<li>${esc(step)}</li>`).join('')}</ol>`:'')}
+        <dl class="build-deps"><dt>前置任务</dt><dd>${taskLinks(arr(t.depends_on))}</dd>
+          <dt>后续任务</dt><dd>${taskLinks(next)}</dd></dl>
+        ${section('验证方法',t.verification&&`<p class="build-verify">${esc(t.verification)}</p>`)}
+        ${section('任务验收',cases.length?constructionCases(cases):'')}
+        ${section('关联需求',requirementsHtml)}
+      </div></details>`;
+  }).join('');
+  const scope=[['项目约束',requirement.constraints],['本期不做',requirement.non_goals],
+    ['待确认事项',requirement.open_items],['里程碑',design.milestones],['整体验收',design.acceptance]]
+    .map(([label,items])=>section(label,arr(items).length?listHtml(items):'')).join('');
+  return `<div class="round-card build-guide"><div class="round-head"><h4>施工说明</h4>
+    ${rows||scope?'<button type="button" class="btn small" data-build-all>全部展开</button>':''}</div>
+    ${rows}${scope?`<details data-build-id="project"><summary><strong>项目范围与整体验收</strong>
+      <span class="build-action"></span></summary><div class="build-body">${scope}</div></details>`:''}</div>`;
+}
+
+function renderDesign(spec, counters, requirement={}, runId='') {
   const design = obj(spec);
   const tasks = arr(design.tasks);
   const path = arr(counters.critical_path);
@@ -271,17 +350,40 @@ function renderDesign(spec, counters) {
   html += `<div class="round-card"><div class="round-head"><h4>任务清单与依赖</h4>
     <span class="badge info">覆盖 ${counters.coverage || 0}/${counters.coverage_total || 0}</span></div>
     <table><thead><tr><th>任务</th><th>名称</th><th>模块</th><th>依赖</th><th>承接需求</th><th>验证</th></tr></thead><tbody>
-    ${tasks.map((t) => `<tr><td>${esc(t.task_id)}</td><td>${esc(t.name)}</td><td>${esc(t.module)}</td>
-      <td>${arr(t.depends_on).join('、') || '—'}</td><td>${arr(t.requirement_refs).join('、') || '—'}</td>
+    ${tasks.map((t) => `<tr><td>${esc(t.task_id)}</td><td><button type="button" class="build-link" data-build-link="${esc(t.task_id)}">${esc(t.name)}</button></td><td>${esc(t.module)}</td>
+      <td>${esc(arr(t.depends_on).join('、') || '—')}</td><td>${esc(arr(t.requirement_refs).join('、') || '—')}</td>
       <td>${esc(t.verification)}</td></tr>`).join('')}
     </tbody></table></div>`;
-  html += `<div class="round-card"><div class="round-head"><h4>施工说明</h4></div>
-    ${tasks.map((t) => `<div class="proposal"><div class="proposal-role">${esc(t.task_id)} · ${esc(t.name)}</div>
-      <div class="subtle">${esc(t.description || '')}</div>
-      <div class="chips">${arr(t.acceptance).map((a) => `<span class="chip">${esc(a)}</span>`).join('')}</div></div>`).join('')}</div>`;
-  $('panel-design').innerHTML = html;
+  html += constructionHtml(design,requirement,path);
+  const panel=$('panel-design');
+  const key=String(runId||design.spec_id||'');
+  if(panel.dataset.run===key && panel._designHtml===html && panel.querySelector('.build-guide'))return;
+  const opened=new Set(panel.dataset.run===key
+    ? [...panel.querySelectorAll('[data-build-id][open]')].map(d=>d.dataset.buildId):[]);
+  panel.dataset.run=key;
+  panel._designHtml=html;
+  panel.innerHTML=html;
+  const entries=[...panel.querySelectorAll('[data-build-id]')];
+  const all=panel.querySelector('[data-build-all]');
+  if(!all)return;
+  const update=()=>{all.textContent=entries.every(d=>d.open)?'全部收起':'全部展开';};
+  for(const entry of entries){
+    entry.open=opened.has(entry.dataset.buildId);
+    entry.ontoggle=update;
+  }
+  update();
+  all.onclick=()=>{
+    const expand=entries.some(d=>!d.open);
+    entries.forEach(d=>d.open=expand);
+    update();
+  };
+  panel.querySelectorAll('[data-build-link]').forEach(link=>link.onclick=()=>{
+    const entry=entries.find(d=>d.dataset.buildId===link.dataset.buildLink);
+    entry.open=true;
+    entry.querySelector('summary').focus({preventScroll:true});
+    entry.scrollIntoView({block:'start'});
+  });
 }
-
 function renderReview(report, counters) {
   const data = obj(report);
   if(data.verdict==='needs_revalidation'){
@@ -311,7 +413,6 @@ function renderReview(report, counters) {
   }
   $('panel-review').innerHTML = html || '<div class="subtle">没有评审数据。</div>';
 }
-
 function renderFiles(files) {
   $('panel-files').innerHTML = `<div class="round-card">
     <div class="round-head"><h4>本次运行生成的产物</h4><span class="badge ok">${files.length} 个文件</span></div>
@@ -319,7 +420,6 @@ function renderFiles(files) {
       <button class="btn ghost small" data-file="${esc(name)}">查看内容</button></div>`).join('')}
     </div>`;
 }
-
 
 const facetNames={goal:'目标',features:'功能范围',constraints:'约束',acceptance:'验收',non_goals:'非目标'};
 function listHtml(items){return '<ul>'+arr(items).map(v=>'<li>'+esc(typeof v==='object'?v.title||v.detail||JSON.stringify(v):v)+'</li>').join('')+'</ul>';}
@@ -332,6 +432,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   $('btn-sample').onclick=()=>loadSample().then(saveForm).catch(e=>showError(e.message,e.kind,e.traceback));
   $('btn-new').onclick=newProject;
   $('return-current').onclick=showCurrent;
+  $('btn-retry-live').onclick=()=>{$('cfg-mode').value='live';runWorkflow();};
   $('btn-retry-offline').onclick=()=>{$('cfg-mode').value='offline';runWorkflow(true);};
   $('btn-download').onclick=()=>{const id=viewSnapshot?.history_id||selectedHistoryId;location.href=appUrl('/api/download'+(id?'?run='+encodeURIComponent(id):''));};
   $('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)activateTab(b.dataset.tab);};
@@ -351,16 +452,36 @@ document.addEventListener('DOMContentLoaded',async()=>{
     if(match)await selectHistory(match.id);
     else if(running)showCurrent();
     updateControls();
-  }catch(e){showError(e.message,e.kind,e.traceback);}
+    if(discussionDesk){
+      const {draft}=discussionDesk;
+      if(draft&&running)throw Error('当前有需求讨论正在运行，请在运行结束后重试。');
+      if(wanted&&!match)throw Error('没有找到所选需求讨论记录。');
+      if(draft){
+        newProject();
+        $('ideas').value=draft.ideas;
+        $('cfg-title').value=draft.title;
+        $('cfg-mode').value=draft.mode;
+        $('cfg-rounds').value=draft.rounds;
+        $('cfg-candidates').value=draft.candidates;
+        $('cfg-threshold').value=draft.threshold;
+        $('cfg-threshold').dispatchEvent(new Event('input',{bubbles:true}));
+      }
+      discussionDesk.connect({openDocs(on){
+        document.body.classList.toggle('desk-docs',on);
+        if(on)activateTab(!$('tabs').querySelector('[data-tab="design"]').disabled?'design':'requirements');
+        window.scrollTo(0,0);
+      }});
+      if(draft)runWorkflow();
+      else discussionDesk.update(viewSnapshot);
+    }
+  }catch(e){showError(e.message,e.kind,e.traceback);discussionDesk?.fail(e.message);}
   pollTimer=setInterval(pollStatus,800);
 });
 document.addEventListener('input',e=>{if(draftFields.includes(e.target.id))saveForm();});
 window.addEventListener('pagehide',saveForm);
-
 window.onConfirmationSaved=async snapshot=>{
   ++selectionVersion;selectedHistoryId=snapshot.history_id;draftView=false;clearError();
   liveSnapshot=snapshot;running=false;
   inputFromSnapshot(snapshot);render(snapshot);await loadHistory();updateControls();
   history.replaceState(null,'',location.pathname+'?run='+encodeURIComponent(snapshot.history_id));
 };
-

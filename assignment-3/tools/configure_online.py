@@ -49,6 +49,7 @@ def main() -> int:
         config_path = ROOT / "assignment-3/FlowPilot-统一网站/model-config.json"
         settings = json.loads(config_path.read_text(encoding="utf-8"))
         settings["model"] = model
+        settings["provider"] = "ark"
         config_path.write_text(json.dumps(settings, ensure_ascii=False, indent=2), encoding="utf-8")
         write_configuration(ROOT, key, url)
     except (OSError, ValueError, KeyError) as exc:

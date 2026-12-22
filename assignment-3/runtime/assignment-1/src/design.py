@@ -257,6 +257,8 @@ def to_markdown(spec: Dict[str, Any], requirement: Dict[str, Any]) -> str:
         lines.append(f"### {t['task_id']} {t['name']}")
         lines.append("")
         lines.append(f"- 做法：{t.get('description', '')}")
+        for i, step in enumerate(t.get("implementation_steps", []), 1):
+            lines.append(f"  {i}. {step}")
         lines.append(f"- 验证：`{t.get('verification', '')}`")
         for acc in t.get("acceptance", []):
             lines.append(f"- 验收：{acc}")

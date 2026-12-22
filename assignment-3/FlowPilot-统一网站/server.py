@@ -12,17 +12,14 @@ import subprocess
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 import webbrowser
 
 HERE = Path(__file__).resolve().parent
 WORKSPACE = HERE.parent / "runtime"
-A1_DIR = (WORKSPACE / "assignment-1-check" / "assignment-1"
-          if (WORKSPACE / "assignment-1-check").is_dir() else WORKSPACE / "assignment-1")
-A2_DIR = WORKSPACE / ("demo-workbench" if (WORKSPACE / "demo-workbench").is_dir() else "assignment-2")
 APPS = {
-    "assignment-1": A1_DIR / "src" / "web.py",
-    "assignment-2": A2_DIR / "server.py",
+    "assignment-1": WORKSPACE / "assignment-1-check" / "assignment-1" / "src" / "web.py",
+    "assignment-2": WORKSPACE / "demo-workbench" / "server.py",
 }
 HOP_HEADERS = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
                "te", "trailer", "transfer-encoding", "upgrade"}
@@ -71,6 +68,8 @@ def restore_saved_results(module, app: str) -> None:
         run = module.DemoRun(folder.name, spec_path, state.get("mode", "offline"), "",
                              plan_payload=engine._read_json(folder / "edited-plan.json") or None)
         passed = status == "done" and bool(test.get("passed"))
+        if getattr(run, "web_pipeline", False):
+            passed = passed and module.web_passed(folder)
         run.status = "done" if passed else "failed"
         run.exit_code = 0 if passed else 1
         run.started_at = str(state.get("started_at", "")).replace("T", " ")[:19]
@@ -103,9 +102,7 @@ def worker(app: str) -> None:
                 run.stop()
 
 
-def worker_environment(name: str) -> dict[str, str]:
-    env = os.environ.copy()
-    env["PYTHONIOENCODING"] = "utf-8"
+def model_settings() -> dict:
     settings_path = HERE / "model-config.json"
     settings = json.loads(settings_path.read_text(encoding="utf-8")) if settings_path.exists() else {}
     if not isinstance(settings, dict):
@@ -113,12 +110,42 @@ def worker_environment(name: str) -> dict[str, str]:
     selected_model = settings.get("model")
     if selected_model is not None and (not isinstance(selected_model, str) or not selected_model.strip()):
         raise RuntimeError("model-config.json model must be a nonempty string")
+    if settings.get("provider") not in (None, "ark", "codex"):
+        raise RuntimeError("Unknown provider in model-config.json")
+    if settings.get("provider") == "codex":
+        timeout = settings.setdefault("timeout_s", 300)
+        if not selected_model or type(timeout) is not int or timeout <= 0:
+            raise RuntimeError("Codex requires a model and positive integer timeout_s")
+    return settings
+
+
+def worker_environment(name: str, settings: dict | None = None, bridge=None) -> dict[str, str]:
+    env = os.environ.copy()
+    env["PYTHONIOENCODING"] = "utf-8"
+    settings = model_settings() if settings is None else settings
+    selected_model = settings.get("model")
+    if settings.get("provider") == "codex":
+        if bridge is None:
+            raise RuntimeError("Codex requires the local FlowPilot adapter")
+        # Workers receive only a per-launch loopback token, never Codex credentials.
+        for key in list(env):
+            if key.startswith(("LLM_", "ARK_", "OPENAI_")) or key == "CODEX_API_KEY":
+                del env[key]
+        env["FLOWPILOT_PROVIDER"] = "codex"
+        env["NO_PROXY"] = (env.get("NO_PROXY", "") + ",127.0.0.1,localhost").lstrip(",")
+        for prefix in ("LLM_", "LLM_EXEC_"):
+            env[prefix + "MODEL"] = bridge.model
+            env[prefix + "BASE_URL"] = bridge.base_url
+            env[prefix + "API_KEY"] = bridge.token
+        # Leave time for process startup, the login check and error delivery.
+        env["LLM_TIMEOUT_S"] = str(bridge.timeout + 30)
+        return env
     if selected_model:
         env["ARK_MODEL"] = selected_model.strip()
     # Use the user's existing Ark credentials only in child-process memory.
     # Explicit project configuration keeps precedence; no key is written to disk.
-    a1_env = A1_DIR / ".env"
-    a2_env = A2_DIR / ".env"
+    a1_env = WORKSPACE / "assignment-1-check" / "assignment-1" / ".env"
+    a2_env = WORKSPACE / "demo-workbench" / ".env"
     project_env = a1_env if name == "assignment-1" else a2_env
     if not env.get("LLM_API_KEY") and not env.get("OPENAI_API_KEY") and not project_env.exists():
         if env.get("ARK_API_KEY") and env.get("ARK_MODEL"):
@@ -153,10 +180,10 @@ class AppWorker:
         self.ready = queue.Queue()
         self.process: subprocess.Popen | None = None
 
-    def start(self) -> None:
+    def start(self, settings: dict, bridge) -> None:
         if not APPS[self.name].is_file():
             raise RuntimeError(f"Missing workbench: {APPS[self.name]}")
-        env = worker_environment(self.name)
+        env = worker_environment(self.name, settings, bridge)
         self.process = subprocess.Popen(
             [sys.executable, "-u", str(HERE / "server.py"), "--worker", self.name],
             cwd=str(WORKSPACE), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -226,7 +253,30 @@ class Handler(BaseHTTPRequestHandler):
         self._dispatch()
 
     def do_POST(self):
+        bridge = self.server.codex
+        if bridge and self.path == bridge.route:
+            self._codex_completion(bridge)
+            return
         self._dispatch()
+
+    def _codex_completion(self, bridge):
+        from codex_bridge import CodexError
+
+        if not bridge.authorized(self.headers):
+            self._json(403, {"error": {"message": "仅限本机工作台调用。"}})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 4_000_000:
+                self._json(413, {"error": {"message": "模型请求为空或过大。"}})
+                return
+            result = bridge.complete(json.loads(self.rfile.read(length)))
+        except ValueError:
+            self._json(400, {"error": {"message": "模型请求格式或模型名称不符。"}})
+        except CodexError as exc:
+            self._json(exc.status, {"error": {"message": str(exc), "code": "codex_error"}})
+        else:
+            self._json(200, result)
 
     def _assignment_one_specs(self, path: str) -> None:
         from handoff import list_specs, load_spec
@@ -265,7 +315,7 @@ class Handler(BaseHTTPRequestHandler):
             self._assignment_one_specs(url.path)
             return
         if self.command == "GET" and url.path == "/":
-            self._redirect("/assignment-1/")
+            self._redirect("/assignment-2/workbench.html")
             return
         if self.command == "GET" and url.path == "/api/health":
             self._json(200, {"ok": all(w.process.poll() is None for w in self.server.workers.values()),
@@ -328,15 +378,41 @@ class Handler(BaseHTTPRequestHandler):
             connection.close()
 
 
+def serves_run(port: int, run_id: str) -> bool:
+    """Reuse the site only when the requested record is already available."""
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=1.5)
+    try:
+        conn.request("GET", "/assignment-2/api/run/" + run_id)
+        response = conn.getresponse()
+        if response.status != 200 or not response.getheader("Server", "").startswith("FlowPilot/"):
+            return False
+        data = json.loads(response.read())
+        return isinstance(data, dict) and data.get("id") == run_id
+    except (OSError, ValueError, http.client.HTTPException):
+        return False
+    finally:
+        conn.close()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="FlowPilot · 作业一与作业二统一网站")
-    parser.add_argument("--port", type=int, default=8880)
+    parser.add_argument("--port", type=int, default=os.getenv("FLOWPILOT_PORT", "8880"))
     parser.add_argument("--open", action="store_true")
     parser.add_argument("--worker", choices=APPS, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.worker:
         worker(args.worker)
         return 0
+    route = "assignment-2/?view=pipeline" if os.getenv("FLOWPILOT_WEB_DEMO") == "1" else ""
+    run_id = os.getenv("FLOWPILOT_OPEN_RUN", "") if args.open else ""
+    if run_id and all(c.isalnum() or c in "-_" for c in run_id):
+        route = "assignment-2/workbench.html#" + urlencode({"page": "execute", "project": "a2:" + run_id})
+        for port in dict.fromkeys((args.port, 8880)):
+            if serves_run(port, run_id):
+                url = f"http://127.0.0.1:{port}/" + route
+                print(f"已找到本机运行记录，请在浏览器打开 {url}", flush=True)
+                webbrowser.open(url)
+                return 0
     workers = {name: AppWorker(name) for name in APPS}
     server = None
     try:
@@ -348,14 +424,25 @@ def main() -> int:
                 continue
         if server is None:
             raise RuntimeError("No available local port; try --port 9000")
+        settings = model_settings()
+        server.codex = None
+        if settings.get("provider") == "codex":
+            from codex_bridge import CodexBridge
+            server.codex = CodexBridge(server.server_port, settings["model"].strip(), settings["timeout_s"])
+            if server.codex.executable:
+                print(f"在线模型：本机 Codex · {server.codex.model}（使用当前 ChatGPT 账号额度）", flush=True)
+            else:
+                print("未找到 Codex CLI，离线模式仍可用。请安装 Codex 后重启网站。", flush=True)
         for app in workers.values():
-            app.start()
+            app.start(settings, server.codex)
         server.workers = workers
         address = f"http://127.0.0.1:{server.server_port}/"
         print(f"FlowPilot 统一网站已启动：{address}", flush=True)
         print("作业一：需求讨论与规格；作业二：任务编排与执行。按 Ctrl+C 停止。", flush=True)
         if args.open:
-            webbrowser.open(address)
+            if run_id:
+                print(f"本次运行记录 {address + route}", flush=True)
+            webbrowser.open(address + route)
         server.serve_forever()
     except KeyboardInterrupt:
         pass

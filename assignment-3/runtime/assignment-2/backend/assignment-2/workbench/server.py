@@ -307,7 +307,10 @@ def _stages(run: Run, payload: dict) -> dict[str, str]:
     )
     mark("集成", bool(payload["integration"]), False)
     mark("测试", bool(payload["test"]), False)
-    mark("最终成果", bool((run.output_dir / "final-project").exists()) and bool(payload["test"]), False)
+    mark("最终成果", run.status == "done" and payload["test"].get("passed") is True
+         and payload["integration"].get("passed") is True and (run.output_dir / "final-project").is_dir(), False)
+    if payload["test"].get("passed") is False or run.status == "failed":
+        stages["最终成果"] = "failed"
     return stages
 
 
@@ -356,9 +359,9 @@ def _specs() -> list[dict]:
     return items
 
 
-def _validate_plan_payload(spec_path: Path, raw_tasks: list) -> tuple[list[str], dict]:
+def _validate_plan_payload(spec_path: Path, raw_tasks: list, spec_data: dict | None = None) -> tuple[list[str], dict]:
     """人工调整后的任务清单 → 走和 CLI 完全一样的八条校验 + 计划校验。"""
-    spec = _read_json(spec_path)
+    spec = spec_data if isinstance(spec_data, dict) else _read_json(spec_path)
     envelopes: list[TaskEnvelope] = []
     for raw in raw_tasks or []:
         if not isinstance(raw, dict) or not str(raw.get("task_id") or "").strip():
@@ -460,6 +463,10 @@ def _external_snapshot(relative: str) -> dict:
         }
         stage_names = list(stages)
 
+    if test.get("passed") is False or integration.get("passed") is False:
+        stages["最终成果"] = "failed"
+    elif not (test.get("passed") and integration.get("passed") and (folder / "final-project").is_dir()):
+        stages["最终成果"] = "pending"
     finished = all(value == "done" for value in stages.values()) if stages else False
     final_dir = folder / "final-project"
     final_files = sorted(
@@ -636,11 +643,18 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/plan/validate":
             data = self._body()
             spec = str(data.get("spec") or "").strip()
+            spec_json = data.get("spec_json")
             spec_path = (ROOT / spec).resolve() if spec else None
-            if not spec_path or not spec_path.exists():
+            if not spec_json and (not spec_path or not spec_path.exists()):
                 self._json({"ok": False, "errors": [f"规格文件不存在：{spec}"], "plan": {}}, 400)
                 return
-            errors, plan = _validate_plan_payload(spec_path, data.get("tasks") or [])
+            if isinstance(spec_json, str):
+                try:
+                    spec_json = json.loads(spec_json)
+                except json.JSONDecodeError as exc:
+                    self._json({"ok": False, "errors": [f"自定义规格不是合法 JSON：{exc}"], "plan": {}}, 400)
+                    return
+            errors, plan = _validate_plan_payload(spec_path, data.get("tasks") or [], spec_json)
             self._json({"ok": not errors, "errors": errors, "plan": plan}, 200 if not errors else 422)
             return
         if url.path == "/api/run":

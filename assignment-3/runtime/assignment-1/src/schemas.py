@@ -170,6 +170,7 @@ def normalize_task(raw: Any, index: int) -> Dict[str, Any]:
         "name": name,
         "depends_on": [d for d in deps if d and d != tid],
         "description": _as_text(raw.get("description") or raw.get("detail") or ""),
+        "implementation_steps": _as_list(raw.get("implementation_steps")),
         "module": _as_text(raw.get("module") or ""),
         "kind": _as_text(raw.get("kind") or "code"),
         "requirement_refs": [r for r in _as_list(raw.get("requirement_refs") or raw.get("refs"))],

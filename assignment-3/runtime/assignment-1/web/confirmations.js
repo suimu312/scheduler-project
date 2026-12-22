@@ -159,7 +159,9 @@
   }
   function update(snapshot) {
     view.snapshot = snapshot || {};
-    const run = snapshot?.running ? '' : runId(snapshot);
+    const docs = snapshot?.artifacts?.json;
+    const ready = docs?.['requirement-spec.json'] && docs?.['design-spec.json'];
+    const run = !snapshot?.running && ready ? runId(snapshot) : '';
     const human = snapshot?.summary?.human_confirmation;
     const key = run+'|'+String(human?.revision_id || human?.version || snapshot?.summary?.finished || '');
     updateRevision();

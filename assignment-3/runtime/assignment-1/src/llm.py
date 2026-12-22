@@ -203,6 +203,13 @@ class LlmClient:
             self.seconds += time.time() - started
             self.last_error = f"HTTP {exc.code}: {detail}"
             self._notify(tag, False, f"HTTP {exc.code}")
+            # The local Codex adapter returns a user-facing diagnosis, without credentials.
+            try:
+                error = json.loads(detail).get("error")
+            except (ValueError, AttributeError):
+                error = None
+            if isinstance(error, dict) and error.get("code") == "codex_error" and error.get("message"):
+                raise LlmError(f"Codex HTTP {exc.code}（{tag or 'chat'}）。{error['message']}") from exc
             raise LlmError(
                 f"模型接口返回 HTTP {exc.code}（{tag or 'chat'}）。\n"
                 f"常见原因：key 无效 / 模型名不存在 / 该模型未开通 / 余额不足。\n详情：{detail}"

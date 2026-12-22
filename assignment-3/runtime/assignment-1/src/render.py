@@ -175,6 +175,8 @@ def render_design(spec: Optional[Dict[str, Any]],
         lines.append(f"### {_text(t.get('task_id', ''))} {_text(t.get('name', ''))}")
         lines.append("")
         lines.append(f"- 做法：{_text(t.get('description', ''))}")
+        for i, step in enumerate(_list(t.get("implementation_steps", [])), 1):
+            lines.append(f"  {i}. {_text(step)}")
         lines.append(f"- 验证：`{_text(t.get('verification', ''))}`")
         for acc in _list(t.get("acceptance", [])):
             lines.append(f"- 验收：{_text(acc)}")

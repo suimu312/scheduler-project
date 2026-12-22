@@ -10,6 +10,8 @@ from _support import make_solution  # noqa: F401
 
 import config as config_mod
 import design
+import render
+import schemas
 
 
 def cfg_with(**overrides):
@@ -150,6 +152,14 @@ class GraphTest(unittest.TestCase):
 
 
 class ContractTest(unittest.TestCase):
+    def test_construction_steps_in_full_design_only(self):
+        steps = ["建立页面结构", "绑定添加操作，刷新列表"]
+        spec = schemas.normalize_design(make_design([dict(task("T1"), implementation_steps=steps)]),
+                                        make_requirement(1))
+        self.assertEqual(spec["tasks"][0]["implementation_steps"], steps)
+        self.assertIn("2. 绑定添加操作，刷新列表", render.render_design(spec))
+        self.assertNotIn("implementation_steps", design.to_contract(spec)["tasks"][0])
+
     def test_contract_keeps_only_agreed_fields(self):
         spec = make_design([task("T1", refs=("R1",)), task("T2", deps=("T1",), kind="test")])
         spec["requirements"] = ["R1 WHEN x, THE SYSTEM SHALL y"]

@@ -29,9 +29,13 @@ def safe_file(root: pathlib.Path, directory: pathlib.Path, name: str):
     if name not in runner.ARTIFACTS or not _inside(directory, root):
         return None
     path = directory / name
-    if not _inside(path, directory) or not path.is_file():
+    try:
+        if _inside(path, directory) and path.is_file():
+            return path
+    except OSError:
+        # A protected history folder must not hide the other saved projects.
         return None
-    return path
+    return None
 
 
 def run_id(root: pathlib.Path, directory: pathlib.Path) -> str:

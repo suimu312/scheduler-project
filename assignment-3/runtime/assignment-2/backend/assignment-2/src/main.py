@@ -401,6 +401,15 @@ def _execute_and_deliver(
     ) else 0
     round_number = 0
     progress_path = output_dir / "automatic-repair.json"
+
+    def pause_before_next_step(state):
+        if state.get("status") != "paused" and not _read_object(output_dir / "control.json").get("pause"):
+            return False
+        state["status"] = "paused"
+        _save_state(output_dir / "run-state.json", state)
+        print("[5/6] 已暂停，修改产物后可继续运行。")
+        return True
+
     while True:
         results = run_plan(
             plan, executor, workspace, output_dir, event_log, mode=exec_mode, gate=gate,
@@ -412,10 +421,7 @@ def _execute_and_deliver(
         status = state.get("status", "unknown")
         task_results = {path.stem: _read_object(path) for path in (output_dir / "task-results").glob("*.json")}
         control = _read_object(output_dir / "control.json")
-        if status == "paused" or control.get("pause"):
-            state["status"] = "paused"
-            _save_state(output_dir / "run-state.json", state)
-            print("[5/6] 已暂停，未启动后续任务或自动修复。")
+        if pause_before_next_step(state):
             return 5
         if status in {"failed", "blocked"}:
             request = _failed_task_rework(plan, state, task_results) if status == "failed" else None
@@ -423,6 +429,8 @@ def _execute_and_deliver(
         else:
             integration = integrate(results, workspace, output_dir)
             event_log.emit("integrate", "integrator", "集成产出", integration["summary"], mode=exec_mode)
+            if pause_before_next_step(state):
+                return 5
             test_report = test_project(output_dir / "final-project", output_dir)
             if not integration.get("passed", True):
                 test_report.setdefault("checks", []).append({"name": "integration", "passed": False,
@@ -431,6 +439,8 @@ def _execute_and_deliver(
                 (output_dir / "test-report.json").write_text(
                     json.dumps(test_report, ensure_ascii=False, indent=2), encoding="utf-8")
             event_log.emit("test", "tester", "自动化测试与复验", test_report["summary"], mode=exec_mode)
+            if pause_before_next_step(state):
+                return 5
             if test_report.get("passed"):
                 if progress_path.exists():
                     progress = _read_object(progress_path)

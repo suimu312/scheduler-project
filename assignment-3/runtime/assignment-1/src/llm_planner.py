@@ -204,7 +204,8 @@ class LlmPlanner:
                      findings: Optional[Sequence[Dict[str, Any]]] = None,
                      previous: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         req_lines = "\n".join(
-            f"{r['id']} [{r['priority']}] {r['ears']}" for r in requirement.get("requirements", [])
+            f"{r['id']} [{r['priority']}] {r['ears']}\n  验收场景：" + "；".join(r.get("acceptance", []))
+            for r in requirement.get("requirements", [])
         )
         fix_part = ""
         if findings:
@@ -233,11 +234,16 @@ class LlmPlanner:
               "7. 不要为约束单独立任务，也不要发明需求之外的功能（安全加固、操作日志、二次确认、备份、大屏之类）；"
               "每个任务都要挂至少一条 requirement_refs，唯一例外是「其它任务都依赖它」的基础设施任务"
               "（如存储层）和测试/交付任务；\n"
-              "8. 粒度：一个任务由单个智能体一次交付，别把整个系统塞进一个任务。\n\n"
+              "8. 粒度：一个任务由单个智能体一次交付，别把整个系统塞进一个任务。\n"
+              "9. implementation_steps 写出按顺序可执行的施工步骤，每步描述具体动作和可检查的结果。"
+              "开发任务交代上游输入、处理规则、状态变化、已约定的边界和下游使用方式；"
+              "测试任务列出测试数据、操作顺序和对应的预期值；文档任务列出要交付的内容与核对方法。"
+              "依据需求中的实际场景展开，不重复任务摘要，不擅自决定待确认事项，不把计划写成已执行的结果。\n\n"
             "【输出 JSON】\n"
             '{"spec_id": "SPEC-001", "title": "...", "goal": "...",\n'
             ' "tasks": [{"task_id": "T1", "name": "...", "module": "store|borrow|query|approve|notify|report|test|docs",\n'
             '   "kind": "code|test|docs", "depends_on": [], "description": "做什么、做到什么程度",\n'
+            '   "implementation_steps": ["准备工作与输入", "具体实施动作与结果", "产出与衔接"],\n'
             '   "requirement_refs": ["R1"], "acceptance": ["GIVEN ... WHEN ... THEN ..."],\n'
             '   "verification": "跑什么命令判定通过", "effort": "S|M|L"}],\n'
             ' "acceptance": ["整体验收条目"], "milestones": ["M1 ...", "M2 ..."]}'
