@@ -21,15 +21,15 @@
         "一致性": 9.0,
         "风险控制": 7.0
       },
-      "summary": "总体上该设计规格是完整的且具有良好的可执行性和一致性，但在数据保护及部分任务细节描述方面有待加强。",
+      "summary": "设计规格总体完整，但部分任务描述不够具体，存在依赖循环和潜在的需求变更风险。",
       "blockers": [],
       "majors": [
         {
           "code": "J-MAJOR",
           "severity": "major",
-          "target": "T3",
-          "message": "数据存储层设计与实现任务中未明确指出如何处理数据备份与恢复的具体机制。",
-          "fix": "在任务描述中增加关于数据备份和恢复的设计细节，确保系统具备基本的数据保护能力。",
+          "target": "T5",
+          "message": "任务 T5 的描述中没有提及报表生成的格式和内容要求，这可能导致后期需求变更。",
+          "fix": "在任务 T5 中详细说明报表的格式和内容要求，如：报表应包含设备名称、使用次数、借用时间等信息，并支持导出为 Excel 或 PDF 格式。",
           "blocking_reason": "other"
         }
       ],
@@ -37,10 +37,18 @@
         {
           "code": "J-MINOR",
           "severity": "minor",
+          "target": "T3",
+          "message": "任务 T3 描述中未提及超期提醒的具体内容，如提醒方式（邮件、短信等）和触发条件（精确到小时或天）。",
+          "fix": "明确任务 T3 的超期提醒方式以及触发条件，如：实现设备借用超期自动发送提醒给借用人功能，提醒内容包括超期时长和联系方式，触发条件为借用时间与当前时间差达到设定的超期阈值。",
+          "blocking_reason": "uncovered_requirement"
+        },
+        {
+          "code": "J-MINOR",
+          "severity": "minor",
           "target": "T1",
-          "message": "用户界面模块开发任务的验收标准较为简略，仅针对借用申请功能进行了描述，建议补充查询状态、审批流程等功能的验收标准。",
-          "fix": "完善T1任务的验收标准，覆盖所有相关的前端功能点。",
-          "blocking_reason": "other"
+          "message": "任务 T2 和 T3 明确依赖于任务 T1，但任务 T1 的描述中没有提及如何获取设备状态信息，这可能造成依赖循环。",
+          "fix": "在任务 T1 中增加获取设备状态信息的详细描述，如：实现用户设备借用登记功能时，系统应同时获取设备状态信息，并将其存储在数据库中。",
+          "blocking_reason": "dependency_cycle"
         }
       ],
       "passed": true
@@ -51,12 +59,11 @@
   "coverage": [
     {
       "requirement": "R1",
-      "title": "借用登记",
+      "title": "设备借用登记",
       "tasks": [
         "T1",
-        "T2",
-        "T3",
-        "T7"
+        "T9",
+        "T10"
       ],
       "covered": true
     },
@@ -64,10 +71,9 @@
       "requirement": "R2",
       "title": "设备状态查询",
       "tasks": [
-        "T1",
         "T2",
-        "T3",
-        "T7"
+        "T9",
+        "T10"
       ],
       "covered": true
     },
@@ -75,34 +81,59 @@
       "requirement": "R3",
       "title": "超期提醒",
       "tasks": [
-        "T2",
         "T3",
-        "T6",
-        "T7"
+        "T9",
+        "T10"
       ],
       "covered": true
     },
     {
       "requirement": "R4",
-      "title": "审批流程",
+      "title": "贵重设备审批",
       "tasks": [
-        "T1",
-        "T2",
-        "T3",
         "T4",
-        "T7"
+        "T9",
+        "T10"
       ],
       "covered": true
     },
     {
       "requirement": "R5",
-      "title": "使用统计报表",
+      "title": "报表生成",
       "tasks": [
-        "T1",
-        "T2",
-        "T3",
         "T5",
-        "T7"
+        "T9",
+        "T10"
+      ],
+      "covered": true
+    },
+    {
+      "requirement": "R6",
+      "title": "手机端应用",
+      "tasks": [
+        "T6",
+        "T9",
+        "T10"
+      ],
+      "covered": true
+    },
+    {
+      "requirement": "R7",
+      "title": "系统兼容性",
+      "tasks": [
+        "T7",
+        "T9",
+        "T10"
+      ],
+      "covered": true
+    },
+    {
+      "requirement": "R8",
+      "title": "固定前端样式",
+      "tasks": [
+        "T8",
+        "T9",
+        "T10"
       ],
       "covered": true
     }
