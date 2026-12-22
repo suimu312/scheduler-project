@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>小组作业管理 · 交互预览</title>
+<style>
+*{box-sizing:border-box}
+:root{font:14px/1.55 "Microsoft YaHei UI","PingFang SC",sans-serif;color:#1e304d;background:#f5f7fc;--blue:#435ce2;--line:#e6eaf4;--dim:#687894}
+body{margin:0;min-width:840px}
+main{margin:auto;padding:26px clamp(22px,3vw,56px);max-width:1450px}
+header,nav,.inline,footer,.stats,article{display:flex;align-items:center;gap:14px}
+h1,h2,p{margin:0}h1{font-size:23px;letter-spacing:-.5px}h2{font-size:18px}
+header p,small,footer,.note{color:var(--dim);font-size:12px}
+button,input,select,textarea{font:inherit;color:inherit}button,select{cursor:pointer}
+input,select,textarea,button{border-radius:8px;border:1px solid #dbe2f1;background:white;padding:8px 12px;outline-color:var(--blue)}
+button{white-space:nowrap}button:hover{background:#eef2ff;color:var(--blue)}
+.primary{background:var(--blue);color:white;border-color:transparent;font-weight:600;padding:9px 18px}
+.primary:hover{background:#344ecf;color:white}
+.push{margin-left:auto}.stats{margin:20px 0;align-items:stretch}
+article,section,dialog{background:white;border:1px solid var(--line);border-radius:15px;box-shadow:0 3px 9px #27417904}
+article{padding:17px 23px;flex:1;gap:20px}
+article:first-child{flex:1.5;background:linear-gradient(115deg,#4259ce,#657af2);color:white;border-color:transparent}
+article:first-child small{color:#f0f3ff}
+article b{font-size:26px;font-variant-numeric:tabular-nums;line-height:1.3;display:block}
+#ring{display:grid;place-items:center;width:68px;height:68px;border-radius:50%;background:conic-gradient(#9df4dc var(--percent),#ffffff36 0);flex:none}
+#ring strong{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#4a60d5}
+article select{font-size:12px;padding:5px 8px;color:#455675}
+article .mark{font-size:24px;display:grid;place-items:center;background:#fff1dc;color:#b9640e;width:41px;height:41px;border-radius:12px}
+nav{padding:16px 20px;gap:6px}
+nav input{width:200px;padding:6px 10px;font-size:13px}
+nav button,.link{border:0;color:#5c6e8a;font-size:13px;padding:6px 11px}
+nav button[aria-pressed=true]{color:var(--blue);background:#ebefff;font-weight:600}
+.link{color:var(--blue)}
+.row{display:grid;align-items:center;gap:12px;grid-template-columns:minmax(245px,2fr) minmax(118px,1fr) 143px 84px 62px;padding:13px 22px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.row.head{color:var(--dim);font-size:12px;background:#fafbfe;padding-block:9px}
+.row:not(.head):hover{background:#fcfdff}
+.title{display:flex;align-items:center;gap:12px;min-width:0}
+.title input{width:17px;height:17px;margin:0;accent-color:#269b84;cursor:pointer;flex:none}
+.title div{min-width:0}
+.title small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;margin-top:2px}
+.title strong{font-weight:550}
+.done strong{color:#749187;text-decoration:line-through}
+.owner,.pill{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;color:#536998;background:#edf2ff}
+.owner{margin:2px}.muted{color:#8693aa;font-size:13px}
+.high,.late{color:#c34f44;background:#fff0ef}.mid,.soon{color:#b77014;background:#fff4df}.low{color:#167e67;background:#e5f7f0}
+.due{font-size:13px}.due span{display:block;width:fit-content;font-size:11px}
+#empty{padding:32px;text-align:center;color:var(--dim)}
+footer{padding:14px 2px;justify-content:space-between}
+dialog{padding:24px;width:470px;color:inherit;box-shadow:0 20px 60px #25325a26}
+dialog::backdrop{background:#19275355;backdrop-filter:blur(2px)}
+form label{display:block;margin-top:15px;font-size:13px;color:#445679}
+form :is(input,textarea,select){display:block;width:100%;margin-top:5px}
+form .inline label{flex:1}
+textarea{resize:vertical}
+form .actions{margin-top:25px}
+#remove{color:#bc4140;border:0}
+[hidden]{display:none!important}
+</style></head>
+<body>
+<main>
+<header>
+  <div><h1>小组作业管理</h1><p id="origin">交互预览 · 任务保存在当前浏览器</p></div>
+  <small id="saved" class="push" role="status"></small>
+  <button class="primary" id="add">＋ 新建任务</button>
+</header>
+<div class="stats">
+  <article><div id="ring"><strong id="rate"></strong></div><div>小组进度<b id="done"></b><small>共同负责的任务只计一次</small></div></article>
+  <article><div>临近截止<b id="due"></b><small id="late"></small></div><select class="push" id="hours" aria-label="提前提醒时间"><option value="1">提前 1 小时</option><option value="24">提前 24 小时</option><option value="48">提前 48 小时</option><option value="72">提前 3 天</option></select></article>
+  <article><div>参与成员<b id="people"></b><small id="unassigned"></small></div></article>
+</div>
+<section>
+  <nav><button data-tab="all" aria-pressed="true">全部任务</button><button data-tab="active">未完成</button><button data-tab="done">已完成</button><button data-tab="due">截止提醒</button>
+  <input class="push" type="search" id="find" placeholder="搜索任务或负责人" aria-label="搜索任务或负责人"></nav>
+  <div class="row head"><span>任务内容</span><span>负责人</span><span>截止时间</span><span>重要程度</span><span>操作</span></div>
+  <div id="list"></div><div id="empty" hidden>没有符合条件的任务</div>
+</section>
+<footer><span>时间按本机时区显示。提醒只在页面内展示。</span><span>预览中的修改只保存在本机浏览器，不影响运行记录。</span></footer>
+</main>
+<dialog id="dialog">
+  <form id="form">
+    <h2 id="heading"></h2>
+    <label>任务名称<input required maxlength="120" name="title" placeholder="例如，整理实验报告"></label>
+    <label>任务说明<textarea name="notes" rows="3" maxlength="1600"></textarea></label>
+    <label>负责人<input name="members" placeholder="用顿号或逗号分隔多人" maxlength="200"></label>
+    <div class="inline">
+      <label>截止时间<input type="datetime-local" name="due"></label>
+      <label>重要程度<select name="priority"><option value="">未设置</option><option value="high">高</option><option value="mid">中</option><option value="low">低</option></select></label>
+    </div>
+    <div class="inline actions"><button type="button" id="remove">删除任务</button><button class="push" type="button" id="cancel">取消</button><button class="primary">保存任务</button></div>
+  </form>
+</dialog>
+<script>
+
+'use strict';
+const $=id=>document.getElementById(id);
+const run=new URLSearchParams(location.search).get('run')||'';
+const key='flowpilot:group-preview:v1:'+(run||'local');
+const escapeText=value=>String(value??'').replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+const priorities={high:'高',mid:'中',low:'低'};
+let data={items:[],hours:24,imported:0},filter='all',editing=-1;
+function reminder(item){
+  if(item.done||!item.due)return '';
+  const left=new Date(item.due).getTime()-Date.now();
+  return left<0?'late':left<=data.hours*3600000?'soon':'';
+}
+function render(){
+  const all=data.items,done=all.filter(t=>t.done).length;
+  const rate=all.length?Math.round(done*100/all.length):0;
+  $('origin').textContent=data.imported?`交互预览 · 初始 ${data.imported} 项来自需求规格，完成状态由你勾选`:'交互预览 · 任务保存在当前浏览器';
+  $('rate').textContent=rate+'%';
+  $('ring').style.setProperty('--percent',rate+'%');
+  $('done').textContent=`${done} / ${all.length} 项已完成`;
+  $('hours').value=String(data.hours);
+  $('due').textContent=all.filter(t=>reminder(t)==='soon').length+' 项';
+  $('late').textContent=`另有 ${all.filter(t=>reminder(t)==='late').length} 项已逾期`;
+  $('people').textContent=new Set(all.flatMap(t=>t.members)).size+' 人';
+  $('unassigned').textContent=`${all.filter(t=>!t.done&&!t.members.length).length} 项未完成任务待分配`;
+  const keyword=$('find').value.toLowerCase().trim();
+  const rows=all.map((item,index)=>{
+    const flag=reminder(item);
+    if(filter==='active'&&item.done||filter==='done'&&!item.done||filter==='due'&&!flag)return '';
+    if(![item.title,item.notes,...item.members].join(' ').toLowerCase().includes(keyword))return '';
+    const tag=Object.hasOwn(priorities,item.priority)?`<span class="pill ${item.priority}">${priorities[item.priority]}</span>`:'<span class="muted">未设置</span>';
+    return `<div class="row ${item.done?'done':''}">
+      <div class="title"><input type="checkbox" aria-label="标记完成 ${escapeText(item.title)}" data-done="${index}" ${item.done?'checked':''}>
+      <div><strong>${escapeText(item.title)}</strong><small title="${escapeText(item.notes)}">${escapeText(item.notes)}</small></div></div>
+      <div>${item.members.map(name=>`<span class="owner">${escapeText(name)}</span>`).join('')||'<span class="muted">待分配</span>'}</div>
+      <div class="due">${item.due?escapeText(item.due.replace('T',' ')):'<span class="muted">未设置</span>'}
+        ${flag?`<span class="pill ${flag}">${flag==='late'?'已逾期':'即将截止'}</span>`:''}</div>
+      <div>${tag}</div><button class="link" data-edit="${index}">修改</button></div>`;
+  }).join('');
+  $('list').innerHTML=rows;
+  $('empty').hidden=!!rows;
+  $('empty').textContent=all.length?'没有符合条件的任务':'还没有任务，点击右上方「新建任务」开始分工。';
+}
+function save(){
+  try{
+    localStorage.setItem(key,JSON.stringify(data));
+    $('saved').textContent='已保存到本机';
+  }catch{$('saved').textContent='浏览器未能保存，当前修改仅在本页有效'}
+  render();
+}
+function openEditor(index){
+  editing=index;
+  const item=data.items[index],form=$('form');
+  form.reset();
+  $('heading').textContent=item?'修改任务':'新建任务';
+  $('remove').hidden=!item;
+  if(item)for(const field of ['title','notes','due','priority','members']){
+    form.elements[field].value=field==='members'?item.members.join('、'):item[field];
+  }
+  form.elements.title.setCustomValidity('');
+  $('dialog').showModal();
+}
+function switchTab(value){
+  filter=value;
+  for(const button of document.querySelectorAll('[data-tab]'))button.setAttribute('aria-pressed',String(button.dataset.tab===value));
+  render();
+}
+async function start(){
+  $('add').disabled=true;
+  let saved;
+  try{saved=JSON.parse(localStorage.getItem(key))}catch{}
+  if(Array.isArray(saved?.items))data=saved;
+  else if(location.protocol!=='file:'&&/^[\w-]+$/.test(run)){
+    try{
+      const response=await fetch('api/run/'+encodeURIComponent(run));
+      if(!response.ok)throw Error();
+      const spec=(await response.json()).spec_data;
+      data.items=(spec?.tasks||[]).filter(t=>t?.name).map(t=>({
+        title:t.name,notes:t.description||'',members:[],priority:'',due:'',done:false
+      }));
+      data.imported=data.items.length;
+    }catch{$('saved').textContent='无法加载原规格，可手动添加任务'}
+  }
+  $('add').disabled=false;
+  render();
+}
+$('add').onclick=()=>openEditor(-1);
+$('cancel').onclick=()=>$('dialog').close();
+$('remove').onclick=()=>{
+  if(editing>=0&&confirm('删除这条预览任务？')){
+    data.items.splice(editing,1);$('dialog').close();save();
+  }
+};
+$('form').elements.title.oninput=e=>e.target.setCustomValidity('');
+$('form').onsubmit=event=>{
+  event.preventDefault();
+  const form=event.target,values=Object.fromEntries(new FormData(form));
+  values.title=values.title.trim();
+  if(!values.title){form.elements.title.setCustomValidity('请填写任务名称');form.reportValidity();return}
+  values.members=[...new Set(values.members.split(/[,，、;；\n]/).map(x=>x.trim()).filter(Boolean))];
+  if(editing<0){
+    data.items.unshift({...values,done:false});
+    $('find').value='';switchTab('all');
+  }else Object.assign(data.items[editing],values);
+  $('dialog').close();save();
+};
+$('hours').onchange=e=>{data.hours=Number(e.target.value);save()};
+$('list').onchange=e=>{if(e.target.matches('[data-done]')){data.items[Number(e.target.dataset.done)].done=e.target.checked;save()}};
+$('list').onclick=e=>{if(e.target.matches('[data-edit]'))openEditor(Number(e.target.dataset.edit))};
+$('find').oninput=render;
+for(const button of document.querySelectorAll('[data-tab]'))button.onclick=()=>switchTab(button.dataset.tab);
+window.addEventListener('storage',e=>{if(e.key===key&&!$('dialog').open)start()});
+setInterval(render,30000);
+start();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+/* Loaded only by the integrated workbench. Standalone pages keep their navigation. */
+body>.sidebar,.app-shell>.topbar,.mobile-spec,.mobile-history,#btn-new,#return-current,#importA1,#importSpec,#historyBtn,.vr-source {display:none!important}
+body .app-shell {margin-left:0}
+body main {max-width:1750px;padding:24px 28px 34px}
+body main .page-heading h1 {font-size:22px}
+body .page-heading {margin-bottom:18px}
+body.desk-docs :is(#input-panel,#pipeline,#dashboard,.process-panel,#btn-run,#btn-sample,.mode-label) {display:none!important}
+body.desk-docs .details-workspace {margin-top:20px}
+body.desk-docs .page-heading h1 {font-size:0}
+body.desk-docs .page-heading h1:after {content:'规格文档';font-size:22px}
+body.desk-delivery main> :not(.workspace),body.desk-delivery .workspace-head {display:none!important}
+
+body.desk-delivery:has(.desk-product) :is(main,.workspace,#deliveryView){margin:0;padding:0;border:0;border-radius:0;box-shadow:none;max-width:none;min-height:0;height:auto}
+.desk-product{background:white;display:flex;flex-direction:column;height:100dvh}
+.desk-product header{display:flex;align-items:center;gap:15px;padding:10px 22px;border-bottom:1px solid #e3e8f5;flex-wrap:wrap;font-size:13px}
+.desk-product header a{color:#435dd1;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.desk-product header a:hover{text-decoration:underline}
+.desk-product header span{margin-right:auto}
+.desk-product iframe{display:block;width:100%;border:0;flex:1;min-height:0}

@@ -5,3 +5,7 @@ __pycache__/
 runs/
 outputs/
 *.log
+
+# The workbench serves these checked-in frontend assets directly.
+!runtime/assignment-2/dist/
+!runtime/assignment-2/dist/**
