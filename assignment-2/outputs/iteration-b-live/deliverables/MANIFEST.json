@@ -1,0 +1,22 @@
+{
+  "generated_at": "2026-12-12T18:42:53+08:00",
+  "source": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\iteration-b-live\\final-project",
+  "file_count": 3,
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 2116,
+      "sha256": "31fd828a5f12381890f908eeea616c10ce2e07796a4fb103d78631f34cdfe222"
+    },
+    {
+      "path": "test_wordcount.py",
+      "bytes": 2084,
+      "sha256": "b3c087ac5971a0899c2de9e40f285a84f642694d21b522b33f0194e395c70ae0"
+    },
+    {
+      "path": "wordcount.py",
+      "bytes": 1853,
+      "sha256": "ffcf5dcc2f9f3b64cf6f1103474f230c9698a281b53798725ede44f02ba0a46b"
+    }
+  ]
+}

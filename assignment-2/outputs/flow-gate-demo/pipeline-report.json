@@ -1,0 +1,148 @@
+{
+  "generated_at": "2026-12-08T19:32:25+08:00",
+  "stage_count": 8,
+  "passed": true,
+  "stages": [
+    {
+      "index": 1,
+      "key": "intake",
+      "name": "规格读入与校验",
+      "side": "A",
+      "status": "done",
+      "started_at": "2026-12-08T19:32:24+08:00",
+      "finished_at": "2026-12-08T19:32:24+08:00",
+      "duration_s": 0.0,
+      "summary": "读入规格 A2-FLOW-TODO，需求 6 条",
+      "artifacts": [
+        "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\samples\\design-specs\\todo-cli-full.json"
+      ],
+      "decision": "approve",
+      "attempts": 1,
+      "mode": "offline"
+    },
+    {
+      "index": 2,
+      "key": "review",
+      "name": "规格评审",
+      "side": "A",
+      "status": "done",
+      "started_at": "2026-12-08T19:32:24+08:00",
+      "finished_at": "2026-12-08T19:32:25+08:00",
+      "duration_s": 0.001,
+      "summary": "go：规格完整，可进入任务拆解",
+      "artifacts": [
+        "review-report.json"
+      ],
+      "decision": "approve",
+      "attempts": 1,
+      "mode": "offline"
+    },
+    {
+      "index": 3,
+      "key": "decompose",
+      "name": "任务分解",
+      "side": "A",
+      "status": "done",
+      "started_at": "2026-12-08T19:32:25+08:00",
+      "finished_at": "2026-12-08T19:32:25+08:00",
+      "duration_s": 0.0,
+      "summary": "拆出 6 个任务 → A1:analyst, A2:architect, A3:coder, A4:test-engineer, A5:reviewer, A6:delivery",
+      "artifacts": [
+        "orchestration-plan.json（S4 生成）"
+      ],
+      "decision": "approve",
+      "attempts": 1,
+      "mode": "offline"
+    },
+    {
+      "index": 4,
+      "key": "orchestrate",
+      "name": "编排计划（DAG/波次/关键路径）",
+      "side": "A",
+      "status": "done",
+      "started_at": "2026-12-08T19:32:25+08:00",
+      "finished_at": "2026-12-08T19:32:25+08:00",
+      "duration_s": 0.002,
+      "summary": "6 任务 / 5 波次 / 关键路径 A1→A2→A3→A4→A6",
+      "artifacts": [
+        "orchestration-plan.json"
+      ],
+      "decision": "approve",
+      "attempts": 1,
+      "mode": "offline"
+    },
+    {
+      "index": 5,
+      "key": "execute",
+      "name": "多智能体分工执行",
+      "side": "B",
+      "status": "done",
+      "started_at": "2026-12-08T19:32:25+08:00",
+      "finished_at": "2026-12-08T19:32:25+08:00",
+      "duration_s": 0.019,
+      "summary": "6 个智能体任务执行完成：A1:需求分析智能体(analyst) 完成  | A2:架构设计智能体(architect) 完 | A3:编码智能体(coder) / coder | A4:测试工程智能体(test-enginee",
+      "artifacts": [
+        "task-results/",
+        "workspace/"
+      ],
+      "decision": "retry",
+      "attempts": 2,
+      "mode": "offline"
+    },
+    {
+      "index": 6,
+      "key": "test",
+      "name": "自动化测试（独立阶段）",
+      "side": "B",
+      "status": "done",
+      "started_at": "2026-12-08T19:32:25+08:00",
+      "finished_at": "2026-12-08T19:32:25+08:00",
+      "duration_s": 0.501,
+      "summary": "3 项检查全部通过",
+      "artifacts": [
+        "test-report.json"
+      ],
+      "decision": "approve",
+      "attempts": 1,
+      "mode": "offline"
+    },
+    {
+      "index": 7,
+      "key": "integrate",
+      "name": "集成各智能体产出（独立阶段）",
+      "side": "B",
+      "status": "done",
+      "started_at": "2026-12-08T19:32:25+08:00",
+      "finished_at": "2026-12-08T19:32:25+08:00",
+      "duration_s": 0.023,
+      "summary": "集成 6 个文件，缺失 0，冲突 0",
+      "artifacts": [
+        "integration-report.json",
+        "final-project/"
+      ],
+      "decision": "approve",
+      "attempts": 1,
+      "mode": "offline"
+    },
+    {
+      "index": 8,
+      "key": "output",
+      "name": "成果封存与复验（独立阶段）",
+      "side": "B",
+      "status": "done",
+      "started_at": "2026-12-08T19:32:25+08:00",
+      "finished_at": "2026-12-08T19:32:25+08:00",
+      "duration_s": 0.355,
+      "summary": "封存 6 个文件，干净环境复验通过",
+      "artifacts": [
+        "deliverables/",
+        "deliverables/MANIFEST.json",
+        "delivery-report.json"
+      ],
+      "decision": "approve",
+      "attempts": 1,
+      "mode": "offline"
+    }
+  ],
+  "summary": "8 个独立阶段，1 个人工干预"
+}

@@ -1,0 +1,47 @@
+{
+  "generated_at": "2026-12-16T23:57:35+08:00",
+  "source": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\web-glass-reading\\final-project",
+  "file_count": 8,
+  "files": [
+    {
+      "path": "analysis.md",
+      "bytes": 273,
+      "sha256": "07971a5e45afbe8e0e4003a9ada71fc6f894cb4b17cd1017ff0ccbe202852fdd"
+    },
+    {
+      "path": "app.js",
+      "bytes": 15024,
+      "sha256": "2f040a277f7afd9e346a138617d7ff1124dd5172d256716c676ed5fee9675afd"
+    },
+    {
+      "path": "architecture.md",
+      "bytes": 247,
+      "sha256": "854f60478299109828efbb021457e493032cebc03a690ca2d5afd7c31b6f13ea"
+    },
+    {
+      "path": "DELIVERY.md",
+      "bytes": 233,
+      "sha256": "6014f2a8e62f660763e26a4f4097b89512ff0ab8e358686ca3fa67ef0b2b0024"
+    },
+    {
+      "path": "index.html",
+      "bytes": 8971,
+      "sha256": "e99ee0814e27af97120d4674315facf46f3ab63fe2b6c8c6d3560da45324aaa9"
+    },
+    {
+      "path": "README.md",
+      "bytes": 275,
+      "sha256": "ccdb61a74c538fa2876b1abb4c332bfb03d6f6c081fb5a791fc2f5d55967380e"
+    },
+    {
+      "path": "styles.css",
+      "bytes": 19480,
+      "sha256": "b93f4a049077c6deec81428abb182a974a1ed329b7e386d4b7117678ea11b67b"
+    },
+    {
+      "path": "test_web.py",
+      "bytes": 2998,
+      "sha256": "81381c3641e68adaa33dd1208bba7ae889af52cfc803dc1d5d5f84144b4e8be8"
+    }
+  ]
+}

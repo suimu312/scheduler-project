@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Softnote · 柔软清单</title>
+<style>
+  :root{
+    --ink:#5b4a5e; --ink-soft:#9a889e; --pink:#e5a8bc; --pink-soft:#f7dfe7;
+    --paper:rgba(255,255,255,.66); --line:rgba(255,255,255,.85);
+    --serif:Georgia,"Songti SC","Noto Serif CJK SC",serif;
+    --sans:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--sans);color:var(--ink);min-height:100vh;
+    background:
+      radial-gradient(900px 620px at 18% 8%, rgba(255,255,255,.95), transparent 58%),
+      radial-gradient(800px 560px at 88% 22%, rgba(249,220,230,.9), transparent 60%),
+      radial-gradient(900px 700px at 52% 108%, rgba(226,214,240,.8), transparent 60%),
+      linear-gradient(155deg,#fbeef2 0%,#f7e6ee 45%,#eee7f6 100%);
+    background-attachment:fixed}
+  svg.sprite{position:absolute;width:0;height:0;overflow:hidden}
+  .ico{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.15em}
+
+  .app{max-width:1180px;margin:0 auto;padding:26px 24px 60px;display:grid;grid-template-columns:74px minmax(0,1fr) 300px;gap:22px;align-items:start}
+
+  /* 侧边图标栏 */
+  .rail{position:sticky;top:26px;display:flex;flex-direction:column;gap:10px;align-items:center;
+    background:var(--paper);backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:26px;padding:14px 0;box-shadow:0 12px 34px rgba(180,140,165,.16)}
+  .ricon{width:44px;height:44px;border-radius:15px;display:grid;place-items:center;color:var(--ink-soft);
+    background:transparent;border:0;cursor:pointer;font-size:19px}
+  .ricon.on{background:linear-gradient(145deg,#f3c3d2,#d9a7c9);color:#fff;box-shadow:0 8px 18px rgba(214,150,185,.4)}
+  .ricon:hover{color:var(--pink)}
+
+  /* 主内容 */
+  .main{min-width:0}
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:26px}
+  .brand{font-family:var(--serif);font-size:15px;letter-spacing:.24em;color:var(--ink)}
+  .models{display:flex;gap:6px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:5px;backdrop-filter:blur(12px)}
+  .models span{font-size:11px;color:var(--ink-soft);padding:7px 14px;border-radius:999px}
+  .models span.on{background:#fff;color:var(--ink);box-shadow:0 3px 10px rgba(180,140,165,.15)}
+
+  /* 主视觉横幅 */
+  .banner{position:relative;height:290px;border-radius:26px;overflow:hidden;margin-bottom:26px;
+    border:1px solid var(--line);box-shadow:0 18px 44px rgba(180,140,165,.2);
+    background:
+      radial-gradient(160px 120px at 50% 34%, rgba(255,255,255,.9), transparent 60%),
+      linear-gradient(180deg,#e9d6ea 0%,#d9bcd9 48%,#c9a9cf 100%)}
+  .mountain{position:absolute;left:0;right:0;bottom:0;height:60%;
+    background:linear-gradient(180deg,rgba(244,224,240,.9),rgba(206,170,208,.95));
+    clip-path:polygon(0 100%,0 58%,18% 30%,34% 52%,52% 12%,70% 46%,86% 26%,100% 50%,100% 100%)}
+  .arch{position:absolute;top:0;bottom:0;width:16%;background:linear-gradient(90deg,rgba(255,246,250,.85),rgba(255,246,250,.25))}
+  .arch.l{left:6%;clip-path:polygon(0 0,100% 0,80% 100%,0 100%)}
+  .arch.r{right:6%;clip-path:polygon(0 0,100% 0,100% 100%,20% 100%)}
+  .banner-copy{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  .banner-copy .ring{width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.85);margin-bottom:14px}
+  .banner-copy h1{font-family:var(--serif);font-size:clamp(34px,5vw,52px);font-weight:400;letter-spacing:.18em;color:#fff;text-shadow:0 2px 18px rgba(150,100,140,.3)}
+  .banner-copy .it{font-family:var(--serif);font-size:17px;font-style:italic;color:rgba(255,255,255,.92);margin-top:8px;letter-spacing:.06em}
+  .banner-copy .sub{font-size:11px;color:rgba(255,255,255,.8);margin-top:20px;letter-spacing:.1em}
+
+  /* 内容流（待办卡片） */
+  .stream-head{display:flex;align-items:baseline;gap:12px;margin-bottom:14px}
+  .stream-head h2{font-family:var(--serif);font-size:20px;font-weight:400;letter-spacing:.04em}
+  .stream-head span{font-size:11px;color:var(--ink-soft)}
+  .stream{display:flex;flex-direction:column;gap:14px}
+  .note{display:grid;grid-template-columns:96px minmax(0,1fr);gap:16px;padding:16px;border-radius:20px;
+    background:var(--paper);backdrop-filter:blur(16px);border:1px solid var(--line);box-shadow:0 10px 26px rgba(180,140,165,.12)}
+  .cover{height:96px;border-radius:14px;background-size:cover;position:relative;overflow:hidden}
+  .cover.c1{background:linear-gradient(150deg,#f6d9df,#d9a7c0)}
+  .cover.c2{background:linear-gradient(150deg,#e6dcf2,#b9a6d6)}
+  .cover.c3{background:linear-gradient(150deg,#d8e6ea,#a7c4ce)}
+  .cover .ic{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--serif);font-size:30px;color:rgba(255,255,255,.85)}
+  .note-body{padding:4px 2px}
+  .note-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .note-top .k{font-size:10px;letter-spacing:.16em;color:var(--pink)}
+  .note-top .pill{font-size:10px;padding:3px 10px;border-radius:999px;background:var(--pink-soft);color:var(--ink-soft)}
+  .note h3{font-family:var(--serif);font-size:17px;font-weight:400;margin:8px 0 6px}
+  .note p{font-size:12px;color:var(--ink-soft);line-height:1.8}
+  .note .chk{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--pink);margin-top:10px;cursor:pointer}
+
+  /* 右侧信息面板 */
+  .side{position:sticky;top:26px;display:flex;flex-direction:column;gap:18px}
+  .card{background:var(--paper);backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:0 12px 30px rgba(180,140,165,.14)}
+  .card h4{font-family:var(--serif);font-size:14px;font-weight:400;letter-spacing:.08em;margin-bottom:14px}
+  .big{font-family:var(--serif);font-size:38px;font-weight:400;line-height:1;color:var(--pink)}
+  .card .cap{font-size:11px;color:var(--ink-soft);margin-top:6px}
+  .track{height:7px;border-radius:99px;background:rgba(255,255,255,.7);overflow:hidden;margin-top:14px}
+  .track i{display:block;height:100%;width:25%;border-radius:99px;background:linear-gradient(90deg,#e5a8bc,#c6a2d6)}
+  .mini{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--ink-soft);padding:9px 0;border-bottom:1px solid rgba(255,255,255,.7)}
+  .mini:last-child{border-bottom:0}
+  .mini b{font-family:var(--serif);font-size:15px;font-weight:400;color:var(--ink)}
+  .flower{font-family:var(--serif);font-size:40px;color:var(--pink);text-align:center;line-height:1}
+  .flower small{display:block;font-size:10px;color:var(--ink-soft);letter-spacing:.14em;margin-top:8px}
+  @media(max-width:980px){.app{grid-template-columns:64px minmax(0,1fr)}.side{display:none}}
+  @media(max-width:620px){.app{grid-template-columns:1fr}.rail{flex-direction:row;position:static;justify-content:center}.note{grid-template-columns:1fr}.cover{height:120px}}
+</style>
+</head>
+<body>
+<svg class="sprite"><symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9a1 1 0 01-1 1H5a1 1 0 01-1-1z"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.8-4.5 4.3 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.4l6.1-.8z"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l4.5 4.5L19 7"/></symbol><symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/></symbol></svg>
+<div class="app">
+  <aside class="rail">
+    <button class="ricon on"><svg class="ico"><use href="#i-home"/></svg></button>
+    <button class="ricon"><svg class="ico"><use href="#i-star"/></svg></button>
+    <button class="ricon"><svg class="ico"><use href="#i-clock"/></svg></button>
+    <button class="ricon"><svg class="ico"><use href="#i-check"/></svg></button>
+    <button class="ricon"><svg class="ico"><use href="#i-pen"/></svg></button>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div class="brand">SOFTNOTE &nbsp;柔软清单</div>
+      <div class="models"><span class="on">全部</span><span>今日</span><span>重要</span><span>完成</span></div>
+    </div>
+
+    <section class="banner">
+      <div class="arch l"></div><div class="arch r"></div><div class="mountain"></div>
+      <div class="banner-copy">
+        <div class="ring"></div>
+        <h1>NOCTURNE</h1>
+        <div class="it">Still Becoming</div>
+        <div class="sub">把普通的一天，过成值得记录的样子</div>
+      </div>
+    </section>
+
+    <div class="stream-head"><h2>今日事项</h2><span>按你的节奏，一件一件来</span></div>
+    <section class="stream">
+      <article class="note"><div class="cover c1"><span class="ic">✿</span></div><div class="note-body">
+        <div class="note-top"><span class="k">DAILY NOTE · 01</span><span class="pill">进行中</span></div>
+        <h3>整理季度开支</h3><p>把三个月里的票据归类，核对总额，然后在手账上写下这个月的小目标。</p>
+        <span class="chk"><svg class="ico"><use href="#i-check"/></svg> 标记完成</span>
+      </div></article>
+      <article class="note"><div class="cover c2"><span class="ic">☾</span></div><div class="note-body">
+        <div class="note-top"><span class="k">DAILY NOTE · 02</span><span class="pill">待开始</span></div>
+        <h3>读《设计心理学》第三章</h3><p>做一页读书笔记，记下今天最有感触的那个观点，哪怕只有一句话。</p>
+        <span class="chk"><svg class="ico"><use href="#i-check"/></svg> 标记完成</span>
+      </div></article>
+      <article class="note"><div class="cover c3"><span class="ic">❋</span></div><div class="note-body">
+        <div class="note-top"><span class="k">DAILY NOTE · 03</span><span class="pill">已完成</span></div>
+        <h3>预约周末体检</h3><p>确认套餐与可预约的时段，选一个不用赶时间的上午，然后安心把它写进日历。</p>
+        <span class="chk"><svg class="ico"><use href="#i-check"/></svg> 已完成</span>
+      </div></article>
+    </section>
+  </main>
+
+  <aside class="side">
+    <div class="card">
+      <h4>今日进度</h4>
+      <div class="big">25%</div>
+      <div class="cap">4 件事里完成 1 件</div>
+      <div class="track"><i></i></div>
+    </div>
+    <div class="card">
+      <h4>一览</h4>
+      <div class="mini"><span>全部事项</span><b>4</b></div>
+      <div class="mini"><span>进行中</span><b>1</b></div>
+      <div class="mini"><span>已完成</span><b>1</b></div>
+    </div>
+    <div class="card"><div class="flower">✿<small>温柔地对待今天</small></div></div>
+  </aside>
+</div>
+</body>
+</html>

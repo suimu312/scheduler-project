@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>网页版待办清单</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <h1>待办清单</h1>
+      <p class="subtitle">多智能体生成的网页产物 · 数据保存在本机浏览器</p>
+    </header>
+    <form id="todo-form" class="todo-form">
+      <input id="todo-input" type="text" placeholder="输入新任务，回车添加" autocomplete="off">
+      <button type="submit">添加</button>
+    </form>
+    <ul id="todo-list" class="todo-list" aria-live="polite"></ul>
+    <footer class="app-footer">
+      <span id="todo-count">共 0 项</span>
+      <button id="clear-done" type="button">清除已完成</button>
+    </footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

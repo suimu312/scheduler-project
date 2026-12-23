@@ -1,0 +1,35 @@
+{
+  "index": 3,
+  "key": "decompose",
+  "name": "任务分解",
+  "side": "A",
+  "status": "done",
+  "started_at": "2026-12-18T18:28:02+08:00",
+  "finished_at": "2026-12-18T18:28:02+08:00",
+  "duration_s": 0.002,
+  "summary": "拆出 8 个任务 → A1:analyst, A2:architect, A3:coder, A4:coder, A5:coder, A6:test-engineer, A7:reviewer, A8:delivery",
+  "artifacts": [
+    "task-list.json"
+  ],
+  "decision": "approve",
+  "attempts": 1,
+  "mode": "offline",
+  "verification": {
+    "status": "verified",
+    "checker": "s3.decompose_extended / validate_tasks",
+    "version": "a2-v1",
+    "inputs": {
+      "input-spec.json": "42f16d15fce960d7ce254f78f4bba9630ade3b98731c44aa6a10a5e778ef2e11"
+    },
+    "outputs": {
+      "task-list.json": "34a44fd0804a65438160ee4ef5ce28a81f7560ddb8a5d9281c20e8ff71b1acb7"
+    },
+    "passed": true,
+    "evidence": [
+      "task-list.json"
+    ],
+    "detail": "8 个任务通过 validate_tasks（唯一/依赖/成环/覆盖/冲突）",
+    "model_calls": 0,
+    "verified_at": "2026-12-18T18:28:02+08:00"
+  }
+}

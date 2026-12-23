@@ -1,0 +1,27 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "name": "unit-test",
+      "cmd": "D:\\anaconda1\\python.exe -m unittest discover -p test_*.py",
+      "exit_code": 0,
+      "stdout": "[T1] REQ-1 骨架就绪，输入 0 项\n",
+      "stderr": "..\n----------------------------------------------------------------------\nRan 2 tests in 0.006s\n\nOK\n"
+    },
+    {
+      "name": "run-project",
+      "cmd": "D:\\anaconda1\\python.exe C:\\Users\\17763\\Desktop\\软件工程\\assignment-2\\outputs\\run-wordcount\\final-project\\wordcount.py --help",
+      "exit_code": 0,
+      "stdout": "usage: wordcount.py [-h] [--json] [inputs ...]\n\nREQ-1 实现核心模块 wordcount.py，提供 count_text / count_file 两个函数并支持\n\npositional arguments:\n  inputs      输入参数\n\noptions:\n  -h, --help  show this help message and exit\n  --json      以 JSON 输出结果\n",
+      "stderr": ""
+    },
+    {
+      "cmd": "D:\\anaconda1\\python.exe -m unittest discover -p test_*.py",
+      "exit_code": 0,
+      "stdout": "[T1] REQ-1 骨架就绪，输入 0 项\n",
+      "stderr": "..\n----------------------------------------------------------------------\nRan 2 tests in 0.005s\n\nOK\n",
+      "name": "clean-env-verify"
+    }
+  ],
+  "summary": "3 项检查全部通过"
+}

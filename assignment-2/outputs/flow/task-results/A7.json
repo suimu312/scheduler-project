@@ -1,0 +1,12 @@
+{
+  "task_id": "A7",
+  "status": "done",
+  "outputs": [
+    "todo.py"
+  ],
+  "model_called": false,
+  "model": null,
+  "mode": "offline",
+  "feedback": "",
+  "summary": "编码智能体(coder) / coder 生成 1 个文件：todo.py"
+}

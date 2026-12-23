@@ -1,0 +1,17 @@
+{
+  "index": 4,
+  "key": "orchestrate",
+  "name": "编排计划（DAG/波次/关键路径）",
+  "side": "A",
+  "status": "done",
+  "started_at": "2026-12-08T19:33:14+08:00",
+  "finished_at": "2026-12-08T19:33:14+08:00",
+  "duration_s": 0.002,
+  "summary": "6 任务 / 5 波次 / 关键路径 A1→A2→A3→A4→A6",
+  "artifacts": [
+    "orchestration-plan.json"
+  ],
+  "decision": "approve",
+  "attempts": 1,
+  "mode": "offline"
+}

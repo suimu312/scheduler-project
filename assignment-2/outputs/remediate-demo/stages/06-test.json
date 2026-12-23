@@ -1,0 +1,17 @@
+{
+  "index": 6,
+  "key": "test",
+  "name": "自动化测试（独立阶段）",
+  "side": "B",
+  "status": "done",
+  "started_at": "2026-12-17T16:59:18+08:00",
+  "finished_at": "2026-12-17T16:59:19+08:00",
+  "duration_s": 0.992,
+  "summary": "4 项检查全部通过（业务验收：功能已完成）",
+  "artifacts": [
+    "test-report.json"
+  ],
+  "decision": "approve",
+  "attempts": 1,
+  "mode": "offline"
+}

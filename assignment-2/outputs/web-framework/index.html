@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工作台 · 网页框架骨架</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l4.5 4.5L19 7"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.8-4.5 4.3 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.4l6.1-.8z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16M7 12h10M10 19h4"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 18v1a1 1 0 001 1h14a1 1 0 001-1v-1"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 13l2-7h12l2 7v5a1 1 0 01-1 1H5a1 1 0 01-1-1zM4 13h5l1 2h4l1-2h5"/></symbol>
+</svg>
+
+<div class="app">
+  <!-- 顶部导航/品牌区：全宽 -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark"><svg class="ico"><use href="#i-grid"/></svg></span>
+      <span class="brand-text"><strong data-slot="brand-name"></strong><small data-slot="brand-sub"></small></span>
+    </div>
+    <div class="topbar-right">
+      <label class="search"><svg class="ico"><use href="#i-search"/></svg><input type="text" placeholder="全局搜索" aria-label="全局搜索"></label>
+      <button class="icon-btn" type="button" title="切换主题"><svg class="ico"><use href="#i-sun"/></svg></button>
+      <span class="avatar" data-slot="avatar"></span>
+    </div>
+  </header>
+
+  <!-- 主体：左辅助 / 中内容 / 右详情 -->
+  <div class="layout">
+    <aside class="rail" data-slot="rail"></aside>
+
+    <main class="main">
+      <section class="hero" data-slot="hero"></section>
+      <section class="stats" data-slot="stats"></section>
+
+      <section class="board">
+        <div class="board-head" data-slot="board-head"></div>
+        <div class="cards" data-slot="cards"></div>
+      </section>
+
+      <!-- 组件基线：只展示样式，不是业务功能 -->
+      <section class="baseline">
+        <div class="baseline-head"><h2>组件基线预览</h2><span>以下仅展示框架组件样式，非业务功能</span></div>
+        <div class="baseline-grid" data-slot="baseline"></div>
+      </section>
+    </main>
+
+    <aside class="detail"><div class="detail-inner" data-slot="detail"></div></aside>
+  </div>
+
+  <!-- 底部 -->
+  <footer class="footer" data-slot="footer"></footer>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+{
+  "index": 9,
+  "key": "evaluate",
+  "name": "三层评测（技术/业务/体验 + 严重错误闸门）",
+  "side": "B",
+  "status": "done",
+  "started_at": "2026-12-17T22:06:45+08:00",
+  "finished_at": "2026-12-17T22:06:46+08:00",
+  "duration_s": 0.727,
+  "summary": "三层评测：北极星 1.0（excellent），技术 1.0 / 业务 1.0 / 体验 1.0，严重错误 0；阶段 阶段一 · 离线模板链路",
+  "artifacts": [
+    "evaluation-report.json",
+    "evaluation-report.md",
+    "evaluation-history.jsonl"
+  ],
+  "decision": "approve",
+  "attempts": 1,
+  "mode": "offline",
+  "verification": {
+    "status": "verified",
+    "checker": "s9.evaluation / evaluate_run",
+    "version": "a2-v1",
+    "inputs": {
+      "test-report.json": "fff21cbc92239f5823c6ebea9261e3df0234f6d389fbbe0b1a5f37b75fe11b74",
+      "integration-report.json": "70d23b6cfa38b396b33860a80d8de89ed88065a85d8859441b2a779716d75efe",
+      "delivery-report.json": "0964d23671388d2afedc398f8eb8e34873f0f8c3cb752f182ff3b5617d4feb21"
+    },
+    "outputs": {
+      "evaluation-report.json": "5a697e56dc4272dbbdb66a59c253c3625807b9d964488b2bcd87db751a733691"
+    },
+    "passed": true,
+    "evidence": [
+      "evaluation-report.json"
+    ],
+    "detail": "北极星 1.0（excellent）/ 闸门 通过 / 严重错误 0",
+    "model_calls": 0,
+    "verified_at": "2026-12-17T22:06:46+08:00"
+  }
+}

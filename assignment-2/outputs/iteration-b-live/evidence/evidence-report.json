@@ -1,0 +1,117 @@
+{
+  "generated_at": "2026-12-12T18:42:53+08:00",
+  "run_id": "20261212-184228-wordcount-cli",
+  "status": "done",
+  "mode": "live",
+  "conclusion": {
+    "run_passed": true,
+    "integration_passed": true,
+    "test_passed": true,
+    "delivery_passed": true,
+    "functional_status": "功能已完成"
+  },
+  "source_distribution": {
+    "llm": 2,
+    "template": 1
+  },
+  "model_called_tasks": 2,
+  "artifacts": [
+    {
+      "path": "input-spec.json",
+      "bytes": 775,
+      "sha256": "d09bf0536ba8d6598580c62281ab2e858fe662eee766b365cf462844438ebf57"
+    },
+    {
+      "path": "review-report.json",
+      "bytes": 639,
+      "sha256": "5d2eed2740971ffb741e38e5568d79af7fd780543f7f834716be9dfabd2190f3"
+    },
+    {
+      "path": "task-list.json",
+      "bytes": 2250,
+      "sha256": "d126e933e1c477362e9b0aed7857aec1ed0bba2176d4ac6385a64f53538cd935"
+    },
+    {
+      "path": "orchestration-plan.json",
+      "bytes": 4008,
+      "sha256": "8c13c8099c8f377bf49ac252b29227014650934915c500d0b614a5bee07bbd12"
+    },
+    {
+      "path": "run-state.json",
+      "bytes": 3953,
+      "sha256": "59603c0ee0a56733e5f86d4b55b9ded75044441213168668a616868e9a4974e3"
+    },
+    {
+      "path": "integration-report.json",
+      "bytes": 203,
+      "sha256": "25161dac6cd910457d96e0f4d23e3771ba785ed270dd5e19c73de69d4302c0e0"
+    },
+    {
+      "path": "test-report.json",
+      "bytes": 3816,
+      "sha256": "93daf3f9b24f0e8b9af1aaa990455de1d5d5902cfd708460337973782b7e2f5c"
+    },
+    {
+      "path": "events.jsonl",
+      "bytes": 7702,
+      "sha256": "2f32b1232c9adad70aa27fdfcbb03e965152ed5d6a1ce4bec5127370e8a35006"
+    }
+  ],
+  "task_result_hashes": [
+    {
+      "path": "task-results/T1.json",
+      "sha256": "eb3ee238e4907134ee19f7ac4532867075eca65aa2108ade02fc9667dcee326c"
+    },
+    {
+      "path": "task-results/T2.json",
+      "sha256": "69a78b7880756a419d5b5d543eb3de36c68124330f05643b16c4384fb23fdbf6"
+    },
+    {
+      "path": "task-results/T3.json",
+      "sha256": "5ed8f7d114ef4e0fc7548a00587bb20d2ed669b418c050feb2eda66f1e17b3c7"
+    }
+  ],
+  "task_sources": [
+    {
+      "task_id": "T1",
+      "source": "llm",
+      "source_detail": "",
+      "functional_status": "implemented",
+      "model": "qwen-plus",
+      "status": "done"
+    },
+    {
+      "task_id": "T2",
+      "source": "template",
+      "source_detail": "test_wordcount.py: 模型生成未通过校验（测试跑不通：---------------------------------------------------------------------- / Ran 3 tests in 0.001s /  / FAILED (failures=1)），已回退模板",
+      "functional_status": "implemented",
+      "model": "qwen-plus",
+      "status": "done"
+    },
+    {
+      "task_id": "T3",
+      "source": "llm",
+      "source_detail": "",
+      "functional_status": "implemented",
+      "model": "qwen-plus",
+      "status": "done"
+    }
+  ],
+  "copied_files": [
+    "input-spec.json",
+    "review-report.json",
+    "task-list.json",
+    "orchestration-plan.json",
+    "run-state.json",
+    "integration-report.json",
+    "test-report.json",
+    "events.jsonl"
+  ],
+  "evidence_files": [
+    "evidence-report.json",
+    "events.jsonl",
+    "task-sources.json",
+    "test-output.json"
+  ],
+  "note": "证据包为只读副本；SHA256 可用于核对产物是否被改动。缺文件在 artifacts 中标记 missing。"
+}

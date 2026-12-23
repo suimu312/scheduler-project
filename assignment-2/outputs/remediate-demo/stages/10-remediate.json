@@ -1,0 +1,18 @@
+{
+  "index": 10,
+  "key": "remediate",
+  "name": "评测后处置（分诊/升级/复评闭环）",
+  "side": "B",
+  "status": "done",
+  "started_at": "2026-12-17T16:59:21+08:00",
+  "finished_at": "2026-12-17T16:59:21+08:00",
+  "duration_s": 0.798,
+  "summary": "处置闭环：accepted（0 轮），放行交付 → 放行交付；最终档位 excellent，严重错误 0",
+  "artifacts": [
+    "remediation-report.json",
+    "remediation-report.md"
+  ],
+  "decision": "approve",
+  "attempts": 1,
+  "mode": "offline"
+}

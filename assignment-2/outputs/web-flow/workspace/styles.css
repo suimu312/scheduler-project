@@ -1,0 +1,35 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+  background: #f4f6fb; color: #1f2430; line-height: 1.6;
+  padding: 24px 16px; min-height: 100vh;
+}
+.app { max-width: 560px; margin: 0 auto; }
+.app-header { text-align: center; margin-bottom: 20px; }
+.app-header h1 { font-size: 28px; color: #2b5cff; }
+.subtitle { color: #6b7280; font-size: 13px; }
+.todo-form { display: flex; gap: 8px; margin-bottom: 16px; }
+.todo-form input {
+  flex: 1; padding: 10px 12px; border: 1px solid #d1d5db;
+  border-radius: 8px; font-size: 15px;
+}
+.todo-form button, .app-footer button {
+  padding: 10px 16px; border: 0; border-radius: 8px;
+  background: #2b5cff; color: #fff; cursor: pointer; font-size: 14px;
+}
+.todo-form button:hover, .app-footer button:hover { background: #1e47d1; }
+.todo-list { list-style: none; }
+.todo-list li {
+  display: flex; align-items: center; gap: 10px;
+  background: #fff; border-radius: 8px; padding: 10px 12px;
+  margin-bottom: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.06);
+}
+.todo-list li.done .text { text-decoration: line-through; color: #9ca3af; }
+.todo-list .text { flex: 1; }
+.todo-list .del { border: 0; background: none; color: #dc2626; cursor: pointer; }
+.app-footer {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-top: 16px; color: #6b7280; font-size: 13px;
+}
+.app-footer button { background: #e5e7eb; color: #374151; padding: 6px 12px; }
+@media (max-width: 480px) { .app-header h1 { font-size: 23px; } }

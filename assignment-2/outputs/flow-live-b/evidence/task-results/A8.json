@@ -1,0 +1,19 @@
+{
+  "task_id": "A8",
+  "status": "done",
+  "outputs": [
+    "DELIVERY.md"
+  ],
+  "model_called": true,
+  "model": "qwen-plus",
+  "mode": "live",
+  "feedback": "",
+  "summary": "交付智能体(delivery) 完成 1 个产物：DELIVERY.md；模型真实生成，模型=qwen-plus",
+  "attempts": 1,
+  "duration_s": 27.184,
+  "fatal": false,
+  "source": "template",
+  "source_detail": "",
+  "functional_status": "unknown",
+  "file_sources": {}
+}

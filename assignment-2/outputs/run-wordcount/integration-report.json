@@ -1,0 +1,11 @@
+{
+  "copied": [
+    "wordcount.py",
+    "test_wordcount.py",
+    "README.md"
+  ],
+  "missing": [],
+  "conflicts": [],
+  "passed": true,
+  "summary": "集成 3 个文件，缺失 0，冲突 0"
+}

@@ -1,0 +1,47 @@
+{
+  "generated_at": "2026-12-16T18:44:14+08:00",
+  "source": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\web-flow-v3\\final-project",
+  "file_count": 8,
+  "files": [
+    {
+      "path": "analysis.md",
+      "bytes": 414,
+      "sha256": "8ef5d3372d8d96514770d2f7bdb3ebd984a68c9b42b22d267033421d6b116c48"
+    },
+    {
+      "path": "app.js",
+      "bytes": 14496,
+      "sha256": "6932c90ae978a397cabb02dcdc85234bfb58cbce51bf6100adb491941e18e8c1"
+    },
+    {
+      "path": "architecture.md",
+      "bytes": 374,
+      "sha256": "5c42d2a73c82449d0838bc66021191005754f2c1ba91a2089a6ab5ebd0681a2e"
+    },
+    {
+      "path": "DELIVERY.md",
+      "bytes": 355,
+      "sha256": "f325e7b8a6a0c66f5437c8cc8b7235ce158dc0dabce1f3471b6aed7243a5e084"
+    },
+    {
+      "path": "index.html",
+      "bytes": 6677,
+      "sha256": "6aa025c54aef4ad8a57f41c8dcd89875f4aefe75dbc24727a14a1f801ef6d566"
+    },
+    {
+      "path": "README.md",
+      "bytes": 317,
+      "sha256": "cf9bc195e5ffd64b3bd13f721e7d33a1a90d8484954b35889a082d0856407860"
+    },
+    {
+      "path": "styles.css",
+      "bytes": 12478,
+      "sha256": "6a50e1fc6a333f57a77c4759f11cee7edaf39995eae36553ffa1b1872f392414"
+    },
+    {
+      "path": "test_web.py",
+      "bytes": 2616,
+      "sha256": "d07389755de5672bc2c7217deef938b730a0a6d4a356549a2ab793c66812247b"
+    }
+  ]
+}

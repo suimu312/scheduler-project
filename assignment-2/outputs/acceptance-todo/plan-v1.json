@@ -1,0 +1,377 @@
+{
+  "spec_id": "A2-FLOW-TODO",
+  "run_id": "20261210-160419-todo-cli-full",
+  "tasks": [
+    {
+      "task_id": "A1",
+      "role": "analyst",
+      "description": "梳理需求边界与验收口径，产出 analysis.md",
+      "inputs": {
+        "spec_id": "A2-FLOW-TODO",
+        "spec_ref": "REQ-1"
+      },
+      "outputs": [
+        "analysis.md"
+      ],
+      "depends_on": [],
+      "acceptance": [
+        "覆盖全部 REQ 条目"
+      ],
+      "spec_ref": "REQ-1",
+      "estimate": 2,
+      "phase": "需求分析",
+      "subtasks": []
+    },
+    {
+      "task_id": "A2",
+      "role": "architect",
+      "description": "设计模块划分、数据持久化与接口约定，产出 architecture.md",
+      "inputs": {
+        "spec_id": "A2-FLOW-TODO",
+        "spec_ref": "REQ-2"
+      },
+      "outputs": [
+        "architecture.md"
+      ],
+      "depends_on": [
+        "A1"
+      ],
+      "acceptance": [
+        "说明模块边界与数据格式"
+      ],
+      "spec_ref": "REQ-2",
+      "estimate": 3,
+      "phase": "架构设计",
+      "subtasks": []
+    },
+    {
+      "task_id": "A3",
+      "role": "coder",
+      "description": "实现 todo.py，支持 add/list/done/delete 并持久化到 JSON",
+      "inputs": {
+        "spec_id": "A2-FLOW-TODO",
+        "spec_ref": "REQ-3"
+      },
+      "outputs": [
+        "todo.py"
+      ],
+      "depends_on": [
+        "A2"
+      ],
+      "acceptance": [
+        "四个命令可执行",
+        "数据持久化"
+      ],
+      "spec_ref": "REQ-3",
+      "estimate": 3,
+      "phase": "实现",
+      "subtasks": []
+    },
+    {
+      "task_id": "A4",
+      "role": "test-engineer",
+      "description": "编写自动化测试，覆盖添加、列表、完成、删除流程",
+      "inputs": {
+        "spec_id": "A2-FLOW-TODO",
+        "spec_ref": "REQ-4"
+      },
+      "outputs": [
+        "test_T4.py"
+      ],
+      "depends_on": [
+        "A3"
+      ],
+      "acceptance": [
+        "unittest discover 通过"
+      ],
+      "spec_ref": "REQ-4",
+      "estimate": 2,
+      "phase": "测试",
+      "subtasks": []
+    },
+    {
+      "task_id": "A5",
+      "role": "reviewer",
+      "description": "编写 README.md 使用说明与测试命令",
+      "inputs": {
+        "spec_id": "A2-FLOW-TODO",
+        "spec_ref": "REQ-5"
+      },
+      "outputs": [
+        "README.md"
+      ],
+      "depends_on": [
+        "A3"
+      ],
+      "acceptance": [
+        "包含命令行用法与测试命令"
+      ],
+      "spec_ref": "REQ-5",
+      "estimate": 1,
+      "phase": "评审",
+      "subtasks": []
+    },
+    {
+      "task_id": "A6",
+      "role": "delivery",
+      "description": "汇总交付清单与干净环境复验方法，产出 DELIVERY.md",
+      "inputs": {
+        "spec_id": "A2-FLOW-TODO",
+        "spec_ref": "REQ-6"
+      },
+      "outputs": [
+        "DELIVERY.md"
+      ],
+      "depends_on": [
+        "A4",
+        "A5"
+      ],
+      "acceptance": [
+        "包含交付清单与复验步骤"
+      ],
+      "spec_ref": "REQ-6",
+      "estimate": 1,
+      "phase": "交付",
+      "subtasks": []
+    }
+  ],
+  "dag": {
+    "A1": [],
+    "A2": [
+      "A1"
+    ],
+    "A3": [
+      "A2"
+    ],
+    "A4": [
+      "A3"
+    ],
+    "A5": [
+      "A3"
+    ],
+    "A6": [
+      "A4",
+      "A5"
+    ]
+  },
+  "waves": [
+    [
+      "A1"
+    ],
+    [
+      "A2"
+    ],
+    [
+      "A3"
+    ],
+    [
+      "A4",
+      "A5"
+    ],
+    [
+      "A6"
+    ]
+  ],
+  "critical_path": [
+    "A1",
+    "A2",
+    "A3",
+    "A4",
+    "A6"
+  ],
+  "policies": {
+    "max_retry": 1,
+    "retry_backoff_s": 0.0,
+    "retry_backoff_max_s": 60,
+    "timeout_s": 900,
+    "max_parallel": 4,
+    "on_failure": "continue",
+    "human_gates": [],
+    "final_gate": false
+  },
+  "edges": [
+    {
+      "from": "A1",
+      "to": "A2"
+    },
+    {
+      "from": "A2",
+      "to": "A3"
+    },
+    {
+      "from": "A3",
+      "to": "A4"
+    },
+    {
+      "from": "A3",
+      "to": "A5"
+    },
+    {
+      "from": "A4",
+      "to": "A6"
+    },
+    {
+      "from": "A5",
+      "to": "A6"
+    }
+  ],
+  "metrics": {
+    "task_count": 6,
+    "wave_count": 5,
+    "max_parallel": 2,
+    "critical_path_tasks": 5,
+    "critical_path_estimate": 11,
+    "total_estimate": 12,
+    "parallel_gain": 1.09,
+    "role_distribution": {
+      "analyst": 1,
+      "architect": 1,
+      "coder": 1,
+      "test-engineer": 1,
+      "reviewer": 1,
+      "delivery": 1
+    },
+    "phase_count": 6,
+    "total_duration": 11
+  },
+  "plan_version": 1,
+  "phases": [
+    {
+      "name": "需求分析",
+      "tasks": [
+        "A1"
+      ]
+    },
+    {
+      "name": "架构设计",
+      "tasks": [
+        "A2"
+      ]
+    },
+    {
+      "name": "实现",
+      "tasks": [
+        "A3"
+      ]
+    },
+    {
+      "name": "测试",
+      "tasks": [
+        "A4"
+      ]
+    },
+    {
+      "name": "评审",
+      "tasks": [
+        "A5"
+      ]
+    },
+    {
+      "name": "交付",
+      "tasks": [
+        "A6"
+      ]
+    }
+  ],
+  "schedule": {
+    "method": "CPM",
+    "total_duration": 11,
+    "layers": [
+      {
+        "layer": 1,
+        "tasks": [
+          "A1"
+        ]
+      },
+      {
+        "layer": 2,
+        "tasks": [
+          "A2"
+        ]
+      },
+      {
+        "layer": 3,
+        "tasks": [
+          "A3"
+        ]
+      },
+      {
+        "layer": 4,
+        "tasks": [
+          "A4",
+          "A5"
+        ]
+      },
+      {
+        "layer": 5,
+        "tasks": [
+          "A6"
+        ]
+      }
+    ],
+    "tasks": {
+      "A1": {
+        "phase": "需求分析",
+        "duration": 2,
+        "es": 0,
+        "ef": 2,
+        "ls": 0,
+        "lf": 2,
+        "slack": 0
+      },
+      "A2": {
+        "phase": "架构设计",
+        "duration": 3,
+        "es": 2,
+        "ef": 5,
+        "ls": 2,
+        "lf": 5,
+        "slack": 0
+      },
+      "A3": {
+        "phase": "实现",
+        "duration": 3,
+        "es": 5,
+        "ef": 8,
+        "ls": 5,
+        "lf": 8,
+        "slack": 0
+      },
+      "A4": {
+        "phase": "测试",
+        "duration": 2,
+        "es": 8,
+        "ef": 10,
+        "ls": 8,
+        "lf": 10,
+        "slack": 0
+      },
+      "A5": {
+        "phase": "评审",
+        "duration": 1,
+        "es": 8,
+        "ef": 9,
+        "ls": 9,
+        "lf": 10,
+        "slack": 1
+      },
+      "A6": {
+        "phase": "交付",
+        "duration": 1,
+        "es": 10,
+        "ef": 11,
+        "ls": 10,
+        "lf": 11,
+        "slack": 0
+      }
+    },
+    "critical_tasks": [
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "A6"
+    ]
+  },
+  "saved_at": "2026-12-10T16:04:19+0800"
+}

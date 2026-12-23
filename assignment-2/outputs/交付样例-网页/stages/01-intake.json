@@ -1,0 +1,36 @@
+{
+  "index": 1,
+  "key": "intake",
+  "name": "规格读入与校验",
+  "side": "A",
+  "status": "done",
+  "started_at": "2026-12-17T22:06:42+08:00",
+  "finished_at": "2026-12-17T22:06:42+08:00",
+  "duration_s": 0.004,
+  "summary": "读入规格 A2-WEB-TODO，需求 8 条",
+  "artifacts": [
+    "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\samples\\design-specs\\todo-web.json",
+    "input-spec.json"
+  ],
+  "decision": "approve",
+  "attempts": 1,
+  "mode": "offline",
+  "verification": {
+    "status": "verified",
+    "checker": "s1.load_spec / json.parse",
+    "version": "a2-v1",
+    "inputs": {
+      "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\samples\\design-specs\\todo-web.json": "5d68db209d92a15d921211af4695b932730a4465a2342e49066138383abf199c"
+    },
+    "outputs": {
+      "input-spec.json": "42f16d15fce960d7ce254f78f4bba9630ade3b98731c44aa6a10a5e778ef2e11"
+    },
+    "passed": true,
+    "evidence": [
+      "input-spec.json"
+    ],
+    "detail": "规格 JSON 解析成功，8 条需求",
+    "model_calls": 0,
+    "verified_at": "2026-12-17T22:06:42+08:00"
+  }
+}

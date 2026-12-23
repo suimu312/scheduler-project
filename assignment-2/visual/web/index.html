@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>作业2 · 多智能体编排执行可视化</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">A2</span>
+    <div>
+      <h1>多智能体编排执行 · 实时可视化</h1>
+      <p>设计规格 → 评审 → 分解 → 编排 → 多智能体执行 → 测试 → 集成 → 输出</p>
+    </div>
+  </div>
+  <div class="run-badge" id="runBadge"><span class="dot"></span><span id="runStatusText">未启动</span></div>
+</header>
+
+<div class="layout">
+  <!-- 左侧控制台 -->
+  <aside class="sidebar">
+    <section class="card">
+      <h2>① 输入设计规格</h2>
+      <label class="lbl">选择样例规格</label>
+      <select id="specSelect"><option>加载中…</option></select>
+      <div class="row-btns">
+        <button id="loadSpecBtn" class="btn-ghost">载入到编辑器</button>
+      </div>
+      <label class="lbl">规格内容（可直接编辑，或粘贴其他设计规格）</label>
+      <textarea id="specEditor" spellcheck="false" rows="9"></textarea>
+      <div class="hint">支持任意符合契约的设计规格；自带样例与外部规格走同一个入口。</div>
+    </section>
+
+    <section class="card">
+      <h2>② 运行参数</h2>
+      <label class="lbl">模型模式</label>
+      <select id="modeSelect">
+        <option value="auto">自动（按可用 key 判定）</option>
+        <option value="live">live（千问真实生成）</option>
+        <option value="offline">offline（确定性模板）</option>
+      </select>
+      <label class="check"><input type="checkbox" id="autoGateChk" checked> 自动批准各阶段人工门</label>
+      <label class="check"><input type="checkbox" id="pauseTestChk" checked> 测试阶段强制暂停（便于改脚本）</label>
+      <label class="lbl">单阶段最大重试</label>
+      <input type="number" id="retryInput" value="1" min="0" max="5" class="num">
+    </section>
+
+    <section class="card">
+      <h2>③ 控制流程</h2>
+      <button id="applyBtn" class="btn-ghost">应用配置（规格 + 参数）</button>
+      <button id="runBtn" class="btn-primary">▶ 运行全流程</button>
+      <button id="stepBtn" class="btn-ghost">⏭ 单步执行下一阶段</button>
+      <button id="resetBtn" class="btn-danger">↺ 重置</button>
+      <div class="polling">
+        <label class="check"><input type="checkbox" id="autoRefreshChk" checked> 自动刷新状态</label>
+        <span id="lastUpdate" class="muted"></span>
+      </div>
+    </section>
+
+    <section class="card" id="gateCard" style="display:none">
+      <h2>⏸ 人工门 · 等待你的决策</h2>
+      <div class="gate-info" id="gateInfo"></div>
+      <div class="gate-actions">
+        <button class="btn-primary" data-decision="approve">批准通过</button>
+        <button class="btn-ghost" data-decision="retry">重试本阶段</button>
+        <button class="btn-ghost" data-decision="skip">跳过</button>
+        <button class="btn-danger" data-decision="reject">驳回并终止</button>
+      </div>
+    </section>
+
+    <section class="card test-card" id="testCard" style="display:none">
+      <h2>🧪 测试环节（可修改）</h2>
+      <div class="hint">编辑测试脚本后保存，再点「重跑测试」——真实执行并立即看到结果。</div>
+      <label class="lbl">测试文件</label>
+      <select id="testFileSelect"></select>
+      <textarea id="testEditor" spellcheck="false" rows="10"></textarea>
+      <div class="row-btns">
+        <button id="saveTestBtn" class="btn-ghost">保存脚本</button>
+        <button id="runTestBtn" class="btn-primary">重跑测试</button>
+      </div>
+      <div id="testReport" class="report"></div>
+    </section>
+  </aside>
+
+  <!-- 主区 -->
+  <main class="main">
+    <section class="card flow-card">
+      <div class="card-head">
+        <h2>流程全景 · 8 个独立阶段</h2>
+        <span class="legend">
+          <i class="lg pending"></i>待执行 <i class="lg running"></i>执行中
+          <i class="lg waiting"></i>待决策 <i class="lg done"></i>完成
+          <i class="lg failed"></i>失败 <i class="lg skipped"></i>跳过
+        </span>
+      </div>
+      <div id="flowChart" class="flow-chart"></div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <div class="card-head"><h2>任务 DAG · 波次与智能体</h2><span id="dagMeta" class="muted"></span></div>
+        <div id="dagChart" class="dag-chart"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>阶段详情</h2></div>
+        <div id="stageDetail" class="detail"><div class="empty">点击上方任一阶段节点查看详情与产物</div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>实时事件流</h2>
+        <div class="filters">
+          <select id="eventFilter">
+            <option value="all">全部事件</option>
+            <option value="stage">阶段</option>
+            <option value="gate">人工门</option>
+            <option value="execute">任务执行</option>
+            <option value="orchestrate">编排</option>
+            <option value="test">测试</option>
+          </select>
+          <label class="check"><input type="checkbox" id="modelOnlyChk"> 仅看真实模型调用</label>
+        </div>
+      </div>
+      <div id="eventList" class="event-list"><div class="empty">等待流程启动…</div></div>
+    </section>
+  </main>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>

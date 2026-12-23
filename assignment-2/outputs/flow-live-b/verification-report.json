@@ -1,0 +1,294 @@
+{
+  "generated_at": "2026-12-18T18:29:45+08:00",
+  "stage_count": 11,
+  "verified_count": 11,
+  "unverified_count": 0,
+  "passed_count": 11,
+  "failed_count": 0,
+  "na_count": 0,
+  "all_passed": true,
+  "unverified_stages": [],
+  "failed_stages": [],
+  "stages": [
+    {
+      "index": 1,
+      "key": "intake",
+      "name": "规格读入与校验",
+      "side": "A",
+      "stage_status": "done",
+      "verification_status": "verified",
+      "checker": "s1.load_spec / json.parse",
+      "passed": true,
+      "hash_scope": "final",
+      "inputs": {
+        "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\samples\\design-specs\\todo-web.json": "5d68db209d92a15d921211af4695b932730a4465a2342e49066138383abf199c"
+      },
+      "outputs": {
+        "input-spec.json": "42f16d15fce960d7ce254f78f4bba9630ade3b98731c44aa6a10a5e778ef2e11"
+      },
+      "evidence": [
+        "input-spec.json"
+      ],
+      "detail": "规格 JSON 解析成功，8 条需求",
+      "reason": "",
+      "model_calls": 0,
+      "verified_at": "2026-12-18T18:28:02+08:00"
+    },
+    {
+      "index": 2,
+      "key": "review",
+      "name": "规格评审",
+      "side": "A",
+      "stage_status": "done",
+      "verification_status": "verified",
+      "checker": "s2.review_spec / _rule_review",
+      "passed": true,
+      "hash_scope": "final",
+      "inputs": {
+        "input-spec.json": "42f16d15fce960d7ce254f78f4bba9630ade3b98731c44aa6a10a5e778ef2e11"
+      },
+      "outputs": {
+        "review-report.json": "4ba35995c44aeeab6995babf9d8049f88cc5454ee6750d017c0f029c5729b811"
+      },
+      "evidence": [
+        "review-report.json"
+      ],
+      "detail": "规则评审结论 go，blocker 0 条",
+      "reason": "",
+      "model_calls": 0,
+      "verified_at": "2026-12-18T18:28:02+08:00"
+    },
+    {
+      "index": 3,
+      "key": "decompose",
+      "name": "任务分解",
+      "side": "A",
+      "stage_status": "done",
+      "verification_status": "verified",
+      "checker": "s3.decompose_extended / validate_tasks",
+      "passed": true,
+      "hash_scope": "final",
+      "inputs": {
+        "input-spec.json": "42f16d15fce960d7ce254f78f4bba9630ade3b98731c44aa6a10a5e778ef2e11"
+      },
+      "outputs": {
+        "task-list.json": "34a44fd0804a65438160ee4ef5ce28a81f7560ddb8a5d9281c20e8ff71b1acb7"
+      },
+      "evidence": [
+        "task-list.json"
+      ],
+      "detail": "8 个任务通过 validate_tasks（唯一/依赖/成环/覆盖/冲突）",
+      "reason": "",
+      "model_calls": 0,
+      "verified_at": "2026-12-18T18:28:02+08:00"
+    },
+    {
+      "index": 4,
+      "key": "orchestrate",
+      "name": "编排计划（DAG/波次/关键路径）",
+      "side": "A",
+      "stage_status": "done",
+      "verification_status": "verified",
+      "checker": "s4.orchestrator / validate_plan",
+      "passed": true,
+      "hash_scope": "final",
+      "inputs": {
+        "task-list.json": "34a44fd0804a65438160ee4ef5ce28a81f7560ddb8a5d9281c20e8ff71b1acb7"
+      },
+      "outputs": {
+        "orchestration-plan.json": "2360c3659c99e53c2f441e2dabfae9db21761b62f484f7c939add07ed247df3a"
+      },
+      "evidence": [
+        "orchestration-plan.json"
+      ],
+      "detail": "DAG 校验通过：5 波次，关键路径 A1→A2→A3→A6→A8",
+      "reason": "",
+      "model_calls": 0,
+      "verified_at": "2026-12-18T18:28:02+08:00"
+    },
+    {
+      "index": 5,
+      "key": "execute",
+      "name": "多智能体分工执行",
+      "side": "B",
+      "stage_status": "done",
+      "verification_status": "verified",
+      "checker": "s5.agents.registry / six-gates+behavior-probe",
+      "passed": true,
+      "hash_scope": "final",
+      "inputs": {
+        "orchestration-plan.json": "2360c3659c99e53c2f441e2dabfae9db21761b62f484f7c939add07ed247df3a"
+      },
+      "outputs": {
+        "task-results/": "54fcb3cb6a4c9567d768e986e462d425ce85bb12634240d3f6938df7b407518e"
+      },
+      "evidence": [
+        "task-results/"
+      ],
+      "detail": "8 个任务；六道校验 + 行为探针 + 生成测试当场跑；模型调用 4 次",
+      "reason": "",
+      "model_calls": 4,
+      "verified_at": "2026-12-18T18:29:41+08:00"
+    },
+    {
+      "index": 6,
+      "key": "test",
+      "name": "自动化测试（独立阶段）",
+      "side": "B",
+      "stage_status": "done",
+      "verification_status": "verified",
+      "checker": "s6.tester / test_project",
+      "passed": true,
+      "hash_scope": "final",
+      "inputs": {
+        "workspace/": "97bd8c0f04bc381f20e0be96ba91e37c7b232e3cfb7f8439e80b3bff6064fa80"
+      },
+      "outputs": {
+        "test-report.json": "1b7c85f833648ec0d54643021101513e010233abdb43bddd10132910166a44d1"
+      },
+      "evidence": [
+        "test-report.json"
+      ],
+      "detail": "4 项检查全部通过（业务验收：功能已完成）",
+      "reason": "",
+      "model_calls": 0,
+      "verified_at": "2026-12-18T18:29:43+08:00"
+    },
+    {
+      "index": 7,
+      "key": "integrate",
+      "name": "集成各智能体产出（独立阶段）",
+      "side": "B",
+      "stage_status": "done",
+      "verification_status": "verified",
+      "checker": "s7.integrator / interface_checks",
+      "passed": true,
+      "hash_scope": "final",
+      "inputs": {
+        "workspace/": "97bd8c0f04bc381f20e0be96ba91e37c7b232e3cfb7f8439e80b3bff6064fa80",
+        "task-results/": "54fcb3cb6a4c9567d768e986e462d425ce85bb12634240d3f6938df7b407518e"
+      },
+      "outputs": {
+        "integration-report.json": "70d23b6cfa38b396b33860a80d8de89ed88065a85d8859441b2a779716d75efe"
+      },
+      "evidence": [
+        "integration-report.json"
+      ],
+      "detail": "集成 8 个文件，缺失 0，冲突 0，接口一致性 29/29",
+      "reason": "",
+      "model_calls": 0,
+      "verified_at": "2026-12-18T18:29:43+08:00"
+    },
+    {
+      "index": 8,
+      "key": "output",
+      "name": "成果封存与复验（独立阶段）",
+      "side": "B",
+      "stage_status": "done",
+      "verification_status": "verified",
+      "checker": "s8.delivery / deliver+export_evidence+acceptance_matrix",
+      "passed": true,
+      "hash_scope": "final",
+      "inputs": {
+        "final-project/": "97bd8c0f04bc381f20e0be96ba91e37c7b232e3cfb7f8439e80b3bff6064fa80",
+        "test-report.json": "1b7c85f833648ec0d54643021101513e010233abdb43bddd10132910166a44d1",
+        "integration-report.json": "70d23b6cfa38b396b33860a80d8de89ed88065a85d8859441b2a779716d75efe",
+        "delivery-report.json": "3395ced6bca2698fa0475fef73300e8fbd342afd1354714971dd1b15460b1a44",
+        "task-list.json": "34a44fd0804a65438160ee4ef5ce28a81f7560ddb8a5d9281c20e8ff71b1acb7"
+      },
+      "outputs": {
+        "delivery-report.json": "3395ced6bca2698fa0475fef73300e8fbd342afd1354714971dd1b15460b1a44",
+        "acceptance-matrix.json": "69f00cad3f5e2568f29e35429a28464016f27654bd3e46928108ecb98c9d59a4",
+        "evidence/": "96d94268b725621c874fd7e236be792875529ca8d76ef371c0039a7ddcc83fc8"
+      },
+      "evidence": [
+        "delivery-report.json",
+        "acceptance-matrix.json",
+        "evidence/evidence-report.json"
+      ],
+      "detail": "封存 8 个文件（ZIP SHA 7186d8348a69…），干净环境零模型调用复验通过；证据包 14 项 SHA；验收矩阵判定 hold",
+      "reason": "",
+      "model_calls": 0,
+      "verified_at": "2026-12-18T18:29:44+08:00"
+    },
+    {
+      "index": 9,
+      "key": "evaluate",
+      "name": "三层评测（技术/业务/体验 + 严重错误闸门）",
+      "side": "B",
+      "stage_status": "done",
+      "verification_status": "verified",
+      "checker": "s9.evaluation / evaluate_run",
+      "passed": true,
+      "hash_scope": "final",
+      "inputs": {
+        "test-report.json": "1b7c85f833648ec0d54643021101513e010233abdb43bddd10132910166a44d1",
+        "integration-report.json": "70d23b6cfa38b396b33860a80d8de89ed88065a85d8859441b2a779716d75efe",
+        "delivery-report.json": "3395ced6bca2698fa0475fef73300e8fbd342afd1354714971dd1b15460b1a44"
+      },
+      "outputs": {
+        "evaluation-report.json": "4cf7fd3e2a5052809a66c82ae5fa1015973e46e533727768b4400c87c47b2bac"
+      },
+      "evidence": [
+        "evaluation-report.json"
+      ],
+      "detail": "北极星 1.0（excellent）/ 闸门 通过 / 严重错误 0",
+      "reason": "",
+      "model_calls": 0,
+      "verified_at": "2026-12-18T18:29:44+08:00"
+    },
+    {
+      "index": 10,
+      "key": "remediate",
+      "name": "评测后处置（分诊/升级/复评闭环）",
+      "side": "B",
+      "stage_status": "done",
+      "verification_status": "verified",
+      "checker": "s10.remediation / run_remediation",
+      "passed": true,
+      "hash_scope": "final",
+      "inputs": {
+        "evaluation-report.json": "4cf7fd3e2a5052809a66c82ae5fa1015973e46e533727768b4400c87c47b2bac"
+      },
+      "outputs": {
+        "remediation-report.json": "b5eb94bb6051ac962de52124cf07fee7439362fc38f3b4e6cef9e6e0922176f3"
+      },
+      "evidence": [
+        "remediation-report.json"
+      ],
+      "detail": "处置 accepted，0 轮，最终档位 excellent",
+      "reason": "",
+      "model_calls": 0,
+      "verified_at": "2026-12-18T18:29:45+08:00"
+    },
+    {
+      "index": 11,
+      "key": "online-eval",
+      "name": "线上评测（trace采样→评估器→归因→回归沉淀）",
+      "side": "B",
+      "stage_status": "done",
+      "verification_status": "verified",
+      "checker": "s11.attribution / check_regression",
+      "passed": true,
+      "hash_scope": "final",
+      "inputs": {
+        "events.jsonl": "ad2a80cbf71782ba2fc031773bcfce20835c021845bddf34761a2c99ab51a523",
+        "trace-sample.json": "09a7d26f26c37b1274b679ffd329459be9e12269f925b562d72b9f382abf3904"
+      },
+      "outputs": {
+        "online-eval-report.json": "924768bbbe7152d28f857cbc4854fcbdd9498a89c2034cb9b2b62195f1ac7b6e",
+        "attribution-report.json": "0fd5213c54ff3706484f7de2740d31032348b17eb02aeae0c50e230281a69e10",
+        "regression/cases.jsonl": null
+      },
+      "evidence": [
+        "online-eval-report.json",
+        "regression/cases.jsonl"
+      ],
+      "detail": "上线判定 ready；回归集为空，无需回归验证（vacuous pass）",
+      "reason": "",
+      "model_calls": 0,
+      "verified_at": "2026-12-18T18:29:45+08:00"
+    }
+  ],
+  "summary": "11 个阶段：11 有回执 / 0 无回执；11 通过 / 0 未通过 / 0 不适用"
+}

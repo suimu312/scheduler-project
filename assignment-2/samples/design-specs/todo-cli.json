@@ -1,0 +1,18 @@
+{
+  "spec_id": "A2-DEMO-TODO",
+  "title": "命令行待办清单",
+  "goal": "实现一个单用户在本地命令行使用的待办工具：增加、列出、完成、删除待办，数据持久化到同目录 JSON 文件，不涉及网络、并发与多用户",
+  "requirements": [
+    "REQ-1 实现核心模块 todo.py：提供 add / list_all / mark_done / delete / main 五个函数，支持 add / list / done / delete 四个子命令；数据存同目录 todos.json；完成或删除不存在的 ID 时打印“未找到”并以 0 退出，文件读写失败时打印错误并以 1 退出",
+    "REQ-2 编写自动化测试 test_T2.py：覆盖添加、列表、完成、删除四个正常流程，以及“删除不存在的 ID”这一异常分支；测试不依赖真实网络和系统时间",
+    "REQ-3 编写使用说明 README.md：包含四条命令的用法示例、数据文件位置说明和测试命令"
+  ],
+  "tasks": [],
+  "acceptance": [
+    "python todo.py add \"写报告\" high 能添加一条待办并在 todos.json 中看到",
+    "python todo.py list 能列出全部待办，输出是合法 JSON",
+    "python todo.py delete 999 打印“未找到”且退出码为 0",
+    "python -m unittest discover -p \"test_*.py\" 全部通过",
+    "把 final-project 复制到不含 todos.json 的干净目录后，再跑一次 unittest 仍全部通过"
+  ]
+}

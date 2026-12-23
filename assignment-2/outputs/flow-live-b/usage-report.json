@@ -1,0 +1,20 @@
+{
+  "calls": 4,
+  "live_calls": 4,
+  "offline_calls": 0,
+  "tokens": {
+    "prompt_tokens": 2737,
+    "completion_tokens": 4190,
+    "total_tokens": 6927
+  },
+  "token_reported_calls": 4,
+  "by_model": {
+    "qwen-plus": {
+      "calls": 4,
+      "prompt_tokens": 2737,
+      "completion_tokens": 4190,
+      "total_tokens": 6927
+    }
+  },
+  "note": "token 为 0 且 token_reported_calls=0 表示模型服务未返回 usage 字段，非表示免费；offline 调用无 token。"
+}

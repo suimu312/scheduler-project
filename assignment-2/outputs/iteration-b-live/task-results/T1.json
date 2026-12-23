@@ -1,0 +1,21 @@
+{
+  "task_id": "T1",
+  "status": "done",
+  "outputs": [
+    "wordcount.py"
+  ],
+  "model_called": true,
+  "model": "qwen-plus",
+  "mode": "live",
+  "feedback": "",
+  "summary": "dev 生成 1 个文件：wordcount.py；模型真实生成 1 个：wordcount.py；来源=大模型生成（wordcount.py:大模型生成）",
+  "attempts": 1,
+  "duration_s": 10.451,
+  "fatal": false,
+  "source": "llm",
+  "source_detail": "",
+  "functional_status": "implemented",
+  "file_sources": {
+    "wordcount.py": "llm"
+  }
+}

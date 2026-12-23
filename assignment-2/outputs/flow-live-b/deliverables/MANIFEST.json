@@ -1,0 +1,47 @@
+{
+  "generated_at": "2026-12-18T18:29:43+08:00",
+  "source": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\flow-live-b\\final-project",
+  "file_count": 8,
+  "files": [
+    {
+      "path": "analysis.md",
+      "bytes": 4754,
+      "sha256": "51b46ff15579b7388abb49132f4d77f5f3b0ebe3da439a86b4a6afd25786e2d2"
+    },
+    {
+      "path": "app.js",
+      "bytes": 15101,
+      "sha256": "5a03f91ca88fc7180be59a7e78b20f035d5b681e0ac8677c1aff494f807e2365"
+    },
+    {
+      "path": "architecture.md",
+      "bytes": 2698,
+      "sha256": "b08d17262faa6bfdc6d22db8d2e235da9f3cdd1e9520d0ebe8a307c252297990"
+    },
+    {
+      "path": "DELIVERY.md",
+      "bytes": 4562,
+      "sha256": "e017667bf029471f78de59c679c4f95c77b5f5c27e0820e000a8a173ffe310b0"
+    },
+    {
+      "path": "index.html",
+      "bytes": 8973,
+      "sha256": "bf310652befd5e5934aaf8670d97397fe8349a3afcb0a113df13cf49ca4f3cdc"
+    },
+    {
+      "path": "README.md",
+      "bytes": 3518,
+      "sha256": "6acb27a87fd3a2f3329c2796fe76a18ea232c0508b776ea043a4ab0370374331"
+    },
+    {
+      "path": "styles.css",
+      "bytes": 19480,
+      "sha256": "b93f4a049077c6deec81428abb182a974a1ed329b7e386d4b7117678ea11b67b"
+    },
+    {
+      "path": "test_web.py",
+      "bytes": 3787,
+      "sha256": "af8d701ebc509eb666499b2d243905b2770d3fd20e91c0f0706a4b86d650a33f"
+    }
+  ]
+}

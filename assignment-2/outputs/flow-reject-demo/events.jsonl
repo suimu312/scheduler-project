@@ -1,0 +1,6 @@
+{"ts": "2026-12-08T19:32:30+08:00", "stage": "stage", "actor": "stage-01", "action": "开始：规格读入与校验", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:30+08:00", "stage": "gate", "actor": "intake", "action": "阶段决策：approve", "result": "读入规格 A2-FLOW-TODO，需求 6 条", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:30+08:00", "stage": "stage", "actor": "stage-01", "action": "结束：规格读入与校验", "result": "done | 读入规格 A2-FLOW-TODO，需求 6 条", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:30+08:00", "stage": "stage", "actor": "stage-02", "action": "开始：规格评审", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:30+08:00", "stage": "gate", "actor": "review", "action": "阶段决策：reject", "result": "go：规格完整，可进入任务拆解", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:30+08:00", "stage": "stage", "actor": "stage-02", "action": "结束：规格评审", "result": "rejected | go：规格完整，可进入任务拆解", "model_called": false, "model": null, "mode": "offline"}

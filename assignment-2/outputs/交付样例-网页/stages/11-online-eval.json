@@ -1,0 +1,44 @@
+{
+  "index": 11,
+  "key": "online-eval",
+  "name": "线上评测（trace采样→评估器→归因→回归沉淀）",
+  "side": "B",
+  "status": "done",
+  "started_at": "2026-12-17T22:06:47+08:00",
+  "finished_at": "2026-12-17T22:06:48+08:00",
+  "duration_s": 0.975,
+  "summary": "线上评测：12 条 trace → 采样 12 → 评估 84 次（bad 0）→ 归因 0 条 → 回归集 0 条；上线结论 回归集为空，无需回归验证（vacuous pass）",
+  "artifacts": [
+    "trace-sample.json",
+    "online-eval-report.json",
+    "online-eval-report.md",
+    "attribution-report.json",
+    "attribution-report.md",
+    "regression/cases.jsonl"
+  ],
+  "decision": "approve",
+  "attempts": 1,
+  "mode": "offline",
+  "verification": {
+    "status": "verified",
+    "checker": "s11.attribution / check_regression",
+    "version": "a2-v1",
+    "inputs": {
+      "events.jsonl": "ae47e5dbfc0bcdb44723fbf2379dd470ba5e47ba4c2818a6bc8ae6b4f162eed8",
+      "trace-sample.json": "d609311c168c2ca90763d3eed188bfd4df1b7318a2ee78811af5d42f30a91a63"
+    },
+    "outputs": {
+      "online-eval-report.json": "2be7241470b72165faeb66fbd1d669cd8563dc880936c6fb6051c3feb68f4a71",
+      "attribution-report.json": "0fd5213c54ff3706484f7de2740d31032348b17eb02aeae0c50e230281a69e10",
+      "regression/cases.jsonl": null
+    },
+    "passed": true,
+    "evidence": [
+      "online-eval-report.json",
+      "regression/cases.jsonl"
+    ],
+    "detail": "上线判定 ready；回归集为空，无需回归验证（vacuous pass）",
+    "model_calls": 0,
+    "verified_at": "2026-12-17T22:06:48+08:00"
+  }
+}

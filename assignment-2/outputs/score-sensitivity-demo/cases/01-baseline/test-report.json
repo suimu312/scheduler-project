@@ -1,0 +1,34 @@
+{
+  "passed": true,
+  "protocol": {
+    "product_kind": "todo"
+  },
+  "functional_status": "功能已完成",
+  "checks": [
+    {
+      "name": "unit-test",
+      "exit_code": 0,
+      "stderr": "Ran 3 tests in 0.01s\n\nOK\n",
+      "stdout": ""
+    },
+    {
+      "name": "clean-env-verify",
+      "exit_code": 0,
+      "stdout": "OK"
+    },
+    {
+      "name": "business-acceptance",
+      "passed": true,
+      "case_results": [
+        {
+          "case": "t1",
+          "result": "ok"
+        },
+        {
+          "case": "t2",
+          "result": "ok"
+        }
+      ]
+    }
+  ]
+}

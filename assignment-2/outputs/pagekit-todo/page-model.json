@@ -1,0 +1,93 @@
+{
+  "brand": "DAYDREAM",
+  "nav": [
+    "About",
+    "Home",
+    "My List"
+  ],
+  "active_nav": 1,
+  "hero": {
+    "headline": "DAYDREAM",
+    "script": "Still Wandering",
+    "caption": "— 把待办，走成一场漫游 —",
+    "scene": "seaside",
+    "season": "SUMMER"
+  },
+  "intro": {
+    "title": "今日漫游",
+    "hint": "按你的节奏，一件一件来"
+  },
+  "items": [
+    {
+      "tag": "DAILY NOTE · 01",
+      "title": "整理这个夏天的目的地",
+      "desc": "把想去的地方列成清单，查好路线，挑一个不下雨的周末出发。",
+      "badge": "进行中",
+      "tone": "violet",
+      "cover": "c1",
+      "glyph": "✿",
+      "pill": "v"
+    },
+    {
+      "tag": "DAILY NOTE · 02",
+      "title": "读《设计心理学》第三章",
+      "desc": "做一页读书笔记，记下今天最有感触的那个观点，哪怕只有一句话。",
+      "badge": "待出发",
+      "tone": "pink",
+      "cover": "c2",
+      "glyph": "☾",
+      "pill": "p"
+    },
+    {
+      "tag": "DAILY NOTE · 03",
+      "title": "预约周末体检",
+      "desc": "选一个不用赶时间的上午，把这件事稳稳地写进日历里。",
+      "badge": "已抵达",
+      "tone": "sea",
+      "cover": "c3",
+      "glyph": "❋",
+      "pill": "s"
+    }
+  ],
+  "stats": [
+    {
+      "value": "25%",
+      "label": "今日进度",
+      "hint": "3 件事里抵达 1 站"
+    }
+  ],
+  "mini": [
+    {
+      "label": "全部站点",
+      "value": "3"
+    },
+    {
+      "label": "进行中",
+      "value": "1"
+    },
+    {
+      "label": "已抵达",
+      "value": "1"
+    }
+  ],
+  "mood": {
+    "icon": "☀",
+    "title": "晴，适合出发",
+    "sub": "城市 · 26°C"
+  },
+  "message": {
+    "title": "今日寄语",
+    "text": "路不远，慢一点也能到。",
+    "by": "写给正在漫游的你"
+  },
+  "polaroid": {
+    "caption": "summer, somewhere quiet · 2026",
+    "scene": ""
+  },
+  "stamp": [
+    "KEEP",
+    "CALM",
+    "& WANDER"
+  ],
+  "quote": "Slow down, breathe deeply, and enjoy the little things ✿ along the way."
+}

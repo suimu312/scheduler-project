@@ -1,0 +1,51 @@
+{
+  "spec_id": "A2-WEB-READING",
+  "conclusion": "go",
+  "model_conclusion": null,
+  "strict": false,
+  "gaps": [],
+  "risks": [],
+  "ambiguities": [],
+  "non_acceptable": [
+    "acceptance[1] 看不出怎么验证：网页标题为「我的书房」，卡片内容是书籍而非研发任务",
+    "acceptance[3] 看不出怎么验证：新增、开始读、读完后刷新页面数据仍在"
+  ],
+  "suggestions": [],
+  "findings": [
+    {
+      "code": "acceptance_not_checkable",
+      "severity": "warning",
+      "message": "acceptance[1] 看不出怎么验证：网页标题为「我的书房」，卡片内容是书籍而非研发任务",
+      "ref": "acceptance[1]"
+    },
+    {
+      "code": "acceptance_not_checkable",
+      "severity": "warning",
+      "message": "acceptance[3] 看不出怎么验证：新增、开始读、读完后刷新页面数据仍在",
+      "ref": "acceptance[3]"
+    }
+  ],
+  "scores": {
+    "completeness": 1.0,
+    "traceability": 1.0,
+    "testability": 0.667,
+    "overall": 0.9
+  },
+  "requirement_ids": [
+    "REQ-1",
+    "REQ-2",
+    "REQ-3",
+    "REQ-4",
+    "REQ-5",
+    "REQ-6",
+    "REQ-7",
+    "REQ-8"
+  ],
+  "reviewer": "rules",
+  "model_called": false,
+  "model": null,
+  "mode": "offline",
+  "requested_mode": "offline",
+  "checked_at": "2026-12-16T23:57:33+08:00",
+  "summary": "规格完整，可进入任务拆解"
+}

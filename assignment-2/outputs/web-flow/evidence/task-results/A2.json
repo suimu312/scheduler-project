@@ -1,0 +1,19 @@
+{
+  "task_id": "A2",
+  "status": "done",
+  "outputs": [
+    "architecture.md"
+  ],
+  "model_called": false,
+  "model": null,
+  "mode": "offline",
+  "feedback": "",
+  "summary": "架构设计智能体(architect) 完成 1 个产物：architecture.md；离线模板产出",
+  "attempts": 1,
+  "duration_s": 0.001,
+  "fatal": false,
+  "source": "template",
+  "source_detail": "",
+  "functional_status": "unknown",
+  "file_sources": {}
+}

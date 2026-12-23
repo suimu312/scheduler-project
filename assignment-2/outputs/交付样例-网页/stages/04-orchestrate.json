@@ -1,0 +1,35 @@
+{
+  "index": 4,
+  "key": "orchestrate",
+  "name": "编排计划（DAG/波次/关键路径）",
+  "side": "A",
+  "status": "done",
+  "started_at": "2026-12-17T22:06:43+08:00",
+  "finished_at": "2026-12-17T22:06:43+08:00",
+  "duration_s": 0.004,
+  "summary": "8 任务 / 5 波次 / 关键路径 A1→A2→A3→A6→A8",
+  "artifacts": [
+    "orchestration-plan.json"
+  ],
+  "decision": "approve",
+  "attempts": 1,
+  "mode": "offline",
+  "verification": {
+    "status": "verified",
+    "checker": "s4.orchestrator / validate_plan",
+    "version": "a2-v1",
+    "inputs": {
+      "task-list.json": "34a44fd0804a65438160ee4ef5ce28a81f7560ddb8a5d9281c20e8ff71b1acb7"
+    },
+    "outputs": {
+      "orchestration-plan.json": "103249e23baaf8f10580859c4cb4341bfe5ede1ccc1bef1c914b749a11e7f646"
+    },
+    "passed": true,
+    "evidence": [
+      "orchestration-plan.json"
+    ],
+    "detail": "DAG 校验通过：5 波次，关键路径 A1→A2→A3→A6→A8",
+    "model_calls": 0,
+    "verified_at": "2026-12-17T22:06:43+08:00"
+  }
+}

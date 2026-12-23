@@ -1,0 +1,111 @@
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "stage", "actor": "stage-01", "action": "开始：规格读入与校验", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "gate", "actor": "intake", "action": "阶段决策：approve", "result": "读入规格 A2-FLOW-TODO，需求 6 条", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "stage", "actor": "stage-01", "action": "结束：规格读入与校验", "result": "done | 读入规格 A2-FLOW-TODO，需求 6 条", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "stage", "actor": "stage-02", "action": "开始：规格评审", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "gate", "actor": "review", "action": "阶段决策：approve", "result": "go：规格完整，可进入任务拆解", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "stage", "actor": "stage-02", "action": "结束：规格评审", "result": "done | go：规格完整，可进入任务拆解", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "stage", "actor": "stage-03", "action": "开始：任务分解", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "gate", "actor": "decompose", "action": "阶段决策：approve", "result": "ValueError: 扩展任务分解校验未通过：\n- A4 依赖不存在的任务：T1\n- A7 依赖不存在的任务：T2\n- A8 依赖不存在的任务：T3\n- A9 依赖不存在的任务：T4\n- A11 依赖不存在的任务：T5", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "stage", "actor": "stage-03", "action": "结束：任务分解", "result": "failed | ValueError: 扩展任务分解校验未通过：\n- A4 依赖不存在的任务：T1\n- A7 依赖不存在的任务：T2\n- A8 依赖不存在的任务：T3\n- A9 依赖不存在的任务：T4\n- A11 依赖不存在的任务：T5", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "stage", "actor": "stage-04", "action": "开始：编排计划（DAG/波次/关键路径）", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "gate", "actor": "orchestrate", "action": "阶段决策：approve", "result": "KeyError: 'tasks'", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "stage", "actor": "stage-04", "action": "结束：编排计划（DAG/波次/关键路径）", "result": "failed | KeyError: 'tasks'", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "stage", "actor": "stage-05", "action": "开始：多智能体分工执行", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "gate", "actor": "execute", "action": "阶段决策：approve", "result": "KeyError: 'plan'", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "stage", "actor": "stage-05", "action": "结束：多智能体分工执行", "result": "failed | KeyError: 'plan'", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "stage", "actor": "stage-06", "action": "开始：自动化测试（独立阶段）", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "gate", "actor": "test", "action": "阶段决策：approve", "result": "最终项目目录不存在，测试未执行", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "stage", "actor": "stage-06", "action": "结束：自动化测试（独立阶段）", "result": "failed | 最终项目目录不存在，测试未执行", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "stage", "actor": "stage-07", "action": "开始：集成各智能体产出（独立阶段）", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "gate", "actor": "integrate", "action": "阶段决策：approve", "result": "KeyError: 'results'", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "stage", "actor": "stage-07", "action": "结束：集成各智能体产出（独立阶段）", "result": "failed | KeyError: 'results'", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "stage", "actor": "stage-08", "action": "开始：成果封存与复验（独立阶段）", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "gate", "actor": "output", "action": "阶段决策：approve", "result": "待交付项目目录不存在", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:30+08:00", "stage": "stage", "actor": "stage-08", "action": "结束：成果封存与复验（独立阶段）", "result": "failed | 待交付项目目录不存在", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "stage", "actor": "stage-01", "action": "开始：规格读入与校验", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "gate", "actor": "intake", "action": "阶段决策：approve", "result": "读入规格 A2-FLOW-TODO，需求 6 条", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "stage", "actor": "stage-01", "action": "结束：规格读入与校验", "result": "done | 读入规格 A2-FLOW-TODO，需求 6 条", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "stage", "actor": "stage-02", "action": "开始：规格评审", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "gate", "actor": "review", "action": "阶段决策：approve", "result": "go：规格完整，可进入任务拆解", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "stage", "actor": "stage-02", "action": "结束：规格评审", "result": "done | go：规格完整，可进入任务拆解", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "stage", "actor": "stage-03", "action": "开始：任务分解", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "gate", "actor": "decompose", "action": "阶段决策：approve", "result": "拆出 13 个任务 → A1:analyst, A2:test-engineer, A3:reviewer, A4:architect, A5:coder, A6:reviewer, A7:coder, A8:test-engineer, A9:test-engineer, A10:reviewer, A11:test-engineer, A12:reviewer, A13:delivery", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "stage", "actor": "stage-03", "action": "结束：任务分解", "result": "done | 拆出 13 个任务 → A1:analyst, A2:test-engineer, A3:reviewer, A4:architect, A5:coder, A6:reviewer, A7:coder, A8:test-engineer, A9:test-engineer, A10:reviewer, A11:test-engineer, A12:reviewer, A13:delivery", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "stage", "actor": "stage-04", "action": "开始：编排计划（DAG/波次/关键路径）", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "gate", "actor": "orchestrate", "action": "阶段决策：approve", "result": "13 任务 / 13 波次 / 关键路径 A1→A2→A3→A4→A5→A6→A7→A8→A9→A10→A11→A12→A13", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "stage", "actor": "stage-04", "action": "结束：编排计划（DAG/波次/关键路径）", "result": "done | 13 任务 / 13 波次 / 关键路径 A1→A2→A3→A4→A5→A6→A7→A8→A9→A10→A11→A12→A13", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "stage", "actor": "stage-05", "action": "开始：多智能体分工执行", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "orchestrate", "actor": "wave-1", "action": "开始波次", "result": "A1", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "execute", "actor": "A1", "action": "analyst 执行任务", "result": "done：需求分析智能体(analyst) / analyst 生成 1 个文件：todo.py", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "orchestrate", "actor": "wave-2", "action": "开始波次", "result": "A2", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "execute", "actor": "A2", "action": "test-engineer 执行任务", "result": "done：测试工程智能体(test-engineer) / test-engineer 生成 1 个文件：todo.py", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "orchestrate", "actor": "wave-3", "action": "开始波次", "result": "A3", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "execute", "actor": "A3", "action": "reviewer 执行任务", "result": "done：reviewer 生成 1 个文件：todo.py", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "orchestrate", "actor": "wave-4", "action": "开始波次", "result": "A4", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "execute", "actor": "A4", "action": "architect 执行任务", "result": "done：架构设计智能体(architect) / architect 生成 1 个文件：README.md", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "orchestrate", "actor": "wave-5", "action": "开始波次", "result": "A5", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "execute", "actor": "A5", "action": "coder 执行任务", "result": "done：编码智能体(coder) / coder 生成 1 个文件：README.md", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "orchestrate", "actor": "wave-6", "action": "开始波次", "result": "A6", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "execute", "actor": "A6", "action": "reviewer 执行任务", "result": "done：reviewer 生成 1 个文件：README.md", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "orchestrate", "actor": "wave-7", "action": "开始波次", "result": "A7", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "execute", "actor": "A7", "action": "coder 执行任务", "result": "done：编码智能体(coder) / coder 生成 1 个文件：todo.py", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "orchestrate", "actor": "wave-8", "action": "开始波次", "result": "A8", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "execute", "actor": "A8", "action": "test-engineer 执行任务", "result": "done：测试工程智能体(test-engineer) / test-engineer 生成 1 个文件：test_t4.py", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "orchestrate", "actor": "wave-9", "action": "开始波次", "result": "A9", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "execute", "actor": "A9", "action": "test-engineer 执行任务", "result": "done：测试工程智能体(test-engineer) / test-engineer 生成 1 个文件：README.md", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "orchestrate", "actor": "wave-10", "action": "开始波次", "result": "A10", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "execute", "actor": "A10", "action": "reviewer 执行任务", "result": "done：reviewer 生成 1 个文件：README.md", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "orchestrate", "actor": "wave-11", "action": "开始波次", "result": "A11", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "execute", "actor": "A11", "action": "test-engineer 执行任务", "result": "done：测试工程智能体(test-engineer) / test-engineer 生成 1 个文件：README.md", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "orchestrate", "actor": "wave-12", "action": "开始波次", "result": "A12", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "execute", "actor": "A12", "action": "reviewer 执行任务", "result": "done：reviewer 生成 1 个文件：README.md", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "orchestrate", "actor": "wave-13", "action": "开始波次", "result": "A13", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "execute", "actor": "A13", "action": "delivery 执行任务", "result": "done：交付智能体(delivery) / delivery 生成 1 个文件：README.md", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "orchestrate", "actor": "orchestrator", "action": "全部波次结束", "result": "关键路径 A1→A2→A3→A4→A5→A6→A7→A8→A9→A10→A11→A12→A13；共 13 个任务", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "gate", "actor": "execute", "action": "阶段决策：approve", "result": "13 个智能体任务执行完成：A1:需求分析智能体(analyst) / a | A2:测试工程智能体(test-enginee | A3:reviewer 生成 1 个文件：to | A4:架构设计智能体(architect) /", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "stage", "actor": "stage-05", "action": "结束：多智能体分工执行", "result": "done | 13 个智能体任务执行完成：A1:需求分析智能体(analyst) / a | A2:测试工程智能体(test-enginee | A3:reviewer 生成 1 个文件：to | A4:架构设计智能体(architect) /", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "stage", "actor": "stage-06", "action": "开始：自动化测试（独立阶段）", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "gate", "actor": "test", "action": "阶段决策：approve", "result": "3 项检查全部通过", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "stage", "actor": "stage-06", "action": "结束：自动化测试（独立阶段）", "result": "done | 3 项检查全部通过", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "stage", "actor": "stage-07", "action": "开始：集成各智能体产出（独立阶段）", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "gate", "actor": "integrate", "action": "阶段决策：approve", "result": "集成 13 个文件，缺失 0，冲突 0", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "stage", "actor": "stage-07", "action": "结束：集成各智能体产出（独立阶段）", "result": "done | 集成 13 个文件，缺失 0，冲突 0", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:45+08:00", "stage": "stage", "actor": "stage-08", "action": "开始：成果封存与复验（独立阶段）", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:46+08:00", "stage": "gate", "actor": "output", "action": "阶段决策：approve", "result": "封存 3 个文件，干净环境复验通过", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:31:46+08:00", "stage": "stage", "actor": "stage-08", "action": "结束：成果封存与复验（独立阶段）", "result": "done | 封存 3 个文件，干净环境复验通过", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "stage", "actor": "stage-01", "action": "开始：规格读入与校验", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "gate", "actor": "intake", "action": "阶段决策：approve", "result": "读入规格 A2-FLOW-TODO，需求 6 条", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "stage", "actor": "stage-01", "action": "结束：规格读入与校验", "result": "done | 读入规格 A2-FLOW-TODO，需求 6 条", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "stage", "actor": "stage-02", "action": "开始：规格评审", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "gate", "actor": "review", "action": "阶段决策：approve", "result": "go：规格完整，可进入任务拆解", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "stage", "actor": "stage-02", "action": "结束：规格评审", "result": "done | go：规格完整，可进入任务拆解", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "stage", "actor": "stage-03", "action": "开始：任务分解", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "gate", "actor": "decompose", "action": "阶段决策：approve", "result": "拆出 6 个任务 → A1:analyst, A2:architect, A3:coder, A4:test-engineer, A5:reviewer, A6:delivery", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "stage", "actor": "stage-03", "action": "结束：任务分解", "result": "done | 拆出 6 个任务 → A1:analyst, A2:architect, A3:coder, A4:test-engineer, A5:reviewer, A6:delivery", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "stage", "actor": "stage-04", "action": "开始：编排计划（DAG/波次/关键路径）", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "gate", "actor": "orchestrate", "action": "阶段决策：approve", "result": "6 任务 / 5 波次 / 关键路径 A1→A2→A3→A4→A6", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "stage", "actor": "stage-04", "action": "结束：编排计划（DAG/波次/关键路径）", "result": "done | 6 任务 / 5 波次 / 关键路径 A1→A2→A3→A4→A6", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "stage", "actor": "stage-05", "action": "开始：多智能体分工执行", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "orchestrate", "actor": "wave-1", "action": "开始波次", "result": "A1", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "execute", "actor": "A1", "action": "analyst 执行任务", "result": "done：需求分析智能体(analyst) 完成 1 个产物：analysis.md；离线模板产出", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "orchestrate", "actor": "wave-2", "action": "开始波次", "result": "A2", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "execute", "actor": "A2", "action": "architect 执行任务", "result": "done：架构设计智能体(architect) 完成 1 个产物：architecture.md；离线模板产出", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "orchestrate", "actor": "wave-3", "action": "开始波次", "result": "A3", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "execute", "actor": "A3", "action": "coder 执行任务", "result": "done：编码智能体(coder) / coder 生成 1 个文件：todo.py", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "orchestrate", "actor": "wave-4", "action": "开始波次", "result": "A4 / A5", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "execute", "actor": "A4", "action": "test-engineer 执行任务", "result": "done：测试工程智能体(test-engineer) / test-engineer 生成 1 个文件：test_T4.py", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "execute", "actor": "A5", "action": "reviewer 执行任务", "result": "done：reviewer 生成 1 个文件：README.md", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "orchestrate", "actor": "wave-5", "action": "开始波次", "result": "A6", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "execute", "actor": "A6", "action": "delivery 执行任务", "result": "done：交付智能体(delivery) 完成 1 个产物：DELIVERY.md；离线模板产出", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "orchestrate", "actor": "orchestrator", "action": "全部波次结束", "result": "关键路径 A1→A2→A3→A4→A6；共 6 个任务", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "gate", "actor": "execute", "action": "阶段决策：approve", "result": "6 个智能体任务执行完成：A1:需求分析智能体(analyst) 完成  | A2:架构设计智能体(architect) 完 | A3:编码智能体(coder) / coder | A4:测试工程智能体(test-enginee", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "stage", "actor": "stage-05", "action": "结束：多智能体分工执行", "result": "done | 6 个智能体任务执行完成：A1:需求分析智能体(analyst) 完成  | A2:架构设计智能体(architect) 完 | A3:编码智能体(coder) / coder | A4:测试工程智能体(test-enginee", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:13+08:00", "stage": "stage", "actor": "stage-06", "action": "开始：自动化测试（独立阶段）", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:14+08:00", "stage": "gate", "actor": "test", "action": "阶段决策：approve", "result": "3 项检查全部通过", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:14+08:00", "stage": "stage", "actor": "stage-06", "action": "结束：自动化测试（独立阶段）", "result": "done | 3 项检查全部通过", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:14+08:00", "stage": "stage", "actor": "stage-07", "action": "开始：集成各智能体产出（独立阶段）", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:14+08:00", "stage": "gate", "actor": "integrate", "action": "阶段决策：approve", "result": "集成 6 个文件，缺失 0，冲突 0", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:14+08:00", "stage": "stage", "actor": "stage-07", "action": "结束：集成各智能体产出（独立阶段）", "result": "done | 集成 6 个文件，缺失 0，冲突 0", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:14+08:00", "stage": "stage", "actor": "stage-08", "action": "开始：成果封存与复验（独立阶段）", "result": "", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:15+08:00", "stage": "gate", "actor": "output", "action": "阶段决策：approve", "result": "封存 6 个文件，干净环境复验通过", "model_called": false, "model": null, "mode": "offline"}
+{"ts": "2026-12-08T19:32:15+08:00", "stage": "stage", "actor": "stage-08", "action": "结束：成果封存与复验（独立阶段）", "result": "done | 封存 6 个文件，干净环境复验通过", "model_called": false, "model": null, "mode": "offline"}

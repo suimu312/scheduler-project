@@ -1,0 +1,37 @@
+{
+  "generated_at": "2026-12-08T19:32:25+08:00",
+  "source": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\flow-gate-demo\\final-project",
+  "file_count": 6,
+  "files": [
+    {
+      "path": "analysis.md",
+      "bytes": 335,
+      "sha256": "1861e8a04562ba4c2735bc03e80b3a260fbcf2faccdc350d79aefe678ef8d5d0"
+    },
+    {
+      "path": "architecture.md",
+      "bytes": 369,
+      "sha256": "fb05d89f9a7fee07502e44ff9c7d32990996a8f60827ce0971d9908d9c95f3f7"
+    },
+    {
+      "path": "DELIVERY.md",
+      "bytes": 346,
+      "sha256": "226f28c9ccc9cd33874efb82670bff83ba4599115a197bfa1837fcc82d299a33"
+    },
+    {
+      "path": "README.md",
+      "bytes": 353,
+      "sha256": "8836b46e86ee2ac0b0bddb704439a59726a1cd2e6e669e708e11ad0f536461e1"
+    },
+    {
+      "path": "test_T4.py",
+      "bytes": 1257,
+      "sha256": "050fcb4de3bf24addcbb9620eb6ea256988dda2436ab24e403002803542399e9"
+    },
+    {
+      "path": "todo.py",
+      "bytes": 2188,
+      "sha256": "e3f4fe481585e974fac0c167d3a886b3005c0991d18e0a80410a32f635bcda3c"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "task_id": "A13",
+  "status": "done",
+  "outputs": [
+    "README.md"
+  ],
+  "model_called": false,
+  "model": null,
+  "mode": "offline",
+  "feedback": "",
+  "summary": "交付智能体(delivery) / delivery 生成 1 个文件：README.md"
+}

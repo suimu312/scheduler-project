@@ -1,0 +1,21 @@
+{
+  "index": 8,
+  "key": "output",
+  "name": "成果封存与复验（独立阶段）",
+  "side": "B",
+  "status": "done",
+  "started_at": "2026-12-17T19:27:34+08:00",
+  "finished_at": "2026-12-17T19:27:34+08:00",
+  "duration_s": 0.402,
+  "summary": "封存 6 个文件（ZIP SHA 2f850093f71d…），干净环境零模型调用复验通过；证据包：evidence/（13 项产物 SHA）",
+  "artifacts": [
+    "deliverables/",
+    "deliverables/MANIFEST.json",
+    "deliverables.zip",
+    "delivery-report.json",
+    "evidence/"
+  ],
+  "decision": "approve",
+  "attempts": 1,
+  "mode": "offline"
+}

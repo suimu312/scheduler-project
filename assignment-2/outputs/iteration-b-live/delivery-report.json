@@ -1,0 +1,36 @@
+{
+  "passed": true,
+  "sealed_dir": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\iteration-b-live\\deliverables",
+  "zip_path": "C:\\Users\\suimu\\Documents\\GitHub\\scheduler-project\\assignment-2\\outputs\\iteration-b-live\\deliverables.zip",
+  "zip_sha256": "e8b21edfbf658a96774ad92f7ce6eccf5fe25c65d66cbcf937ee5051f885d615",
+  "file_count": 3,
+  "checks": [
+    {
+      "name": "clean-env-unit-test",
+      "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe -m unittest discover -p test_*.py",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "..\n----------------------------------------------------------------------\nRan 2 tests in 0.127s\n\nOK\n"
+    },
+    {
+      "name": "clean-env-run-entry",
+      "cmd": "C:\\Users\\suimu\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe C:\\Users\\suimu\\AppData\\Local\\Temp\\a2-delivery-7adl8se1\\project\\wordcount.py --help",
+      "exit_code": 0,
+      "stdout": "usage: wordcount.py [-h] [--json] [filepath]\n\nCount lines, words, and characters in a text file.\n\npositional arguments:\n  filepath    Path to the input file. If omitted, reads from stdin.\n\noptions:\n  -h, --help  show this help message and exit\n  --json      Output result in JSON format.\n",
+      "stderr": ""
+    }
+  ],
+  "reverification": {
+    "mode": "cold-start",
+    "model_calls": 0,
+    "description": "干净目录冷启动复验，只执行本地单测与入口，不调用任何大模型",
+    "clean_dir": true
+  },
+  "summary": "封存 3 个文件（ZIP SHA e8b21edfbf65…），干净环境零模型调用复验通过",
+  "artifacts": [
+    "deliverables/",
+    "deliverables/MANIFEST.json",
+    "deliverables.zip",
+    "delivery-report.json"
+  ]
+}

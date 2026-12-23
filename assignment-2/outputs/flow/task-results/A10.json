@@ -1,0 +1,12 @@
+{
+  "task_id": "A10",
+  "status": "done",
+  "outputs": [
+    "README.md"
+  ],
+  "model_called": false,
+  "model": null,
+  "mode": "offline",
+  "feedback": "",
+  "summary": "reviewer 生成 1 个文件：README.md"
+}

@@ -6,6 +6,9 @@
 
 - 文件位置：`assignment-1/outputs/design-spec.json`
 - 作业 2 独立演示时的样例：`assignment-2/samples/design-specs/`
+- **标准模板（v1.0）**：`docs/design-spec-template.md`，机器示例：`assignment-2/samples/design-spec-template.json`
+- 新规格推荐使用对象格式的 `requirements`（`id / text / acceptance[]`）；旧的字符串数组仍兼容（S1 会记 warning）。  
+  S1 会校验必填字段、需求编号唯一、每条需求有可测 acceptance、任务依赖存在且无环、`spec_ref` 可追溯；阻断项会让 S1 失败，不进入评审。
 
 ### 字段（先按这个搭，缺的字段在组内商量后补到这里）
 
@@ -14,7 +17,7 @@
   "spec_id": "规格编号",
   "title": "项目名称",
   "goal": "要做成什么，一句话",
-  "requirements": ["需求条目"],
+  "requirements": ["REQ-1 需求条目"],
   "tasks": [
     {
       "task_id": "任务编号",
@@ -27,6 +30,119 @@
 }
 ```
 
+### 作业 2 读这份规格时的校验口径（作业 1 对一下，能少踩坑）
+
+- `requirements` 每条建议带 **REQ 编号**（`REQ-1` / `FR-1` / `US-1` 都认）。没有编号不阻塞，但作业 2 只能按位置造号，追溯性会打折，评审报告里会记 warning。
+- `acceptance` 每条要能被「跑一下 / 看一眼」验证（如「`python xxx.py --json` 输出三个字段」），太短或缺动词会被标不可验收。
+- `tasks` 可空（作业 2 自己拆），也可以给草案：给了就按草案的 `task_id / depends_on` 接着拆，依赖不存在的任务会被评审拦下。
+- 作业 2 会额外检查「每条需求至少被一个任务覆盖」，覆盖不到的会直接报错，不静默往下跑。
+- 新增 S1 产物 `spec-validation.json`（模板校验结果）；S2 同时输出 `review-report.json` / `review-report.md`；S3 同时输出 `task-list.json` / `task-list.md`（长文本用 Markdown 展示）。
+- S2 / S3 的阶段 `verification` 现在额外带 `checks[]`：S2 检查结论合法、无 blocker、需求编号全部入报告、评分完整；S3 检查任务非空、validate_tasks 通过、每条需求覆盖、无孤立任务、每个任务有产出。任一检查失败该阶段即失败。
+
+## 作业 2 内部：规划编排侧 → 执行交付侧
+
+作业 2 两人之间只通过下面三个文件对接，不互相读源码。字段定义同时见 `assignment-2/src/contracts.py` 与 `assignment-2/分工文档.md` 第 5 节。
+
+### 1. 编排计划（静态交接，唯一计划文件）
+
+- 文件位置：`assignment-2/outputs/orchestration-plan.json`
+
+```json
+{
+  "spec_id": "对应规格编号",
+  "run_id": "20261208-160304-todo-cli",
+  "plan_version": 2,
+  "tasks": [
+    {
+      "task_id": "T1",
+      "role": "dev",
+      "description": "这个任务要做什么",
+      "inputs": {},
+      "outputs": ["todo.py"],
+      "depends_on": [],
+      "acceptance": ["验收标准"],
+      "spec_ref": "REQ-1",
+      "estimate": 3,
+      "phase": "实现"
+    }
+  ],
+  "dag": { "T1": [] },
+  "waves": [["T1"]],
+  "critical_path": ["T1"],
+  "edges": [{"from": "T1", "to": "T2"}],
+  "phases": [{"name": "实现", "tasks": ["T1"]}, {"name": "测试", "tasks": ["T2"]}],
+  "schedule": {
+    "method": "CPM",
+    "total_duration": 5,
+    "critical_tasks": ["T1", "T2"],
+    "layers": [{"layer": 1, "tasks": ["T1"]}],
+    "tasks": {"T1": {"phase": "实现", "duration": 3, "es": 0, "ef": 3, "ls": 0, "lf": 3, "slack": 0}}
+  },
+  "metrics": { "task_count": 3, "wave_count": 2, "max_parallel": 2, "parallel_gain": 1.2, "phase_count": 3, "total_duration": 5 },
+  "policies": {
+    "max_retry": 1, "retry_backoff_s": 0, "retry_backoff_max_s": 60, "timeout_s": 900,
+    "max_parallel": 4, "on_failure": "continue",
+    "human_gates": [], "final_gate": false
+  }
+}
+```
+
+同目录还有 `orchestration-plan.md`（波次表 + mermaid 图）和 `run-state.json`（运行期状态机快照），
+前者给人看，后者给作业 3 看，字段都不是新的契约，属于附加产物。
+
+> 人工调整过计划之后，可以用 `python assignment-2/src/main.py --plan <计划文件>` 直接执行，
+> 跳过重新评审和分解；计划字段仍然是上面这一份，没有新增契约。
+
+`run-state.json` 里每个任务额外有一份产物校验记录（附加字段，不改变上面计划契约）：
+
+```json
+"tasks": {
+  "T1": {
+    "status": "done",
+    "verify": {
+      "passed": true,
+      "checks": [{"name": "产出存在：todo.py", "passed": true}],
+      "detail": "全部产出存在"
+    }
+  }
+}
+```
+
+`verify.passed=false` 时任务会被编排器判为失败；作业 3 可以直接用这个字段画「校验通过？」菱形。
+
+### 2. 任务信封（运行时 A → B）
+
+编排器按 `role` 分发到 `assignment-2/src/agents/registry.py` 注册的 handler，字段即上面 `tasks` 数组的元素。
+
+### 3. 执行结果（运行时 B → A）
+
+- 文件位置：`assignment-2/outputs/task-results/<task_id>.json`
+
+```json
+{
+  "task_id": "T1",
+  "status": "done",
+  "outputs": ["todo.py"],
+  "model_called": false,
+  "model": null,
+  "mode": "offline",
+  "feedback": "",
+  "summary": "执行摘要",
+  "attempts": 1,
+  "duration_s": 0.42,
+  "fatal": false
+}
+```
+
+`status` 取 `done` / `failed` / `needs_human`；`mode` 取 `live` / `offline`。编排器据此推进状态机；没有这个文件，编排器就是空转。
+`attempts` / `duration_s` 由编排器回填；`fatal=true` 表示重试也没用的失败（预算、鉴权），编排器不会重试。
+
+### 4. 最终成果
+
+- 位置：`assignment-2/outputs/final-project/`
+- 必须可运行，并在干净环境复验一次。
+- 配套：`integration-report.json`、`test-report.json`。
+
 ## 运行记录（供作业 3 展示）
 
 - 事件流：每条记录一行 JSON，放到对应组的 `outputs/` 下，文件名组内定。
@@ -37,6 +153,8 @@
   - **作业1 新增两个内部阶段**：`requirement`（需求规格）、`design`（设计规格）。
     作业3 只认原有取值时忽略这两类即可，不影响展示主流程；要完整回放作业1 请一并接收。
   - 事件流由产生方追加写，消费方只读。
+- 作业 2 额外提供 `outputs/run-state.json`（运行期状态机快照）和 `outputs/orchestration-plan.json`
+  （计划 DAG / 波次 / 关键路径），作业 3 画编排图和任务状态时直接读这两个文件，不用解析源码。
 
 ## 约定
 

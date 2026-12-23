@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>作业 2 · 多智能体编排执行看板</title>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#182033; --panel-2:#1f2a42; --line:#2c3a58;
+    --text:#e6ecf5; --muted:#8fa1bd; --accent:#38bdf8; --accent-2:#a78bfa;
+    --ok:#34d399; --warn:#fbbf24; --err:#f87171; --chip:#26324d;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;line-height:1.5}
+  nav{position:sticky;top:0;z-index:20;background:rgba(15,20,32,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:14px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  nav h1{font-size:18px;font-weight:700}
+  nav .spacer{flex:1}
+  .tag{background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;color:var(--muted)}
+  .go{color:var(--ok);border-color:var(--ok)}
+  .wrap{max-width:1180px;margin:0 auto;padding:24px}
+  .stats{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:24px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .stat .num{font-size:24px;font-weight:700}
+  .stat .lbl{font-size:12px;color:var(--muted);margin-top:4px}
+  section{margin-bottom:28px}
+  h2{font-size:15px;color:var(--muted);font-weight:600;margin-bottom:14px;letter-spacing:.04em}
+  /* 流水线 */
+  .flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap}
+  .step{flex:1;min-width:130px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;position:relative}
+  .step .idx{font-size:12px;color:var(--accent)}
+  .step .name{font-weight:600;margin:4px 0}
+  .step .desc{font-size:12px;color:var(--muted)}
+  .arrow{align-self:center;color:var(--line);padding:0 6px;font-size:18px}
+  /* DAG 波次 */
+  .waves{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .wave{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .wave .wl{font-size:12px;color:var(--accent-2);margin-bottom:10px}
+  .node{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px;cursor:pointer;transition:border-color .15s}
+  .node:hover{border-color:var(--accent)}
+  .node .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .node .tid{font-weight:700}
+  .node .role{font-size:11px;color:var(--accent);background:var(--chip);border-radius:6px;padding:2px 8px}
+  .node .dep{font-size:12px;color:var(--muted)}
+  .node.crit{border-color:var(--warn)}
+  .pill{font-size:11px;border-radius:6px;padding:2px 8px}
+  .pill.live{color:var(--ok);background:rgba(52,211,153,.12)}
+  .pill.offline{color:var(--muted);background:rgba(143,161,189,.12)}
+  /* 任务卡片 */
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .card h3{font-size:15px;margin-bottom:8px}
+  .card .row{font-size:13px;margin:6px 0;color:var(--muted)}
+  .card .row b{color:var(--text)}
+  .card .acc{font-size:12px;color:var(--muted)}
+  .card .summary{font-size:12px;background:var(--panel-2);border-radius:10px;padding:10px;margin-top:10px}
+  /* 测试 / 集成 */
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .check{border-bottom:1px solid var(--line);padding:10px 0}
+  .check:last-child{border-bottom:0}
+  .check .ch{display:flex;justify-content:space-between;align-items:center}
+  .check .cmd{font-family:Consolas,monospace;font-size:11px;color:var(--muted);margin-top:4px;word-break:break-all}
+  .check .out{font-family:Consolas,monospace;font-size:11px;color:var(--muted);margin-top:6px;white-space:pre-wrap}
+  .status-ok{color:var(--ok)}
+  .status-err{color:var(--err)}
+  /* 事件流 */
+  .filters{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+  select{background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}
+  .timeline{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 18px;max-height:460px;overflow-y:auto}
+  .ev{display:grid;grid-template-columns:150px 110px 120px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .ev:last-child{border-bottom:0}
+  .ev .ts{color:var(--muted);font-family:Consolas,monospace;font-size:12px}
+  .ev .stage{color:var(--accent);font-size:12px}
+  .ev .actor{font-size:12px;color:var(--accent-2)}
+  .ev .result{color:var(--text)}
+  .ev .mode{justify-self:end}
+  .files{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .file{font-family:Consolas,monospace;font-size:12px;background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+  @media(max-width:900px){.stats{grid-template-columns:repeat(3,1fr)}.waves,.cards,.grid2{grid-template-columns:1fr}.ev{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<nav>
+  <h1>作业 2 · 多智能体编排执行看板</h1>
+  <span class="tag" id="nav-spec"></span>
+  <span class="tag go" id="nav-conclusion"></span>
+  <span class="spacer"></span>
+  <span class="tag">设计规格 → 分解 → 编排 → 执行 → 集成 → 测试 → 成果</span>
+</nav>
+
+<div class="wrap">
+  <div class="stats" id="stats"></div>
+
+  <section>
+    <h2>执行流水线</h2>
+    <div class="flow" id="flow"></div>
+  </section>
+
+  <section>
+    <h2>编排计划 · 波次与依赖（DAG）</h2>
+    <div class="waves" id="waves"></div>
+  </section>
+
+  <section>
+    <h2>任务与智能体执行</h2>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section>
+    <div class="grid2">
+      <div class="box">
+        <h2 style="margin-bottom:10px">测试报告</h2>
+        <div id="tests"></div>
+      </div>
+      <div class="box">
+        <h2 style="margin-bottom:10px">集成报告</h2>
+        <div id="integration"></div>
+        <div class="files" id="final-files"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>事件流（可观测）</h2>
+    <div class="filters">
+      <select id="f-stage"></select>
+      <select id="f-mode"></select>
+      <span class="tag" id="ev-count"></span>
+    </div>
+    <div class="timeline" id="timeline"></div>
+  </section>
+</div>
+
+<script>
+window.__DATA__ = JSON.parse("{\"review\": {\"spec_id\": \"A2-DEMO-TODO\", \"conclusion\": \"go\", \"gaps\": [], \"ambiguities\": [], \"non_acceptable\": [], \"checked_at\": \"2026-12-08T18:48:19+08:00\", \"summary\": \"规格完整，可进入任务拆解\"}, \"plan\": {\"spec_id\": \"A2-DEMO-TODO\", \"tasks\": [{\"task_id\": \"T1\", \"role\": \"dev\", \"description\": \"REQ-1 实现核心模块 todo.py 待办工具，支持 add/list/done/delete 四个命令并持久化到 JSON 文件\", \"inputs\": {\"spec_id\": \"A2-DEMO-TODO\", \"spec_ref\": \"REQ-1\"}, \"outputs\": [\"todo.py\"], \"depends_on\": [], \"acceptance\": [\"满足 REQ-1 对应的需求条目\"], \"spec_ref\": \"REQ-1\"}, {\"task_id\": \"T2\", \"role\": \"qa\", \"description\": \"REQ-2 编写自动化测试 test_T2.py，覆盖添加、列表、完成、删除的完整流程\", \"inputs\": {\"spec_id\": \"A2-DEMO-TODO\", \"spec_ref\": \"REQ-2\"}, \"outputs\": [\"test_t2.py\"], \"depends_on\": [\"T1\"], \"acceptance\": [\"满足 REQ-2 对应的需求条目\"], \"spec_ref\": \"REQ-2\"}, {\"task_id\": \"T3\", \"role\": \"reviewer\", \"description\": \"REQ-3 编写使用说明 README.md，包含命令行用法与测试命令\", \"inputs\": {\"spec_id\": \"A2-DEMO-TODO\", \"spec_ref\": \"REQ-3\"}, \"outputs\": [\"README.md\"], \"depends_on\": [\"T2\"], \"acceptance\": [\"满足 REQ-3 对应的需求条目\"], \"spec_ref\": \"REQ-3\"}], \"dag\": {\"T1\": [], \"T2\": [\"T1\"], \"T3\": [\"T2\"]}, \"waves\": [[\"T1\"], [\"T2\"], [\"T3\"]], \"critical_path\": [\"T1\", \"T2\", \"T3\"], \"policies\": {\"max_retry\": 1, \"timeout_s\": 900, \"human_gates\": []}}, \"integration\": {\"copied\": [\"todo.py\", \"test_t2.py\", \"README.md\"], \"missing\": [], \"conflicts\": [\"todo.py\", \"test_t2.py\", \"README.md\"], \"passed\": false, \"summary\": \"集成 3 个文件，缺失 0，冲突 3\"}, \"test\": {\"passed\": true, \"checks\": [{\"name\": \"unit-test\", \"cmd\": \"C:\\\\Users\\\\suimu\\\\AppData\\\\Local\\\\Doubao\\\\User Data\\\\sandbox_runtime\\\\bases\\\\ca52cca8393ceb2a8741a52854fa7fa0\\\\python\\\\python.exe -m unittest discover -p test_*.py\", \"exit_code\": 0, \"stdout\": \"\", \"stderr\": \"..\\n----------------------------------------------------------------------\\nRan 2 tests in 0.007s\\n\\nOK\\n\"}, {\"name\": \"run-project\", \"cmd\": \"C:\\\\Users\\\\suimu\\\\AppData\\\\Local\\\\Doubao\\\\User Data\\\\sandbox_runtime\\\\bases\\\\ca52cca8393ceb2a8741a52854fa7fa0\\\\python\\\\python.exe C:\\\\Users\\\\suimu\\\\Documents\\\\GitHub\\\\scheduler-project\\\\assignment-2\\\\outputs\\\\final-project\\\\todo.py list\", \"exit_code\": 0, \"stdout\": \"[]\\n\", \"stderr\": \"\"}, {\"cmd\": \"C:\\\\Users\\\\suimu\\\\AppData\\\\Local\\\\Doubao\\\\User Data\\\\sandbox_runtime\\\\bases\\\\ca52cca8393ceb2a8741a52854fa7fa0\\\\python\\\\python.exe -m unittest discover -p test_*.py\", \"exit_code\": 0, \"stdout\": \"\", \"stderr\": \"..\\n----------------------------------------------------------------------\\nRan 2 tests in 0.007s\\n\\nOK\\n\", \"name\": \"clean-env-verify\"}], \"summary\": \"3 项检查全部通过\"}, \"results\": {\"T1\": {\"task_id\": \"T1\", \"status\": \"done\", \"outputs\": [\"todo.py\"], \"model_called\": false, \"model\": null, \"mode\": \"offline\", \"feedback\": \"\", \"summary\": \"dev 生成 1 个文件：todo.py\"}, \"T2\": {\"task_id\": \"T2\", \"status\": \"done\", \"outputs\": [\"test_t2.py\"], \"model_called\": false, \"model\": null, \"mode\": \"offline\", \"feedback\": \"\", \"summary\": \"qa 生成 1 个文件：test_t2.py\"}, \"T3\": {\"task_id\": \"T3\", \"status\": \"done\", \"outputs\": [\"README.md\"], \"model_called\": false, \"model\": null, \"mode\": \"offline\", \"feedback\": \"\", \"summary\": \"reviewer 生成 1 个文件：README.md\"}}, \"events\": [{\"ts\": \"2026-12-08T14:19:06+08:00\", \"stage\": \"review\", \"actor\": \"A2-DEMO-TODO\", \"action\": \"规格评审\", \"result\": \"规格完整，可进入任务拆解\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:19:06+08:00\", \"stage\": \"decompose\", \"actor\": \"A2-DEMO-TODO\", \"action\": \"任务分解\", \"result\": \"生成 3 个任务\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:19:06+08:00\", \"stage\": \"orchestrate\", \"actor\": \"planner\", \"action\": \"生成编排计划\", \"result\": \"波次=3 关键路径=T1→T2→T3\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:19:06+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-1\", \"action\": \"开始波次\", \"result\": \"T1\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:19:06+08:00\", \"stage\": \"execute\", \"actor\": \"T1\", \"action\": \"dev 执行任务\", \"result\": \"done：dev 生成 1 个文件：todo.py\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:19:06+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-2\", \"action\": \"开始波次\", \"result\": \"T2\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:19:06+08:00\", \"stage\": \"execute\", \"actor\": \"T2\", \"action\": \"qa 执行任务\", \"result\": \"done：qa 生成 1 个文件：test_t2.py\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:19:06+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-3\", \"action\": \"开始波次\", \"result\": \"T3\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:19:06+08:00\", \"stage\": \"execute\", \"actor\": \"T3\", \"action\": \"reviewer 执行任务\", \"result\": \"done：reviewer 生成 1 个文件：README.md\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:19:06+08:00\", \"stage\": \"orchestrate\", \"actor\": \"orchestrator\", \"action\": \"全部波次结束\", \"result\": \"关键路径 T1→T2→T3；共 3 个任务\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:19:06+08:00\", \"stage\": \"integrate\", \"actor\": \"integrator\", \"action\": \"集成产出\", \"result\": \"集成 3 个文件，缺失 0，冲突 0\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:19:06+08:00\", \"stage\": \"test\", \"actor\": \"tester\", \"action\": \"自动化测试与复验\", \"result\": \"3 项检查全部通过\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:19:29+08:00\", \"stage\": \"review\", \"actor\": \"A2-DEMO-TODO\", \"action\": \"规格评审\", \"result\": \"规格完整，可进入任务拆解\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:19:29+08:00\", \"stage\": \"decompose\", \"actor\": \"A2-DEMO-TODO\", \"action\": \"任务分解\", \"result\": \"生成 3 个任务\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:19:29+08:00\", \"stage\": \"orchestrate\", \"actor\": \"planner\", \"action\": \"生成编排计划\", \"result\": \"波次=3 关键路径=T1→T2→T3\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:19:29+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-1\", \"action\": \"开始波次\", \"result\": \"T1\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:19:29+08:00\", \"stage\": \"execute\", \"actor\": \"T1\", \"action\": \"dev 执行任务\", \"result\": \"done：dev 生成 1 个文件：todo.py\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:19:29+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-2\", \"action\": \"开始波次\", \"result\": \"T2\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:19:29+08:00\", \"stage\": \"execute\", \"actor\": \"T2\", \"action\": \"qa 执行任务\", \"result\": \"done：qa 生成 1 个文件：test_t2.py\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:19:29+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-3\", \"action\": \"开始波次\", \"result\": \"T3\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:19:29+08:00\", \"stage\": \"execute\", \"actor\": \"T3\", \"action\": \"reviewer 执行任务\", \"result\": \"done：reviewer 生成 1 个文件：README.md\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:19:29+08:00\", \"stage\": \"orchestrate\", \"actor\": \"orchestrator\", \"action\": \"全部波次结束\", \"result\": \"关键路径 T1→T2→T3；共 3 个任务\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:19:29+08:00\", \"stage\": \"integrate\", \"actor\": \"integrator\", \"action\": \"集成产出\", \"result\": \"集成 3 个文件，缺失 0，冲突 1\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:19:30+08:00\", \"stage\": \"test\", \"actor\": \"tester\", \"action\": \"自动化测试与复验\", \"result\": \"3 项检查全部通过\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:46:26+08:00\", \"stage\": \"review\", \"actor\": \"A2-DEMO-TODO\", \"action\": \"规格评审\", \"result\": \"规格完整，可进入任务拆解\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:46:26+08:00\", \"stage\": \"decompose\", \"actor\": \"A2-DEMO-TODO\", \"action\": \"任务分解\", \"result\": \"生成 3 个任务\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:46:26+08:00\", \"stage\": \"orchestrate\", \"actor\": \"planner\", \"action\": \"生成编排计划\", \"result\": \"波次=3 关键路径=T1→T2→T3\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:46:26+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-1\", \"action\": \"开始波次\", \"result\": \"T1\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:46:26+08:00\", \"stage\": \"execute\", \"actor\": \"T1\", \"action\": \"dev 执行任务\", \"result\": \"done：dev 生成 1 个文件：todo.py\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:46:26+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-2\", \"action\": \"开始波次\", \"result\": \"T2\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:46:26+08:00\", \"stage\": \"execute\", \"actor\": \"T2\", \"action\": \"qa 执行任务\", \"result\": \"done：qa 生成 1 个文件：test_t2.py\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:46:26+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-3\", \"action\": \"开始波次\", \"result\": \"T3\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:46:26+08:00\", \"stage\": \"execute\", \"actor\": \"T3\", \"action\": \"reviewer 执行任务\", \"result\": \"done：reviewer 生成 1 个文件：README.md\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:46:26+08:00\", \"stage\": \"orchestrate\", \"actor\": \"orchestrator\", \"action\": \"全部波次结束\", \"result\": \"关键路径 T1→T2→T3；共 3 个任务\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:46:26+08:00\", \"stage\": \"integrate\", \"actor\": \"integrator\", \"action\": \"集成产出\", \"result\": \"集成 3 个文件，缺失 0，冲突 0\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:46:26+08:00\", \"stage\": \"test\", \"actor\": \"tester\", \"action\": \"自动化测试与复验\", \"result\": \"3 项检查全部通过\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:55:56+08:00\", \"stage\": \"review\", \"actor\": \"A2-DEMO-TODO\", \"action\": \"规格评审\", \"result\": \"规格完整，可进入任务拆解\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:55:56+08:00\", \"stage\": \"decompose\", \"actor\": \"A2-DEMO-TODO\", \"action\": \"任务分解\", \"result\": \"生成 3 个任务\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:55:56+08:00\", \"stage\": \"orchestrate\", \"actor\": \"planner\", \"action\": \"生成编排计划\", \"result\": \"波次=3 关键路径=T1→T2→T3\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:55:56+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-1\", \"action\": \"开始波次\", \"result\": \"T1\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:56:23+08:00\", \"stage\": \"execute\", \"actor\": \"T1\", \"action\": \"dev 执行任务\", \"result\": \"done：dev 生成 1 个文件：todo.py；模型真实生成 1 个：todo.py\", \"model_called\": true, \"model\": \"qwen-plus\", \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:56:23+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-2\", \"action\": \"开始波次\", \"result\": \"T2\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:56:45+08:00\", \"stage\": \"execute\", \"actor\": \"T2\", \"action\": \"qa 执行任务\", \"result\": \"done：qa 生成 1 个文件：test_t2.py；模型真实生成 1 个：test_t2.py\", \"model_called\": true, \"model\": \"qwen-plus\", \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:56:45+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-3\", \"action\": \"开始波次\", \"result\": \"T3\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:56:52+08:00\", \"stage\": \"execute\", \"actor\": \"T3\", \"action\": \"reviewer 执行任务\", \"result\": \"done：reviewer 生成 1 个文件：README.md；模型真实生成 1 个：README.md\", \"model_called\": true, \"model\": \"qwen-plus\", \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:56:52+08:00\", \"stage\": \"orchestrate\", \"actor\": \"orchestrator\", \"action\": \"全部波次结束\", \"result\": \"关键路径 T1→T2→T3；共 3 个任务\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:56:52+08:00\", \"stage\": \"integrate\", \"actor\": \"integrator\", \"action\": \"集成产出\", \"result\": \"集成 3 个文件，缺失 0，冲突 3\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:56:52+08:00\", \"stage\": \"test\", \"actor\": \"tester\", \"action\": \"自动化测试与复验\", \"result\": \"失败 2 项：unit-test, clean-env-verify\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:57:45+08:00\", \"stage\": \"review\", \"actor\": \"A2-DEMO-TODO\", \"action\": \"规格评审\", \"result\": \"规格完整，可进入任务拆解\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:57:45+08:00\", \"stage\": \"decompose\", \"actor\": \"A2-DEMO-TODO\", \"action\": \"任务分解\", \"result\": \"生成 3 个任务\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:57:45+08:00\", \"stage\": \"orchestrate\", \"actor\": \"planner\", \"action\": \"生成编排计划\", \"result\": \"波次=3 关键路径=T1→T2→T3\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:57:45+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-1\", \"action\": \"开始波次\", \"result\": \"T1\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:58:08+08:00\", \"stage\": \"execute\", \"actor\": \"T1\", \"action\": \"dev 执行任务\", \"result\": \"done：dev 生成 1 个文件：todo.py；模型真实生成 1 个：todo.py\", \"model_called\": true, \"model\": \"qwen-plus\", \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:58:08+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-2\", \"action\": \"开始波次\", \"result\": \"T2\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:58:21+08:00\", \"stage\": \"execute\", \"actor\": \"T2\", \"action\": \"qa 执行任务\", \"result\": \"done：qa 生成 1 个文件：test_t2.py；test_t2.py: 模型生成未通过校验（引用了不存在的本地模块：unittest.mock），已回退模板\", \"model_called\": true, \"model\": \"qwen-plus\", \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:58:21+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-3\", \"action\": \"开始波次\", \"result\": \"T3\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:58:29+08:00\", \"stage\": \"execute\", \"actor\": \"T3\", \"action\": \"reviewer 执行任务\", \"result\": \"done：reviewer 生成 1 个文件：README.md；模型真实生成 1 个：README.md\", \"model_called\": true, \"model\": \"qwen-plus\", \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:58:29+08:00\", \"stage\": \"orchestrate\", \"actor\": \"orchestrator\", \"action\": \"全部波次结束\", \"result\": \"关键路径 T1→T2→T3；共 3 个任务\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:58:29+08:00\", \"stage\": \"integrate\", \"actor\": \"integrator\", \"action\": \"集成产出\", \"result\": \"集成 3 个文件，缺失 0，冲突 3\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:58:30+08:00\", \"stage\": \"test\", \"actor\": \"tester\", \"action\": \"自动化测试与复验\", \"result\": \"失败 2 项：unit-test, clean-env-verify\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:59:12+08:00\", \"stage\": \"review\", \"actor\": \"A2-DEMO-TODO\", \"action\": \"规格评审\", \"result\": \"规格完整，可进入任务拆解\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:59:12+08:00\", \"stage\": \"decompose\", \"actor\": \"A2-DEMO-TODO\", \"action\": \"任务分解\", \"result\": \"生成 3 个任务\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:59:12+08:00\", \"stage\": \"orchestrate\", \"actor\": \"planner\", \"action\": \"生成编排计划\", \"result\": \"波次=3 关键路径=T1→T2→T3\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T14:59:12+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-1\", \"action\": \"开始波次\", \"result\": \"T1\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:59:32+08:00\", \"stage\": \"execute\", \"actor\": \"T1\", \"action\": \"dev 执行任务\", \"result\": \"done：dev 生成 1 个文件：todo.py；模型真实生成 1 个：todo.py\", \"model_called\": true, \"model\": \"qwen-plus\", \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:59:32+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-2\", \"action\": \"开始波次\", \"result\": \"T2\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:59:45+08:00\", \"stage\": \"execute\", \"actor\": \"T2\", \"action\": \"qa 执行任务\", \"result\": \"done：qa 生成 1 个文件：test_t2.py；模型真实生成 1 个：test_t2.py\", \"model_called\": true, \"model\": \"qwen-plus\", \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:59:45+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-3\", \"action\": \"开始波次\", \"result\": \"T3\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:59:58+08:00\", \"stage\": \"execute\", \"actor\": \"T3\", \"action\": \"reviewer 执行任务\", \"result\": \"done：reviewer 生成 1 个文件：README.md；模型真实生成 1 个：README.md\", \"model_called\": true, \"model\": \"qwen-plus\", \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:59:58+08:00\", \"stage\": \"orchestrate\", \"actor\": \"orchestrator\", \"action\": \"全部波次结束\", \"result\": \"关键路径 T1→T2→T3；共 3 个任务\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:59:58+08:00\", \"stage\": \"integrate\", \"actor\": \"integrator\", \"action\": \"集成产出\", \"result\": \"集成 3 个文件，缺失 0，冲突 3\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T14:59:59+08:00\", \"stage\": \"test\", \"actor\": \"tester\", \"action\": \"自动化测试与复验\", \"result\": \"3 项检查全部通过\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T15:01:46+08:00\", \"stage\": \"review\", \"actor\": \"A2-DEMO-TODO\", \"action\": \"规格评审\", \"result\": \"规格完整，可进入任务拆解\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T15:01:46+08:00\", \"stage\": \"decompose\", \"actor\": \"A2-DEMO-TODO\", \"action\": \"任务分解\", \"result\": \"生成 3 个任务\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T15:01:46+08:00\", \"stage\": \"orchestrate\", \"actor\": \"planner\", \"action\": \"生成编排计划\", \"result\": \"波次=3 关键路径=T1→T2→T3\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T15:01:46+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-1\", \"action\": \"开始波次\", \"result\": \"T1\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T15:02:06+08:00\", \"stage\": \"execute\", \"actor\": \"T1\", \"action\": \"dev 执行任务\", \"result\": \"done：dev 生成 1 个文件：todo.py；模型真实生成 1 个：todo.py\", \"model_called\": true, \"model\": \"qwen-plus\", \"mode\": \"live\"}, {\"ts\": \"2026-12-08T15:02:06+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-2\", \"action\": \"开始波次\", \"result\": \"T2\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T15:02:20+08:00\", \"stage\": \"execute\", \"actor\": \"T2\", \"action\": \"qa 执行任务\", \"result\": \"done：qa 生成 1 个文件：test_t2.py；模型真实生成 1 个：test_t2.py\", \"model_called\": true, \"model\": \"qwen-plus\", \"mode\": \"live\"}, {\"ts\": \"2026-12-08T15:02:20+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-3\", \"action\": \"开始波次\", \"result\": \"T3\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T15:02:33+08:00\", \"stage\": \"execute\", \"actor\": \"T3\", \"action\": \"reviewer 执行任务\", \"result\": \"done：reviewer 生成 1 个文件：README.md；模型真实生成 1 个：README.md\", \"model_called\": true, \"model\": \"qwen-plus\", \"mode\": \"live\"}, {\"ts\": \"2026-12-08T15:02:33+08:00\", \"stage\": \"orchestrate\", \"actor\": \"orchestrator\", \"action\": \"全部波次结束\", \"result\": \"关键路径 T1→T2→T3；共 3 个任务\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T15:02:33+08:00\", \"stage\": \"integrate\", \"actor\": \"integrator\", \"action\": \"集成产出\", \"result\": \"集成 3 个文件，缺失 0，冲突 3\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T15:02:34+08:00\", \"stage\": \"test\", \"actor\": \"tester\", \"action\": \"自动化测试与复验\", \"result\": \"3 项检查全部通过\", \"model_called\": false, \"model\": null, \"mode\": \"live\"}, {\"ts\": \"2026-12-08T18:48:19+08:00\", \"stage\": \"review\", \"actor\": \"A2-DEMO-TODO\", \"action\": \"规格评审\", \"result\": \"规格完整，可进入任务拆解\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T18:48:19+08:00\", \"stage\": \"decompose\", \"actor\": \"A2-DEMO-TODO\", \"action\": \"任务分解\", \"result\": \"生成 3 个任务\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T18:48:19+08:00\", \"stage\": \"orchestrate\", \"actor\": \"planner\", \"action\": \"生成编排计划\", \"result\": \"波次=3 关键路径=T1→T2→T3\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T18:48:19+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-1\", \"action\": \"开始波次\", \"result\": \"T1\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T18:48:19+08:00\", \"stage\": \"execute\", \"actor\": \"T1\", \"action\": \"dev 执行任务\", \"result\": \"done：dev 生成 1 个文件：todo.py\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T18:48:19+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-2\", \"action\": \"开始波次\", \"result\": \"T2\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T18:48:19+08:00\", \"stage\": \"execute\", \"actor\": \"T2\", \"action\": \"qa 执行任务\", \"result\": \"done：qa 生成 1 个文件：test_t2.py\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T18:48:19+08:00\", \"stage\": \"orchestrate\", \"actor\": \"wave-3\", \"action\": \"开始波次\", \"result\": \"T3\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T18:48:19+08:00\", \"stage\": \"execute\", \"actor\": \"T3\", \"action\": \"reviewer 执行任务\", \"result\": \"done：reviewer 生成 1 个文件：README.md\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T18:48:19+08:00\", \"stage\": \"orchestrate\", \"actor\": \"orchestrator\", \"action\": \"全部波次结束\", \"result\": \"关键路径 T1→T2→T3；共 3 个任务\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T18:48:19+08:00\", \"stage\": \"integrate\", \"actor\": \"integrator\", \"action\": \"集成产出\", \"result\": \"集成 3 个文件，缺失 0，冲突 3\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}, {\"ts\": \"2026-12-08T18:48:19+08:00\", \"stage\": \"test\", \"actor\": \"tester\", \"action\": \"自动化测试与复验\", \"result\": \"3 项检查全部通过\", \"model_called\": false, \"model\": null, \"mode\": \"offline\"}]}");
+</script>
+<script>
+(function(){
+  const D = window.__DATA__;
+  if(!D){ document.body.innerHTML = '<div style="padding:40px">未注入数据。</div>'; return; }
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+  $('nav-spec').textContent = '规格 ' + D.review.spec_id;
+  $('nav-conclusion').textContent = '评审：' + D.review.conclusion.toUpperCase();
+
+  // 统计
+  const liveCalls = D.events.filter(e=>e.model_called).length;
+  const testPass = D.test.checks.filter(c=>c.exit_code===0).length;
+  const stats = [
+    ['任务数', D.plan.tasks.length],
+    ['编排波次', D.plan.waves.length],
+    ['关键路径', D.plan.critical_path.length],
+    ['测试通过', testPass + '/' + D.test.checks.length],
+    ['模型调用事件', liveCalls],
+    ['集成文件', D.integration.copied.length]
+  ];
+  $('stats').innerHTML = stats.map(([l,n])=>`<div class="stat"><div class="num">${esc(n)}</div><div class="lbl">${esc(l)}</div></div>`).join('');
+
+  // 流水线
+  const stages = [
+    ['1','规格评审', D.review.summary],
+    ['2','任务分解', '生成 ' + D.plan.tasks.length + ' 个任务'],
+    ['3','编排计划', '波次 ' + D.plan.waves.length + '，关键路径 ' + D.plan.critical_path.join('→')],
+    ['4','智能体执行', 'dev / qa / reviewer 分工执行'],
+    ['5','集成', D.integration.summary],
+    ['6','测试与复验', D.test.summary]
+  ];
+  $('flow').innerHTML = stages.map(([i,n,d],idx)=>
+    `<div class="step"><div class="idx">STEP ${i}</div><div class="name">${esc(n)}</div><div class="desc">${esc(d)}</div></div>` +
+    (idx<stages.length-1?'<div class="arrow">→</div>':'')
+  ).join('');
+
+  // DAG 波次
+  const byId = {};
+  D.plan.tasks.forEach(t=>byId[t.task_id]=t);
+  const crit = new Set(D.plan.critical_path);
+  $('waves').innerHTML = D.plan.waves.map((wave,wi)=>{
+    const nodes = wave.map(tid=>{
+      const t = byId[tid]; const r = D.results[tid]||{};
+      const cls = crit.has(tid)?'node crit':'node';
+      const mode = r.mode||'offline';
+      return `<div class="${cls}" data-tid="${esc(tid)}">
+        <div class="top"><span class="tid">${esc(tid)}</span><span class="role">${esc(t.role)}</span></div>
+        <div class="dep">依赖：${t.depends_on.length?t.depends_on.join(', '):'—'}</div>
+        <div class="dep">产出：${esc((t.outputs||[]).join(', '))}</div>
+        <div class="dep"><span class="pill ${mode}">${esc(mode)}</span> ${r.model?esc(r.model):''}</div>
+      </div>`;
+    }).join('');
+    return `<div class="wave"><div class="wl">波次 ${wi+1}</div>${nodes}</div>`;
+  }).join('');
+
+  // 任务卡片
+  $('cards').innerHTML = D.plan.tasks.map(t=>{
+    const r = D.results[t.task_id]||{};
+    const mode = r.mode||'offline';
+    return `<div class="card">
+      <div class="top" style="display:flex;justify-content:space-between;align-items:center">
+        <h3>${esc(t.task_id)} · ${esc(t.role)}</h3>
+        <span class="pill ${mode}">${esc(mode)}</span>
+      </div>
+      <div class="row">描述：<b>${esc(t.description)}</b></div>
+      <div class="row">规格引用：<b>${esc(t.spec_ref)}</b></div>
+      <div class="row">依赖：<b>${esc(t.depends_on.length?t.depends_on.join(', '):'无')}</b></div>
+      <div class="row">产出文件：<b>${esc((t.outputs||[]).join(', '))}</b></div>
+      <div class="acc">验收：${esc((t.acceptance||[]).join('；'))}</div>
+      <div class="summary">${esc(r.summary||'—')}${r.model_called?('　模型：'+esc(r.model||'')):''}</div>
+    </div>`;
+  }).join('');
+
+  // 测试
+  $('tests').innerHTML = D.test.checks.map(c=>{
+    const ok = c.exit_code===0;
+    return `<div class="check">
+      <div class="ch"><span>${esc(c.name)}</span><span class="${ok?'status-ok':'status-err'}">${ok?'通过':'失败'}（exit ${c.exit_code}）</span></div>
+      <div class="cmd">${esc(c.cmd)}</div>
+      ${c.stderr?`<div class="out">${esc(c.stderr.trim())}</div>`:''}
+    </div>`;
+  }).join('');
+
+  // 集成
+  const it = D.integration;
+  $('integration').innerHTML = `
+    <div class="row" style="font-size:13px;margin:6px 0">结论：<b class="${it.passed?'status-ok':'status-err'}">${it.passed?'通过':'未通过'}</b></div>
+    <div class="row" style="font-size:13px;margin:6px 0">${esc(it.summary)}</div>
+    <div class="row" style="font-size:13px;margin:6px 0">缺失：<b>${esc((it.missing||[]).join(', ')||'无')}</b></div>
+    <div class="row" style="font-size:13px;margin:6px 0">冲突：<b>${esc((it.conflicts||[]).join(', ')||'无')}</b></div>`;
+  $('final-files').innerHTML = it.copied.map(f=>`<span class="file">${esc(f)}</span>`).join('');
+
+  // 事件流
+  const eventStages = [...new Set(D.events.map(e=>e.stage))];
+  const modes = [...new Set(D.events.map(e=>e.mode||'offline'))];
+  $('f-stage').innerHTML = '<option value="">全部阶段</option>' + eventStages.map(s=>`<option>${esc(s)}</option>`).join('');
+  $('f-mode').innerHTML = '<option value="">全部模式</option>' + modes.map(m=>`<option>${esc(m)}</option>`).join('');
+
+  function render(){
+    const fs = $('f-stage').value, fm = $('f-mode').value;
+    const list = D.events.filter(e=>(!fs||e.stage===fs)&&(!fm||(e.mode||'offline')===fm));
+    $('ev-count').textContent = list.length + ' 条';
+    $('timeline').innerHTML = list.map(e=>`
+      <div class="ev">
+        <span class="ts">${esc(e.ts)}</span>
+        <span class="stage">${esc(e.stage)}</span>
+        <span class="actor">${esc(e.actor)}</span>
+        <span class="result">${esc(e.action)}：${esc(e.result)}</span>
+        <span class="mode pill ${e.mode==='live'?'live':'offline'}">${esc(e.mode||'offline')}</span>
+      </div>`).join('') || '<div class="ev">无匹配事件</div>';
+  }
+  $('f-stage').onchange = render;
+  $('f-mode').onchange = render;
+  render();
+
+  // 节点点击高亮卡片
+  document.querySelectorAll('.node').forEach(n=>{
+    n.onclick = ()=>{
+      const tid = n.dataset.tid;
+      const cards = document.querySelectorAll('.card');
+      cards.forEach(c=>c.style.borderColor = c.querySelector('h3').textContent.startsWith(tid)?'var(--accent)':'var(--line)');
+      document.querySelectorAll('.card').forEach(c=>{ if(c.querySelector('h3').textContent.startsWith(tid)) c.scrollIntoView({behavior:'smooth',block:'center'}); });
+    };
+  });
+})();
+</script>
+</body>
+</html>

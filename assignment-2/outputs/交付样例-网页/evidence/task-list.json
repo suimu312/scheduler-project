@@ -1,0 +1,232 @@
+{
+  "spec_id": "A2-WEB-TODO",
+  "source": "execution_plan",
+  "task_count": 8,
+  "tasks": [
+    {
+      "task_id": "A1",
+      "role": "analyst",
+      "description": "梳理网页版待办清单的功能边界与验收点，明确数据只在浏览器本地保存",
+      "inputs": {
+        "spec_id": "A2-WEB-TODO",
+        "spec_ref": "REQ-1"
+      },
+      "outputs": [
+        "analysis.md"
+      ],
+      "depends_on": [],
+      "acceptance": [
+        "覆盖添加/完成/删除/持久化四类需求",
+        "给出可核对的验收点"
+      ],
+      "spec_ref": "REQ-1",
+      "estimate": 1,
+      "phase": "",
+      "subtasks": []
+    },
+    {
+      "task_id": "A2",
+      "role": "architect",
+      "description": "确定 index.html/styles.css/app.js 三件套职责划分与相互引用约定",
+      "inputs": {
+        "spec_id": "A2-WEB-TODO",
+        "spec_ref": "REQ-2"
+      },
+      "outputs": [
+        "architecture.md"
+      ],
+      "depends_on": [
+        "A1"
+      ],
+      "acceptance": [
+        "明确三个静态文件的接口约定",
+        "说明无需后端即可运行"
+      ],
+      "spec_ref": "REQ-2",
+      "estimate": 1,
+      "phase": "",
+      "subtasks": []
+    },
+    {
+      "task_id": "A3",
+      "role": "coder",
+      "description": "实现网页首页 index.html：添加表单、任务列表、计数区与样式脚本引用",
+      "inputs": {
+        "spec_id": "A2-WEB-TODO",
+        "spec_ref": "REQ-3"
+      },
+      "outputs": [
+        "index.html"
+      ],
+      "depends_on": [
+        "A2"
+      ],
+      "acceptance": [
+        "包含 form 与 ul 列表容器",
+        "正确引用 styles.css 与 app.js"
+      ],
+      "spec_ref": "REQ-3",
+      "estimate": 1,
+      "phase": "",
+      "subtasks": []
+    },
+    {
+      "task_id": "A4",
+      "role": "coder",
+      "description": "实现 styles.css：完成网页布局、任务项样式与响应式小屏适配",
+      "inputs": {
+        "spec_id": "A2-WEB-TODO",
+        "spec_ref": "REQ-4"
+      },
+      "outputs": [
+        "styles.css"
+      ],
+      "depends_on": [
+        "A2"
+      ],
+      "acceptance": [
+        "样式覆盖首页全部元素",
+        "包含小屏适配规则"
+      ],
+      "spec_ref": "REQ-4",
+      "estimate": 1,
+      "phase": "",
+      "subtasks": []
+    },
+    {
+      "task_id": "A5",
+      "role": "coder",
+      "description": "实现 app.js：用 localStorage 完成新增、勾选完成、删除与清除已完成",
+      "inputs": {
+        "spec_id": "A2-WEB-TODO",
+        "spec_ref": "REQ-5"
+      },
+      "outputs": [
+        "app.js"
+      ],
+      "depends_on": [
+        "A2"
+      ],
+      "acceptance": [
+        "四类交互均有事件绑定",
+        "数据写入本地存储"
+      ],
+      "spec_ref": "REQ-5",
+      "estimate": 1,
+      "phase": "",
+      "subtasks": []
+    },
+    {
+      "task_id": "A6",
+      "role": "test-engineer",
+      "description": "编写 test_web.py，静态验证首页结构、资源引用完整性与脚本事件绑定",
+      "inputs": {
+        "spec_id": "A2-WEB-TODO",
+        "spec_ref": "REQ-6"
+      },
+      "outputs": [
+        "test_web.py"
+      ],
+      "depends_on": [
+        "A3",
+        "A4",
+        "A5"
+      ],
+      "acceptance": [
+        "unittest discover 全部通过",
+        "资源缺失能被检出"
+      ],
+      "spec_ref": "REQ-6",
+      "estimate": 1,
+      "phase": "",
+      "subtasks": []
+    },
+    {
+      "task_id": "A7",
+      "role": "reviewer",
+      "description": "编写 README.md，说明网页打开方式与验证步骤",
+      "inputs": {
+        "spec_id": "A2-WEB-TODO",
+        "spec_ref": "REQ-7"
+      },
+      "outputs": [
+        "README.md"
+      ],
+      "depends_on": [
+        "A3",
+        "A4",
+        "A5"
+      ],
+      "acceptance": [
+        "包含打开方式与验证步骤"
+      ],
+      "spec_ref": "REQ-7",
+      "estimate": 1,
+      "phase": "",
+      "subtasks": []
+    },
+    {
+      "task_id": "A8",
+      "role": "delivery",
+      "description": "汇总 DELIVERY.md：产物清单、来源标注、验收结论与复验方法",
+      "inputs": {
+        "spec_id": "A2-WEB-TODO",
+        "spec_ref": "REQ-8"
+      },
+      "outputs": [
+        "DELIVERY.md"
+      ],
+      "depends_on": [
+        "A6",
+        "A7"
+      ],
+      "acceptance": [
+        "列出全部产物",
+        "说明零模型调用复验方法"
+      ],
+      "spec_ref": "REQ-8",
+      "estimate": 1,
+      "phase": "",
+      "subtasks": []
+    }
+  ],
+  "coverage": {
+    "requirements": {
+      "REQ-1": [
+        "A1"
+      ],
+      "REQ-2": [
+        "A2"
+      ],
+      "REQ-3": [
+        "A3"
+      ],
+      "REQ-4": [
+        "A4"
+      ],
+      "REQ-5": [
+        "A5"
+      ],
+      "REQ-6": [
+        "A6"
+      ],
+      "REQ-7": [
+        "A7"
+      ],
+      "REQ-8": [
+        "A8"
+      ]
+    },
+    "uncovered": [],
+    "orphan_tasks": [],
+    "role_distribution": {
+      "analyst": 1,
+      "architect": 1,
+      "coder": 3,
+      "test-engineer": 1,
+      "reviewer": 1,
+      "delivery": 1
+    },
+    "coverage_ratio": 1.0
+  }
+}

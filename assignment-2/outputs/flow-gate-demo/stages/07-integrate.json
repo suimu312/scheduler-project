@@ -1,0 +1,18 @@
+{
+  "index": 7,
+  "key": "integrate",
+  "name": "集成各智能体产出（独立阶段）",
+  "side": "B",
+  "status": "done",
+  "started_at": "2026-12-08T19:32:25+08:00",
+  "finished_at": "2026-12-08T19:32:25+08:00",
+  "duration_s": 0.023,
+  "summary": "集成 6 个文件，缺失 0，冲突 0",
+  "artifacts": [
+    "integration-report.json",
+    "final-project/"
+  ],
+  "decision": "approve",
+  "attempts": 1,
+  "mode": "offline"
+}

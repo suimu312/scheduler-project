@@ -1,0 +1,103 @@
+{
+  "run_id": "20261208-170034-wordcount-cli",
+  "spec_id": "A2-EXT-WORDCOUNT",
+  "status": "done",
+  "started_at": "2026-12-08T17:00:34+08:00",
+  "finished_at": "2026-12-08T17:00:34+08:00",
+  "mode": "offline",
+  "waves": [
+    [
+      "T1"
+    ],
+    [
+      "T2",
+      "T3"
+    ]
+  ],
+  "critical_path": [
+    "T1",
+    "T2"
+  ],
+  "policies": {
+    "max_retry": 1,
+    "retry_backoff_s": 0.0,
+    "timeout_s": 900,
+    "max_parallel": 4,
+    "on_failure": "continue",
+    "human_gates": [],
+    "final_gate": false
+  },
+  "tasks": {
+    "T1": {
+      "task_id": "T1",
+      "role": "dev",
+      "status": "done",
+      "wave": 1,
+      "depends_on": [],
+      "outputs": [
+        "wordcount.py"
+      ],
+      "attempts": 1,
+      "summary": "dev 生成 1 个文件：wordcount.py",
+      "model_called": false,
+      "model": null,
+      "mode": "offline",
+      "feedback": "",
+      "gate_action": "",
+      "started_at": "2026-12-08T17:00:34+08:00",
+      "ended_at": "2026-12-08T17:00:34+08:00",
+      "duration_s": 0.001
+    },
+    "T2": {
+      "task_id": "T2",
+      "role": "qa",
+      "status": "done",
+      "wave": 2,
+      "depends_on": [
+        "T1"
+      ],
+      "outputs": [
+        "test_wordcount.py"
+      ],
+      "attempts": 1,
+      "summary": "qa 生成 1 个文件：test_wordcount.py",
+      "model_called": false,
+      "model": null,
+      "mode": "offline",
+      "feedback": "",
+      "gate_action": "",
+      "started_at": "2026-12-08T17:00:34+08:00",
+      "ended_at": "2026-12-08T17:00:34+08:00",
+      "duration_s": 0.001
+    },
+    "T3": {
+      "task_id": "T3",
+      "role": "reviewer",
+      "status": "done",
+      "wave": 2,
+      "depends_on": [
+        "T1"
+      ],
+      "outputs": [
+        "README.md"
+      ],
+      "attempts": 1,
+      "summary": "reviewer 生成 1 个文件：README.md",
+      "model_called": false,
+      "model": null,
+      "mode": "offline",
+      "feedback": "",
+      "gate_action": "",
+      "started_at": "2026-12-08T17:00:34+08:00",
+      "ended_at": "2026-12-08T17:00:34+08:00",
+      "duration_s": 0.001
+    }
+  },
+  "counters": {
+    "done": 3,
+    "failed": 0,
+    "skipped": 0,
+    "retried": 0,
+    "gated": 0
+  }
+}

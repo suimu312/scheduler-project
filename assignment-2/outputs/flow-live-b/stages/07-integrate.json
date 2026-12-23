@@ -1,0 +1,37 @@
+{
+  "index": 7,
+  "key": "integrate",
+  "name": "集成各智能体产出（独立阶段）",
+  "side": "B",
+  "status": "done",
+  "started_at": "2026-12-18T18:29:43+08:00",
+  "finished_at": "2026-12-18T18:29:43+08:00",
+  "duration_s": 0.024,
+  "summary": "集成 8 个文件，缺失 0，冲突 0，接口一致性 29/29",
+  "artifacts": [
+    "integration-report.json",
+    "final-project/"
+  ],
+  "decision": "approve",
+  "attempts": 1,
+  "mode": "live",
+  "verification": {
+    "status": "verified",
+    "checker": "s7.integrator / interface_checks",
+    "version": "a2-v1",
+    "inputs": {
+      "workspace/": "97bd8c0f04bc381f20e0be96ba91e37c7b232e3cfb7f8439e80b3bff6064fa80",
+      "task-results/": "54fcb3cb6a4c9567d768e986e462d425ce85bb12634240d3f6938df7b407518e"
+    },
+    "outputs": {
+      "integration-report.json": "70d23b6cfa38b396b33860a80d8de89ed88065a85d8859441b2a779716d75efe"
+    },
+    "passed": true,
+    "evidence": [
+      "integration-report.json"
+    ],
+    "detail": "集成 8 个文件，缺失 0，冲突 0，接口一致性 29/29",
+    "model_calls": 0,
+    "verified_at": "2026-12-18T18:29:43+08:00"
+  }
+}

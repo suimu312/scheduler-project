@@ -1,0 +1,111 @@
+{
+  "spec_id": "A2-DEMO-TODO",
+  "conclusion": "go-with-risks",
+  "model_conclusion": "go",
+  "strict": false,
+  "gaps": [],
+  "risks": [
+    "REQ-1 中‘完成或删除不存在的 ID 时打印‘未找到’并以 0 退出’——‘未找到’是固定字符串还是可本地化/可配置？是否需带换行？",
+    "REQ-1 要求 todos.json 存于‘同目录’，但未明确是执行目录（cwd）还是脚本所在目录（__file__）；实际行为会影响可移植性和测试一致性。",
+    "acceptance 第二条‘输出是合法 JSON’未说明结构：是数组？对象？字段名（如 id, text, priority, completed）是否约定？是否允许额外字段？",
+    "acceptance 第一条‘能在 todos.json 中看到’不可验收：未定义‘看到’的判定方式（人工检查？自动化断言？JSON schema？是否存在重复/乱序/时间戳等干扰字段？）",
+    "acceptance 第三条仅要求‘打印‘未找到’且退出码为 0’，但未约束 stdout/stderr 分流——若错误信息输出到 stderr 而非 stdout，是否符合？未定义输出通道。",
+    "acceptance 第五条‘把 final-project 复制到不含 todos.json 的干净目录后……仍全部通过’中‘final-project’未定义来源、范围和复制方式（是否含 .git？是否递归？），无法构造确定性验收环境。"
+  ],
+  "ambiguities": [
+    "REQ-1 中‘完成或删除不存在的 ID 时打印‘未找到’并以 0 退出’——‘未找到’是固定字符串还是可本地化/可配置？是否需带换行？",
+    "REQ-1 要求 todos.json 存于‘同目录’，但未明确是执行目录（cwd）还是脚本所在目录（__file__）；实际行为会影响可移植性和测试一致性。",
+    "acceptance 第二条‘输出是合法 JSON’未说明结构：是数组？对象？字段名（如 id, text, priority, completed）是否约定？是否允许额外字段？"
+  ],
+  "non_acceptable": [
+    "acceptance 第一条‘能在 todos.json 中看到’不可验收：未定义‘看到’的判定方式（人工检查？自动化断言？JSON schema？是否存在重复/乱序/时间戳等干扰字段？）",
+    "acceptance 第三条仅要求‘打印‘未找到’且退出码为 0’，但未约束 stdout/stderr 分流——若错误信息输出到 stderr 而非 stdout，是否符合？未定义输出通道。",
+    "acceptance 第五条‘把 final-project 复制到不含 todos.json 的干净目录后……仍全部通过’中‘final-project’未定义来源、范围和复制方式（是否含 .git？是否递归？），无法构造确定性验收环境。"
+  ],
+  "suggestions": [
+    "REQ-1 可补充 todos.json 的预期 JSON Schema（如：数组，每项含 id: int, text: str, priority: str, created_at: ISO8601, completed: bool），便于测试断言。",
+    "REQ-2 可明确 test_T2.py 应使用 unittest.mock 替代真实文件 I/O，避免测试污染和环境依赖。",
+    "acceptance 可增加一条：‘python todo.py done 1 后再次 list，对应条目 completed 字段为 true’，覆盖状态变更的端到端验证。",
+    "README.md 的‘用法示例’建议补充各命令的完整参数语法（如 add <text> [priority]）、priority 可选值（low/medium/high）及默认值。"
+  ],
+  "findings": [
+    {
+      "code": "llm_ambiguity",
+      "severity": "warning",
+      "message": "REQ-1 中‘完成或删除不存在的 ID 时打印‘未找到’并以 0 退出’——‘未找到’是固定字符串还是可本地化/可配置？是否需带换行？",
+      "ref": ""
+    },
+    {
+      "code": "llm_ambiguity",
+      "severity": "warning",
+      "message": "REQ-1 要求 todos.json 存于‘同目录’，但未明确是执行目录（cwd）还是脚本所在目录（__file__）；实际行为会影响可移植性和测试一致性。",
+      "ref": ""
+    },
+    {
+      "code": "llm_ambiguity",
+      "severity": "warning",
+      "message": "acceptance 第二条‘输出是合法 JSON’未说明结构：是数组？对象？字段名（如 id, text, priority, completed）是否约定？是否允许额外字段？",
+      "ref": ""
+    },
+    {
+      "code": "llm_non_acceptable",
+      "severity": "warning",
+      "message": "acceptance 第一条‘能在 todos.json 中看到’不可验收：未定义‘看到’的判定方式（人工检查？自动化断言？JSON schema？是否存在重复/乱序/时间戳等干扰字段？）",
+      "ref": ""
+    },
+    {
+      "code": "llm_non_acceptable",
+      "severity": "warning",
+      "message": "acceptance 第三条仅要求‘打印‘未找到’且退出码为 0’，但未约束 stdout/stderr 分流——若错误信息输出到 stderr 而非 stdout，是否符合？未定义输出通道。",
+      "ref": ""
+    },
+    {
+      "code": "llm_non_acceptable",
+      "severity": "warning",
+      "message": "acceptance 第五条‘把 final-project 复制到不含 todos.json 的干净目录后……仍全部通过’中‘final-project’未定义来源、范围和复制方式（是否含 .git？是否递归？），无法构造确定性验收环境。",
+      "ref": ""
+    },
+    {
+      "code": "llm_suggestion",
+      "severity": "info",
+      "message": "REQ-1 可补充 todos.json 的预期 JSON Schema（如：数组，每项含 id: int, text: str, priority: str, created_at: ISO8601, completed: bool），便于测试断言。",
+      "ref": ""
+    },
+    {
+      "code": "llm_suggestion",
+      "severity": "info",
+      "message": "REQ-2 可明确 test_T2.py 应使用 unittest.mock 替代真实文件 I/O，避免测试污染和环境依赖。",
+      "ref": ""
+    },
+    {
+      "code": "llm_suggestion",
+      "severity": "info",
+      "message": "acceptance 可增加一条：‘python todo.py done 1 后再次 list，对应条目 completed 字段为 true’，覆盖状态变更的端到端验证。",
+      "ref": ""
+    },
+    {
+      "code": "llm_suggestion",
+      "severity": "info",
+      "message": "README.md 的‘用法示例’建议补充各命令的完整参数语法（如 add <text> [priority]）、priority 可选值（low/medium/high）及默认值。",
+      "ref": ""
+    }
+  ],
+  "scores": {
+    "completeness": 1.0,
+    "traceability": 1.0,
+    "testability": 1.0,
+    "overall": 1.0
+  },
+  "requirement_ids": [
+    "REQ-1",
+    "REQ-2",
+    "REQ-3"
+  ],
+  "reviewer": "rules+llm",
+  "model_called": true,
+  "model": "qwen-plus",
+  "mode": "live",
+  "requested_mode": "live",
+  "checked_at": "2026-12-08T17:04:28+08:00",
+  "summary": "规则校验通过，模型提出 6 条风险（已记录，不拦流程）"
+}

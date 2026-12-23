@@ -1,0 +1,36 @@
+{
+  "index": 10,
+  "key": "remediate",
+  "name": "评测后处置（分诊/升级/复评闭环）",
+  "side": "B",
+  "status": "done",
+  "started_at": "2026-12-18T18:29:44+08:00",
+  "finished_at": "2026-12-18T18:29:45+08:00",
+  "duration_s": 0.5,
+  "summary": "处置闭环：accepted（0 轮），放行交付 → 放行交付；最终档位 excellent，严重错误 0",
+  "artifacts": [
+    "remediation-report.json",
+    "remediation-report.md"
+  ],
+  "decision": "approve",
+  "attempts": 1,
+  "mode": "live",
+  "verification": {
+    "status": "verified",
+    "checker": "s10.remediation / run_remediation",
+    "version": "a2-v1",
+    "inputs": {
+      "evaluation-report.json": "4cf7fd3e2a5052809a66c82ae5fa1015973e46e533727768b4400c87c47b2bac"
+    },
+    "outputs": {
+      "remediation-report.json": "b5eb94bb6051ac962de52124cf07fee7439362fc38f3b4e6cef9e6e0922176f3"
+    },
+    "passed": true,
+    "evidence": [
+      "remediation-report.json"
+    ],
+    "detail": "处置 accepted，0 轮，最终档位 excellent",
+    "model_calls": 0,
+    "verified_at": "2026-12-18T18:29:45+08:00"
+  }
+}

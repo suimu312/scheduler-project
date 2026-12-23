@@ -1,0 +1,19 @@
+{
+  "task_id": "A5",
+  "status": "done",
+  "outputs": [
+    "app.js"
+  ],
+  "model_called": false,
+  "model": null,
+  "mode": "offline",
+  "feedback": "",
+  "summary": "编码智能体(coder) 完成 1 个产物：app.js；离线模板产出",
+  "attempts": 1,
+  "duration_s": 0.005,
+  "fatal": false,
+  "source": "template",
+  "source_detail": "",
+  "functional_status": "unknown",
+  "file_sources": {}
+}

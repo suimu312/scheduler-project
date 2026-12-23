@@ -1,0 +1,47 @@
+{
+  "copied": [
+    "analysis.md",
+    "architecture.md",
+    "index.html",
+    "styles.css",
+    "app.js",
+    "test_web.py",
+    "README.md",
+    "DELIVERY.md"
+  ],
+  "missing": [],
+  "conflicts": [],
+  "interface_checks": [
+    {
+      "name": "resource:styles.css",
+      "passed": true
+    },
+    {
+      "name": "resource:app.js",
+      "passed": true
+    },
+    {
+      "name": "dom-id:clear-done",
+      "passed": true
+    },
+    {
+      "name": "dom-id:todo-count",
+      "passed": true
+    },
+    {
+      "name": "dom-id:todo-form",
+      "passed": true
+    },
+    {
+      "name": "dom-id:todo-input",
+      "passed": true
+    },
+    {
+      "name": "dom-id:todo-list",
+      "passed": true
+    }
+  ],
+  "interface_failures": [],
+  "passed": true,
+  "summary": "集成 8 个文件，缺失 0，冲突 0，接口一致性 7/7"
+}
