@@ -103,6 +103,7 @@
     const project=s==='project';
     document.body.classList.toggle('project',project);
     byId('projectExtra').hidden=!project;
+    byId('demoToggle').open=!project;
     for(const button of byId('scn').querySelectorAll('button')){
       button.classList.toggle('on',button.dataset.s===s);
       button.setAttribute('aria-pressed',String(button.dataset.s===s));

@@ -50,7 +50,21 @@
   .scenario s{text-decoration:none}
   .scenarios button:hover{color:var(--v1)}
   .scenarios button.on{background:linear-gradient(135deg,var(--v1),var(--v2));color:#fff;box-shadow:0 4px 14px rgba(124,108,240,.34)}
+  .source-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+  .source-bar>[data-s=project]{border:1px solid var(--stroke);background:var(--glass-2);color:var(--v1);
+    padding:10px 16px;border-radius:999px;font-size:13px;font-weight:700;cursor:default;white-space:nowrap;
+    backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));box-shadow:var(--shadow-sm)}
+  .demoToggle{position:relative}
+  .demoToggle>summary{list-style:none;cursor:pointer;background:var(--glass-2);border:1px solid var(--stroke);
+    padding:10px 16px;border-radius:999px;font-size:13px;font-weight:600;color:var(--ink-soft);
+    backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));box-shadow:var(--shadow-sm);white-space:nowrap}
+  .demoToggle>summary::-webkit-details-marker{display:none}
+  .demoToggle>summary:hover,.demoToggle[open]>summary{color:var(--v1)}
+  .demoToggle[open] .scenarios{position:absolute;right:0;top:calc(100% + 8px);z-index:20;box-shadow:var(--shadow)}
+  .demoToggle .scenarios button{padding:8px 13px;font-size:12.5px}
   .scenario-note{font-size:12.5px;color:var(--ink-faint);margin-top:10px;max-width:760px;line-height:1.6}
+  .scenario-note .backProject{border:0;background:transparent;color:var(--v1);font-weight:700;cursor:pointer;
+    text-decoration:underline;padding:0 4px;font-size:12.5px}
 
   .glass{background:var(--glass);border:1px solid var(--stroke);
     -webkit-backdrop-filter:blur(var(--blur));backdrop-filter:blur(var(--blur));
@@ -249,12 +263,17 @@
       <h1>三层评测体系 · 可视化看板</h1>
       <p class="sub" id="source"></p>
     </div>
-    <div class="scenarios" id="scn" aria-label="评测数据来源">
-      <button data-s="project" hidden>当前项目</button>
-      <button data-s="normal" >正常交付</button>
-      <button data-s="severe">注入严重错误</button>
-      <button data-s="rework">返工 / 人工干预</button>
-      <button data-s="offline">离线阶段</button>
+    <div class="source-bar">
+      <button data-s="project" hidden>当前项目 · 真实报告</button>
+      <details class="demoToggle" id="demoToggle">
+        <summary>评测演示场景（模拟数据，不影响项目报告）</summary>
+        <div class="scenarios" id="scn" aria-label="评测演示场景">
+          <button data-s="normal" >正常交付</button>
+          <button data-s="severe">注入严重错误</button>
+          <button data-s="rework">返工 / 人工干预</button>
+          <button data-s="offline">离线阶段</button>
+        </div>
+      </details>
     </div>
   </div>
   <div class="scenario-note" id="scnNote"></div>
@@ -547,7 +566,9 @@ function renderOnlineEval(s,d){
 
 function render(s){
   const d=compute(s);
-  document.getElementById("scnNote").textContent=SCENARIOS[s].note;
+  document.getElementById("scnNote").innerHTML='⚠ 模拟演示场景 · 与当前项目报告无关'+
+    (window.frameElement?.projectReport?' <button data-s="project" class="backProject">返回当前项目 →</button>':'')+
+    '<br>'+SCENARIOS[s].note;
   const ns=document.getElementById("nsVal"); ns.textContent=d.north!==null?d.north.toFixed(2):"—";
   const ng=document.getElementById("nsGrade"); ng.className="grade "+gradeCls(d.grade); ng.textContent=gradeTxt(d.grade);
   const gate=document.getElementById("gate"); gate.className="gate"+(d.gate?"":" off");
