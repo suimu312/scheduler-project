@@ -24,7 +24,7 @@ from typing import Any, Callable, Optional
 from shared.observability import now_iso
 from verification import unverified_receipt
 
-DECISIONS = ("approve", "reject", "retry", "skip")
+DECISIONS = ("approve", "reject", "retry", "skip", "continue")
 
 
 @dataclass
@@ -155,6 +155,8 @@ class StageRunner:
                 )
             state.duration_s = round(time.monotonic() - started, 3)
 
+            # 把真实执行结果先写回状态，让人工门能识别「失败」并给出继续/重试选项。
+            state.status = status
             # A failed planning gate cannot be bypassed by a manual skip.
             decision = "auto" if side == "A" and status == "failed" else self._ask(state)
             state.decision = decision
@@ -169,7 +171,9 @@ class StageRunner:
 
         if decision == "reject":
             state.status = "rejected"
-        elif decision == "skip":
+        elif decision in ("skip", "continue"):
+            # 人工选择跳过或「继续跑完」：保留本阶段原始报告，不伪造通过，
+            # 但让后续阶段继续执行，至少产出可查看的结果。
             state.status = "skipped"
         else:
             state.status = status

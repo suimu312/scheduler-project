@@ -81,8 +81,25 @@ function renderWebGate(r) {
   root.hidden=!waiting;
   if(!waiting) {root.replaceChildren();return}
   const g=r.gate, s=r.stage_files?.[g.stage]||{};
+  if(g.failed&&typeof renderRecoveryCard==='function'){
+    root.innerHTML=(g.conflict_choices&&Object.keys(g.conflict_choices).length
+      ?renderConflictPicker(r,g):renderRecoveryCard(r,{gate:g}));
+    bindRecovery(root,submitReview);
+    const badge=$('#runBadge');
+    badge.textContent='等你决定';
+    badge.className='badge amber';
+    return;
+  }
   const files=(s.artifacts||[]).map(v=>v.split(/[\\/]/).filter(Boolean).at(-1)).join('、');
   const isTest=g.stage==='test'&&canReview(r);
+  if(isTest&&r.test?.passed===false&&typeof renderRecoveryCard==='function'){
+    root.innerHTML=renderRecoveryCard(r,{gate:g});
+    bindRecovery(root,submitReview);
+    const badge=$('#runBadge');
+    badge.textContent='等你决定';
+    badge.className='badge amber';
+    return;
+  }
   root.innerHTML=`<div class="gate-top"><strong>${esc(dashboard.stageLabel(g.stage))} · 待审查</strong>
     <span class="badge amber">第 ${esc(g.attempt)} 次</span>
     <button class="gate-link" id="inspectStage">查看阶段详情 ${icon('chevron')}</button></div>
@@ -111,24 +128,25 @@ function renderWebGate(r) {
   badge.className='badge amber';
 }
 
-async function submitReview(action,edit=null) {
+async function submitReview(action,edit=null,extra=null) {
   const r=state.run;
   if((!waitingGate(r)&&!canReview(r))||submittingGate) return false;
   const test=canReview(r);
-  const message=edit?$('#testEditMessage'):$(test?'#reviewMessage':'#gateMessage');
+  const message=edit?$('#testEditMessage'):$(test?'#reviewMessage':'#gateMessage')||$('#recoveryMessage');
   const feedback=$(test?'#reviewFeedback':'#gateFeedback')?.value.trim()||'';
-  const buttons=$$('[data-decision]:enabled,[data-stage-action]:enabled,[data-edit-test]:enabled,#scriptDialog[open] #saveTest:enabled');
+  const buttons=$$('[data-decision]:enabled,[data-stage-action]:enabled,[data-edit-test]:enabled,[data-recovery]:enabled,#scriptDialog[open] #saveTest:enabled');
   ++pollVersion;
   submittingGate=true;
   buttons.forEach(b=>b.disabled=true);
   if(message) message.textContent='正在提交…';
   try {
     await api(`/api/run/${encodeURIComponent(r.id)}/gate`,{
-      action,gate_id:r.gate.task_id,feedback,...(edit?{edit}:{})
+      action,gate_id:r.gate.task_id,feedback,...(edit?{edit}:{}),...(extra||{})
     });
     if(edit) $('#scriptDialog').close();
     if(message) message.textContent='已提交，正在更新运行结果。';
-    toast({approve:'已通过',reject:'已驳回，本次运行停止',retry:edit?'已提交修改，正在重新测试':'正在重新执行本阶段',skip:'已记录跳过'}[action]);
+    toast({approve:'已通过',continue:'已选择继续跑完，将产出结果',reject:'已驳回，本次运行停止',
+      retry:edit?'已提交修改，正在重新测试':'正在重新执行本阶段',skip:'已记录跳过'}[action]);
     r.gate=null;
     const follow=test&&state.reviewFromGraph&&['approve','skip'].includes(action)&&state.view==='artifacts';
     if(follow){

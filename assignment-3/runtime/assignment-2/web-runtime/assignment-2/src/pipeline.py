@@ -758,7 +758,7 @@ def _run_pipeline_body(
                 print("[流水线] 规格评审未通过，流程停止")
                 _write_reports(output_dir, runner, ledger)
                 return 2
-            if state.status == "failed":
+            if state.status == "failed" and state.decision != "continue":
                 print(f"[流水线] 阶段 {key} 失败，停止后续阶段：{state.summary[:160]}")
                 _write_reports(output_dir, runner, ledger)
                 return 1

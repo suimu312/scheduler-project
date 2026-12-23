@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="pipeline.css">
   <link rel="stylesheet" href="task-editor.css?v=3">
   <link rel="stylesheet" href="task-board.css">
+  <link rel="stylesheet" href="recovery.css">
 </head>
 <body>
   <aside class="sidebar">
@@ -60,7 +61,7 @@
     </main>
   </div>
   <dialog id="editorDialog"><form method="dialog" class="dialog-head"><h2 id="editorTitle">查看产物</h2><button class="icon-button" aria-label="关闭">×</button></form><div class="editor-meta" id="editorMeta"></div><textarea id="fileEditor" spellcheck="false" aria-label="产物内容"></textarea><div class="editor-message" id="editorMessage"></div><div class="dialog-actions"><span id="editFileAction"></span><button class="button secondary" id="downloadFile">下载文件</button><button class="button secondary" id="saveFile">保存修改</button><button class="button primary" id="saveResume">保存并继续运行</button></div></dialog>
-  <dialog id="helpDialog"><form method="dialog" class="dialog-head"><h2>准备好，让流程跑起来</h2><button class="icon-button" aria-label="关闭">×</button></form><div class="help-content"><p>选择网页规格后，可用「运行全流程」在测试后审查，或选择「单步执行」逐阶段审查。跳过会保留本阶段已有的产物，驳回会立即停止。点击<strong>运行全流程</strong>，会在你的电脑执行 Python 后端。</p><ol><li>左侧选择待办清单或文本统计规格。</li><li>离线模式无需密钥；开启慢速演示，更容易观察每个任务。</li><li>点击暂停，等待当前任务批次结束。</li><li>打开任务产物，修改后选择保存并继续。受影响的下游任务将重新执行。</li></ol><div class="info-box">在线运行请在本机 .env 配置模型，不要把密钥填入页面。任务来源按实际报告标注。</div><p class="muted">拖动节点只调整图的布局，不改变任务依赖。历史记录支持查看和下载；仅当前暂停的运行支持编辑。</p></div></dialog>
+  <dialog id="helpDialog"><form method="dialog" class="dialog-head"><h2>准备好，让流程跑起来</h2><button class="icon-button" aria-label="关闭">×</button></form><div class="help-content"><p>选择网页规格后，可用「运行全流程」在测试后审查，或选择「单步执行」逐阶段审查。若某一步自动检查没通过，界面会用大白话列出原因，你可以选「继续跑完，先拿到网页结果」、「重试这一步」或「停止」；遇到多个页面版本冲突，直接选想保留的版本即可继续。点击<strong>运行全流程</strong>，会在你的电脑执行 Python 后端。</p><ol><li>左侧选择待办清单或文本统计规格。</li><li>离线模式无需密钥；开启慢速演示，更容易观察每个任务。</li><li>点击暂停，等待当前任务批次结束。</li><li>打开任务产物，修改后选择保存并继续。受影响的下游任务将重新执行。</li></ol><div class="info-box">在线运行请在本机 .env 配置模型，不要把密钥填入页面。任务来源按实际报告标注。</div><p class="muted">拖动节点只调整图的布局，不改变任务依赖。历史记录支持查看和下载；仅当前暂停的运行支持编辑。</p></div></dialog>
 
   <dialog id="handoffDialog" aria-labelledby="handoffTitle"><form method="dialog" class="dialog-head"><h2 id="handoffTitle">导入作业一设计规格</h2><button class="icon-button" aria-label="关闭">×</button></form><div class="handoff-body"><div class="handoff-picker"><label for="handoffSelect">来源运行</label><select id="handoffSelect" disabled aria-label="选择作业一运行"></select><button class="button small" id="refreshA1" type="button">刷新列表</button></div><p id="handoffMessage" class="handoff-message" aria-live="polite"></p><div id="handoffPreview"></div><div id="handoffError" class="handoff-error" role="alert" hidden></div></div><div class="dialog-actions"><a class="button secondary" href="/assignment-1/">前往作业一</a><button class="button primary" id="confirmA1Import" type="button" disabled>导入并查看规格</button></div></dialog>
   <dialog class="code-dialog" id="specDialog" aria-labelledby="specHeading">
@@ -127,6 +128,7 @@
   <script src="task-details.js"></script>
   <script src="task-board.js"></script>
   <script src="pipeline.js"></script>
+  <script src="recovery.js"></script>
   <script src="controls.js"></script>
   <script src="task-editor.js?v=3"></script>
   <script src="desk-flow.js"></script>

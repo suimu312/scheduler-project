@@ -1,0 +1,48 @@
+/* 简化失败界面：先给结论与选择，代码细节默认收起 */
+.recovery-card{border:1px solid #f3d5a8;border-radius:14px;padding:20px 22px;margin:0 0 18px;
+  background:linear-gradient(#fffaf1,#fff 120px);box-shadow:0 4px 18px #8a5a1a0d;overflow-wrap:anywhere}
+.recovery-card .rec-head{display:flex;align-items:flex-start;gap:12px}
+.recovery-card .rec-mark{width:34px;height:34px;border-radius:10px;background:#fff0d6;color:#b4660b;
+  display:grid;place-items:center;flex:none}
+.recovery-card .rec-mark svg{width:19px;height:19px}
+.recovery-card h3{margin:0;font-size:16px;font-weight:700;color:#3a2a14}
+.recovery-card .rec-head p{margin:3px 0 0;font-size:13px;color:#6d5b42}
+.recovery-card .rec-head .badge{margin-left:auto}
+.recovery-card .rec-warn{margin:12px 0 0;padding:10px 12px;border-radius:9px;background:#fff4e2;
+  color:#8a530a;font-size:13px}
+.recovery-card .rec-list{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:9px}
+.recovery-card .rec-item{display:flex;gap:11px;align-items:flex-start;padding:10px 12px;border-radius:10px;
+  background:#fff;border:1px solid #f0e4d0}
+.recovery-card .rec-num{width:22px;height:22px;border-radius:50%;background:#f4e5cc;color:#8a530a;
+  font-size:12px;font-weight:700;display:grid;place-items:center;flex:none;margin-top:1px}
+.recovery-card .rec-item strong{font-size:13px;color:#3a2a14}
+.recovery-card .rec-item p{margin:2px 0;font-size:12px;color:#5c4b33;line-height:1.55}
+.recovery-card .rec-item small{font-size:12px;color:#8a744f}
+.recovery-card .rec-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.recovery-card .rec-primary{min-width:230px}
+.recovery-card #recoveryMessage{font-size:12px;color:#af3136;width:100%}
+.recovery-card .rec-details{margin-top:12px;border-top:1px dashed #e8d9c0;padding-top:8px}
+.recovery-card .rec-details summary{cursor:pointer;font-size:12px;color:#6d5b42;user-select:none}
+.recovery-card .rec-detail-body{margin-top:10px;max-height:340px;overflow:auto}
+.recovery-card .rec-detail-block{margin-bottom:10px}
+.recovery-card .rec-detail-block strong{display:block;font-size:12px;color:#3a2a14;margin-bottom:4px}
+.recovery-card .rec-detail-block pre{margin:0;white-space:pre-wrap;word-break:break-word;
+  background:#f6f7fb;border:1px solid #e9edf4;border-radius:8px;padding:10px;font-size:11px;
+  line-height:1.5;color:#3f4a61;max-height:180px;overflow:auto}
+.recovery-card .rec-detail-block p{margin:0;font-size:11px;color:#5c6a84}
+.conflict-card{border-color:#c9dafd;background:linear-gradient(#f5f9ff,#fff 120px)}
+.conflict-card .rec-mark{background:#e6efff;color:#2b4fa8}
+.conflict-card h3{color:#1c2f5c}
+.conflict-card .rec-conflict-file{margin-top:12px;padding:12px 14px;border:1px solid #dce7fd;border-radius:10px;background:#fff}
+.conflict-card .rec-conflict-file h4{margin:0 0 3px;font-size:13px;color:#1c2f5c}
+.conflict-card .rec-conflict-file p{margin:0 0 8px;font-size:12px;color:#5c6a84}
+.conflict-card .rec-versions{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:9px}
+.conflict-card .rec-version{display:flex;gap:9px;align-items:flex-start;padding:10px;border:1px solid #dce7fd;
+  border-radius:9px;cursor:pointer;transition:border-color .15s,background .15s}
+.conflict-card .rec-version:hover,.conflict-card .rec-version:has(input:checked){border-color:#425aef;background:#f5f8ff}
+.conflict-card .rec-version input{margin-top:3px}
+.conflict-card .rec-version strong{display:block;font-size:13px}
+.conflict-card .rec-version em{display:block;font-size:12px;font-style:normal;color:#425aef;margin:2px 0}
+.conflict-card .rec-version small{display:block;font-size:11px;color:#7a849b}
+details.rec-files{border:1px solid var(--line);border-radius:9px;padding:9px 12px;margin:12px 0;background:#fff}
+details.rec-files summary{cursor:pointer;font-size:12px;color:#53627b}

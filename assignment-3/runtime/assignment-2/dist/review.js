@@ -65,11 +65,10 @@ function reviewCard(r) {
         `<p class="qa-source">${esc(suiteNote)}</p>`:''}</div></li>`;
   }).join('');
   const decisions = (r.decisions || []).filter(d=>!d.stage||d.stage==='test').map(d =>
-    `<p>第 ${esc(d.attempt)} 轮 · ${esc(reviewActions[d.action])} ${esc(d.feedback)}</p>`).join('');
-  return `<section class="audit-card review-card" id="reviewCard" aria-labelledby="reviewHeading">
-    <div class="audit-head"><h3 id="reviewHeading">人工审查</h3>
-      <span class="badge ${active?'amber':r.test_stage?.decision==='reject'?'red':'neutral'}">${reviewStatus(r)}</span></div>
-    <p>测试协议 ${esc(protocol.schema_version || '—')} · ${esc(protocol.product_kind || '—')} · ${review.checklist.filter(c=>c.passed===true).length} / ${review.checklist.length} 项通过</p>
+    `<p>第 ${esc(d.attempt)} 轮 · ${esc(reviewActions[d.action]||d.action)} ${esc(d.feedback)}</p>`).join('');
+  const failed=r.test?.passed===false;
+  const simple=failed&&active&&typeof renderRecoveryCard==='function';
+  const raw=`<p>测试协议 ${esc(protocol.schema_version || '—')} · ${esc(protocol.product_kind || '—')} · ${review.checklist.filter(c=>c.passed===true).length} / ${review.checklist.length} 项通过</p>
     <ul class="review-list">${rows}</ul>
     ${decisions}
     ${r.historical?'<p>本次归档仅供核对。点击「开始运行」可在新一轮测试后提交审查意见。</p>':''}
@@ -77,7 +76,12 @@ function reviewCard(r) {
     ${pendingReview(r)?`<div class="review-buttons">${Object.entries(reviewActions).filter(([action])=>supported.includes(action)).map(([action,label])=>
        `<button type="button" class="button ${action==='approve'?'primary':''}" data-decision="${action}" ${!active || (action==='retry'&&retryLimit)?'disabled':''}>${icon({approve:'check',reject:'x',retry:'refresh',skip:'chevron'}[action])}${label}</button>`).join('')}
        ${active&&r.web_pipeline?'<button class="button" data-edit-test>编辑测试脚本</button>':''}
-       ${retryLimit?'<small>已原样重试，可修改脚本后再测。</small>':''}</div>`:''}
+       ${retryLimit?'<small>已原样重试，可修改脚本后再测。</small>':''}</div>`:''}`;
+  return `<section class="audit-card review-card" id="reviewCard" aria-labelledby="reviewHeading">
+    <div class="audit-head"><h3 id="reviewHeading">人工审查</h3>
+      <span class="badge ${active?'amber':r.test_stage?.decision==='reject'?'red':'neutral'}">${reviewStatus(r)}</span></div>
+    ${simple?renderRecoveryCard(r):''}
+    ${simple?`<details class="rec-details"><summary>展开逐项检查与原始按钮（给开发核对）</summary>${raw}</details>`:raw}
     ${!r.historical && r.preview_url ? '<button class="button primary" id="openDelivery">查看网页成果</button>' : ''}
     <div role="status" id="reviewMessage"></div>
   </section>`;
@@ -151,6 +155,7 @@ function addAuditPanels(r) {
     <div class="audit-grid">${evidenceCard(r)}${integrationCard(r)}</div>`);
   $('#openDelivery')?.addEventListener('click',()=>setView('delivery'));
   $$('[data-decision]',root).forEach(b=>b.onclick=()=>submitReview(b.dataset.decision));
+  if(typeof bindRecovery==='function')bindRecovery($('#reviewCard'),submitReview);
   if (r.test.review) root.querySelector('.acceptance-flow-note').textContent = '业务验收由自动测试完成，人工决定单独记录在审查清单中。';
 }
 
@@ -188,7 +193,7 @@ async function downloadPage(r,button){
 function renderWebDelivery(r, embedded=false) {
   const downloadButton='<button class="button small primary" id="downloadPage">下载单页 HTML</button>';
   const bindPage=()=>$('#downloadPage')?.addEventListener('click',event=>downloadPage(r,event.currentTarget));
-  const ready = deliveryStatus(r)==='done', d = r.delivery || {};
+  const ready = deliveryStatus(r)==='done', partial=deliveryStatus(r)==='partial', viewable=ready||partial, d = r.delivery || {};
   const fallback=modelFallback(r);
   const reason = r.test_stage?.decision==='reject' ? '本轮已驳回，未封存网页。' :
     canReview(r) ? '请先在「产物与验收」中核对清单并提交审查决定。' :
@@ -196,11 +201,11 @@ function renderWebDelivery(r, embedded=false) {
   const preview=`<iframe class="${embedded?'product-frame':'web-preview'}" title="网页成果预览" src="${esc(r.preview_url)}" sandbox="allow-scripts allow-same-origin allow-downloads allow-forms"></iframe>`;
   if(embedded){
     const view=$('#deliveryView');
-    view.innerHTML=ready?`<section class="desk-product"><header>
-      <span class="badge green">封存复验通过</span>${downloadButton}
+    view.innerHTML=viewable?`<section class="desk-product"><header>
+      <span class="badge ${partial?'amber':'green'}">${partial?'带提醒交付':'封存复验通过'}</span>${downloadButton}
       <a href="${esc(r.preview_url)}" target="_blank" rel="noopener noreferrer">${icon('maximize')}新窗口打开</a>
       ${r.has_archive?`<a download href="${APP_BASE}/api/delivery.zip?dir=${encodeURIComponent(r.output_dir)}">${icon('download')}下载 ZIP</a>`:''}
-      </header>${preview}</section>`:
+      </header>${partial?`<p class="info-box">${esc(r.delivery_warning)}</p>`:''}${preview}</section>`:
       `<div class="section-heading"><h2>暂无网页成果</h2></div><p class="info-box">${reason}</p>
        <button class="button" id="seeTests">查看产物与验收</button>`;
     bindPage();
@@ -208,14 +213,15 @@ function renderWebDelivery(r, embedded=false) {
     return;
   }
   const content = `<div class="section-heading"><div><h2>网页成果</h2>
-    <p>${esc(r.title)}</p></div><span class="badge ${ready?'green':'neutral'}">${ready?'复验通过':'未交付'}</span></div>
+    <p>${esc(r.title)}</p></div><span class="badge ${ready?'green':partial?'amber':'neutral'}">${ready?'复验通过':partial?'带提醒交付':'未交付'}</span></div>
+    ${partial?`<div class="info-box">${esc(r.delivery_warning)}</div>`:''}
     ${fallback?`<div class="info-box">${esc(fallback)}</div>`:''}
     <div class="delivery-actions">
-    ${ready?`${downloadButton}<a target="_blank" rel="noopener noreferrer" href="${esc(r.preview_url)}">新窗口打开网页</a>
+    ${viewable?`${downloadButton}<a target="_blank" rel="noopener noreferrer" href="${esc(r.preview_url)}">新窗口打开网页</a>
       ${r.has_archive?`<a download href="${APP_BASE}/api/delivery.zip?dir=${encodeURIComponent(r.output_dir)}">下载封存包 ZIP</a>`:''}`:''}
     <button id="seeTests">查看产物与验收</button>
     ${r.test.protocol?'<button id="reportDownload">下载测试报告</button>':''}</div>
-    ${ready?preview:`<div class="info-box">${reason}</div>`}
+    ${viewable?preview:`<div class="info-box">${reason}</div>`}
     ${d.summary?`<section class="audit-card"><h3>交付复验</h3><p>${esc(d.summary)}</p><p>ZIP SHA-256　<code>${esc(d.zip_sha256)}</code></p></section>`:''}
     ${evidenceCard(r)}`;
   $('#deliveryView').innerHTML=content;

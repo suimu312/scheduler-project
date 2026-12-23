@@ -111,10 +111,15 @@ def web_passed(folder: Path) -> bool:
             and test.get("passed") is True
             and not any(c.get("passed") is False for c in test.get("review", {}).get("checklist", []))
             and engine._read_json(folder / "delivery-report.json").get("passed") is True
-            and engine._read_json(folder / "stages/06-test.json").get("decision") in ("approve", "skip")
+            and engine._read_json(folder / "stages/06-test.json").get("decision") in ("approve", "skip", "continue")
             and engine._read_json(folder / "pipeline-report.json").get("passed") is True
-            and any(visual_reports.regular(folder / sub / "index.html")
-                    for sub in ("deliverables", "final-project")))
+            and web_deliverable(folder))
+
+
+def web_deliverable(folder: Path) -> bool:
+    """是否存在实际可预览的网页产物（不代表自动验收通过）。"""
+    return any(visual_reports.regular(folder / sub / "index.html")
+               for sub in ("deliverables", "final-project"))
 
 
 class DemoRun(OriginalRun):
@@ -221,9 +226,14 @@ class DemoRun(OriginalRun):
             )
             if payload["integration"].get("interface_failures"):
                 payload["integration"]["passed"] = False
-            if self.status == "done" and self.web_pipeline and web_passed(folder):
+            if self.web_pipeline and self.status in ("done", "failed") and web_deliverable(folder):
                 payload["preview_url"] = preview_url(folder)
                 payload["has_archive"] = (folder / "deliverables.zip").is_file()
+                if not web_passed(folder):
+                    payload["delivery_warning"] = (
+                        "已按你的选择继续跑完并产出网页，但自动验收仍有未通过项；"
+                        "当前结果供查看与手工核对，不代表自动测试通过。"
+                    )
         workspace = self.output_dir / "workspace"
         payload["workspace_files"] = sorted(
             str(path.relative_to(workspace)).replace("\\", "/")

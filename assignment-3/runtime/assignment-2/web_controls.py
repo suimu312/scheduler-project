@@ -166,9 +166,15 @@ def decide(run, data):
     if not gate or not gate.get("ready") or run.status != "running" or data.get("gate_id") != gate["task_id"]:
         return 409, {"error": "审查轮次已更新，请重新核对"}
     action = data.get("action")
-    if action not in ("approve", "reject", "retry", "skip"):
+    if action not in ("approve", "reject", "retry", "skip", "continue"):
         return 400, {"error": "未知审查操作"}
     command = {"action": action, "feedback": " ".join(str(data.get("feedback") or "").splitlines())[:500]}
+    if "choices" in data:
+        if action != "continue" or not isinstance(data["choices"], dict):
+            return 400, {"error": "版本选择只能在「继续跑完」时提交"}
+        if not isinstance(gate.get("conflict_choices"), dict):
+            return 409, {"error": "当前没有需要选择的冲突版本"}
+        command["choices"] = data["choices"]
     if "edit" in data:
         if gate["stage"] != "test" or action != "retry":
             return 409, {"error": "仅可在测试审查时保存并重新测试"}
@@ -179,7 +185,7 @@ def decide(run, data):
     elif action == "retry" and not gate["can_retry"]:
         return 409, {"error": "本阶段已达到重试上限"}
     result = send_command(run, command)
-    if result[0] == 200 and gate["stage"] == "test" and action in ("approve", "skip"):
+    if result[0] == 200 and gate["stage"] == "test" and action in ("approve", "skip", "continue"):
         run.test_confirmed = True
     return result
 

@@ -110,14 +110,33 @@ class ReviewRunner(pipeline.StageRunner):
         write_json(ledger, {"paths": sorted(paths | {name})})
         self.event_log.emit("test", "human", "修改测试脚本", name, mode="human")
 
+    def _conflict_choices(self):
+        report = self.output_dir / "integration-report.json"
+        if not report.is_file():
+            return {}
+        data = web_controls.visual_reports.read(report)
+        candidates = data.get("conflict_candidates") or {}
+        conflicts = set(data.get("conflicts") or [])
+        if not conflicts:
+            return {}
+        return {name: items for name, items in candidates.items()
+                if name in conflicts and isinstance(items, list) and len(items) > 1}
+
     def _ask(self, state):
-        if not self.single and state.key != "test":
+        failed = state.status == "failed"
+        # A 侧规格/分解失败仍需修正规格，不允许直接放行；其余失败或测试审查都交给用户决定。
+        if not failed and not self.single and state.key != "test":
+            return super()._ask(state)
+        if failed and state.side == "A" and state.key in ("intake", "review", "decompose", "orchestrate"):
             return super()._ask(state)
         state.status = "awaiting_review"
         self._save(state)
         gate = {"task_id": f"{state.key}-{state.attempts}", "stage": state.key,
                 "attempt": state.attempts, "ready": True, "single": self.single,
-                "can_retry": self.single or state.attempts == 1}
+                "can_retry": self.single or state.attempts == 1,
+                "failed": failed, "summary": state.summary}
+        if failed and state.key == "integrate":
+            gate["conflict_choices"] = self._conflict_choices()
         while True:
             print("FLOWPILOT_GATE " + json.dumps(gate, ensure_ascii=False), flush=True)
             command = self.command(state.key in ("decompose", "orchestrate") and bool(self.context.get("tasks")), state)
@@ -133,14 +152,41 @@ class ReviewRunner(pipeline.StageRunner):
                  "feedback": command.get("feedback", "")}
         if "edit" in command:
             entry["script"] = command["edit"]["name"]
+        if isinstance(command.get("choices"), dict):
+            entry["choices"] = command["choices"]
         with (self.output_dir / "review-decisions.jsonl").open("a", encoding="utf-8") as log:
             log.write(json.dumps(entry, ensure_ascii=False) + "\n")
         self.event_log.emit("gate", state.key, "人工审查 " + decision, entry["feedback"], mode="human")
+        if decision == "continue" and isinstance(command.get("choices"), dict) and state.key == "integrate":
+            import integrator
+            try:
+                integrator.resolve_conflicts(self.output_dir, command["choices"])
+            except (ValueError, OSError) as exc:
+                gate["error"] = str(exc)
+                return self._ask_after_error(state, gate)
         if decision == "retry":
             self.max_retry = max(self.max_retry, state.attempts)
             state.status = "running"
             state.verification = unverified_receipt("本阶段正在重新执行")
         return decision
+
+    def _ask_after_error(self, state, gate):
+        """版本选择无效时把错误回显给用户，允许重新选择，不结束进程。"""
+        while True:
+            print("FLOWPILOT_GATE " + json.dumps(gate, ensure_ascii=False), flush=True)
+            command = self.command(False, state)
+            if command.get("action") != "continue" or not isinstance(command.get("choices"), dict):
+                return command["action"]
+            import integrator
+            try:
+                integrator.resolve_conflicts(self.output_dir, command["choices"])
+                with (self.output_dir / "review-decisions.jsonl").open("a", encoding="utf-8") as log:
+                    log.write(json.dumps({"stage": state.key, "attempt": state.attempts,
+                                          "action": "continue", "choices": command["choices"]},
+                                         ensure_ascii=False) + "\n")
+                return "continue"
+            except (ValueError, OSError) as exc:
+                gate["error"] = str(exc)
 
 
 def main():
