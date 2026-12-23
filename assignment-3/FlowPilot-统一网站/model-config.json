@@ -1,7 +1,5 @@
 {
-  "model": "qwen-plus",
-  "temperature": 0.6,
-  "thinking": "disabled",
-  "max_tokens": 8192,
-  "timeout_s": 180
+  "provider": "codex",
+  "model": "gpt-6.1-sol",
+  "timeout_s": 300
 }
