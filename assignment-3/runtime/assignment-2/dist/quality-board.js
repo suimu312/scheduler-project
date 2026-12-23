@@ -23,7 +23,9 @@
     const source=run.mode||run.state?.mode||phase.entry?.mode;
     const mode=source==='offline'?'离线运行':source==='live'?'在线运行':'运行记录';
     byId('source').textContent=[mode,ev.generated_at?.slice(0,16).replace('T',' '),run.run_folder].filter(Boolean).join(' · ');
-    byId('scnNote').innerHTML=`<strong class="${hold?'hold':''}">${hold?'暂缓上线':'当前项目'}</strong> ${esc(evidence)} ${cv?'<button data-report="acceptance">查看验收证据 →</button>':''}`;
+    const holdReason=blocked?'评测闸门未通过（严重错误一票否决）':'验收断言缺少证据，非评测一票否决';
+    byId('scnNote').innerHTML=`<strong class="${hold?'hold':''}">${hold?'暂缓上线':'当前项目'}</strong>`+
+      (hold?`（${holdReason}）`:'')+` ${esc(evidence)} ${cv?'<button data-report="acceptance">查看验收证据 →</button>':''}`;
     byId('nsVal').textContent=score(ns.value);
     byId('nsGrade').className='grade '+gradeCls(grade);
     byId('nsGrade').textContent=grade?gradeTxt(grade):'暂无档位';
