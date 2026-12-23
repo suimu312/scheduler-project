@@ -206,3 +206,10 @@ dialog::backdrop{background:#1a274331;backdrop-filter:blur(3px)}
 }
 
 #panel:has(#qualityFrame){padding:0;overflow:hidden}
+
+.model-picker{margin:18px 0 4px;padding:15px 16px;border:1px solid var(--line);border-radius:10px;background:#fafbfe}
+.model-picker h3{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:14px}
+.model-picker h3 .badge{margin-left:0}
+.model-picker .formrow{margin-bottom:10px}
+.model-picker p{font-size:12px;color:var(--soft);margin:8px 0}
+.model-picker #testModel{padding:6px 12px;font-size:12px}

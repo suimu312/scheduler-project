@@ -49,6 +49,13 @@ async function get(path){
   if(!response.ok)throw Error(d.error||'无法读取本地记录');
   return d;
 }
+async function post(path,body){
+  const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},
+    cache:'no-store',body:JSON.stringify(body??{})});
+  const d=await response.json();
+  if(!response.ok)throw Error(d.error||d.message||'请求失败');
+  return d;
+}
 function toast(text){
   const el=$('#toast');el.textContent=text;el.hidden=false;
   clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.hidden=true,4300);
@@ -453,24 +460,65 @@ function shortcut(e){
   else if(e.key==='Escape'&&mobile.matches)side(false);
 }
 document.addEventListener('keydown',shortcut);
-function settingsDialog(){
+async function settingsDialog(){
+  let info=null;
+  try{info=await get('/api/model/settings')}catch(e){}
+  const providers=info?.providers||{},options=info?.options||{};
+  const cur=info?.provider||models.provider||'codex';
+  const initialModel=info?.model||models.planning_model||'';
+  const badge=st=>st?.available?'<span class="badge green">可用</span>':`<span class="badge amber">${safe(st?.status||'未配置')}</span>`;
+  const optionList=p=>(options[p]||[]).map(o=>`<option value="${safe(o.id)}">${safe(o.label)}</option>`).join('');
   showDialog('运行设置',`<form id="options">
     <label class="formrow">运行模式<select name="mode"><option value="offline">离线模式</option><option value="live">在线模型</option></select></label>
     <label class="formrow">最多讨论轮次<input required type="number" name="rounds" min="1" max="30" value="${settings.rounds}"></label>
     <label class="formrow">每轮候选方案数<input required type="number" name="candidates" min="1" max="10" value="${settings.candidates}"></label>
     <label class="formrow">一致性阈值<input required type="number" name="threshold" min=".3" step=".05" max=".95" value="${settings.threshold}"></label>
-    <p>设置用于新流程。离线模式使用本地规则。${models.provider==='codex'?'在线模式通过本机 Codex 发送需求和相关代码，消耗当前 ChatGPT 账号的 Codex 额度。':'在线模式会将需求发送给已配置的模型。'}</p>
-    <p>规划模型　${safe(models.planning_configured?models.planning_model||'已配置':'未配置')}<br>执行模型　${safe(models.execution_configured?models.execution_model||'已配置':'未配置')}</p>
+    <hr>
+    <div class="model-picker"><h3>模型选择 <span id="modelBadge">${badge(providers[cur])}</span></h3>
+      <label class="formrow">模型提供方<select name="provider">
+        <option value="codex" ${cur==='codex'?'selected':''}>本机 Codex（ChatGPT 登录）</option>
+        <option value="ark" ${cur==='ark'?'selected':''}>Ark / OpenAI 兼容 API</option>
+      </select></label>
+      <label class="formrow">执行与规划模型<input required name="model" list="modelIds" value="${safe(initialModel)}" placeholder="例如 gpt-6.1-sol 或 deepseek-flash">
+        <datalist id="modelIds">${optionList(cur)}</datalist></label>
+      <p class="muted" id="modelNote">${safe(providers[cur]?.note||'')}</p>
+      <p class="muted" id="modelTest"></p>
+      <button type="button" class="outline" id="testModel">测试连接</button>
+      <p>密钥只从本机环境变量或 .env 读取，不经过页面；切换模型会重启后台工作台，保存后请刷新页面。当前规划模型：${safe(models.planning_configured?models.planning_model||'已配置':'未配置')} · 执行模型：${safe(models.execution_configured?models.execution_model||'已配置':'未配置')}</p>
+    </div>
     <div class="dialogActions"><button class="primary">保存设置</button></div></form>`);
-  const form=$('#options');
+  const form=$('#options'),provider=form.elements.provider,modelInput=form.elements.model;
   form.elements.mode.value=settings.mode;
-  form.onsubmit=e=>{
+  const refreshModel=p=>{
+    const st=providers[p]||{};
+    $('#modelBadge').innerHTML=badge(st);
+    $('#modelNote').textContent=st.note||'';
+    $('#modelIds').innerHTML=optionList(p);
+    const suggested=(options[p]||[])[0]?.id;
+    if(suggested&&!(options[p]||[]).some(o=>o.id===modelInput.value.trim()))modelInput.value=suggested;
+  };
+  provider.onchange=()=>{refreshModel(provider.value);$('#modelTest').textContent=''};
+  $('#testModel').onclick=async()=>{
+    const out=$('#modelTest');out.textContent='正在测试连接…';
+    try{
+      const res=await post('/api/model/test',{provider:provider.value,model:modelInput.value.trim()});
+      out.textContent=res.message;
+    }catch(e){out.textContent='连接失败：'+e.message}
+  };
+  form.onsubmit=async e=>{
     e.preventDefault();
     const data=new FormData(form);
     settings.mode=data.get('mode');
     for(const k of ['rounds','candidates','threshold'])settings[k]=Number(data.get(k));
     $('#mode').value=settings.mode;
     save('settings',settings);
+    const nextProvider=provider.value,nextModel=modelInput.value.trim();
+    if(nextProvider!==info?.provider||nextModel!==info?.model){
+      try{
+        await post('/api/model/settings',{provider:nextProvider,model:nextModel});
+        toast('模型已切换，后台工作台已重启，请刷新页面');
+      }catch(err){toast(err.message);return}
+    }
     $('#dialog').close();
   };
 }

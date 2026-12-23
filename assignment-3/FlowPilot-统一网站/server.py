@@ -183,6 +183,8 @@ class AppWorker:
     def start(self, settings: dict, bridge) -> None:
         if not APPS[self.name].is_file():
             raise RuntimeError(f"Missing workbench: {APPS[self.name]}")
+        # Reset the ready channel so a model switch never reuses the old port.
+        self.ready = queue.Queue()
         env = worker_environment(self.name, settings, bridge)
         self.process = subprocess.Popen(
             [sys.executable, "-u", str(HERE / "server.py"), "--worker", self.name],
@@ -308,8 +310,121 @@ class Handler(BaseHTTPRequestHandler):
         except FileNotFoundError as exc:
             self._json(404, {"error": str(exc)})
 
+    def _busy_workers(self) -> bool:
+        """Refuse a live model switch while either workbench is executing a run."""
+        for name, app in self.server.workers.items():
+            if not app.process or app.process.poll() is not None:
+                continue
+            connection = http.client.HTTPConnection("127.0.0.1", app.port, timeout=2)
+            try:
+                if name == "assignment-1":
+                    connection.request("GET", "/api/status")
+                    state = json.loads(connection.getresponse().read().decode("utf-8"))
+                    if state.get("running"):
+                        return True
+                else:
+                    connection.request("GET", "/api/runs")
+                    state = json.loads(connection.getresponse().read().decode("utf-8"))
+                    if any(run.get("status") in ("starting", "running")
+                           for run in state.get("runs", [])):
+                        return True
+            except (OSError, ValueError, http.client.HTTPException):
+                continue
+            finally:
+                connection.close()
+        return False
+
+    def _apply_model_settings(self, settings: dict) -> None:
+        """Persist model-config.json and restart workers with the new provider/model."""
+        if self._busy_workers():
+            raise RuntimeError("有正在运行的任务，请等待完成或停止后再切换模型。")
+        config_path = HERE / "model-config.json"
+        existing = json.loads(config_path.read_text(encoding="utf-8")) if config_path.is_file() else {}
+        merged = {**existing, **settings} if isinstance(existing, dict) else dict(settings)
+        config_path.write_text(
+            json.dumps(merged, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        bridge = None
+        if settings.get("provider") == "codex":
+            from codex_bridge import CodexBridge
+            bridge = CodexBridge(self.server.server_port, settings["model"].strip(),
+                                 settings.get("timeout_s", 300))
+            self.server.codex = bridge
+        else:
+            self.server.codex = None
+        for app in self.server.workers.values():
+            app.stop()
+        for app in self.server.workers.values():
+            app.start(settings, bridge)
+
+    def _model_api(self):
+        import model_selection as ms
+
+        path = urlsplit(self.path).path
+        payload = {}
+        if self.command == "POST":
+            origin = self.headers.get("Origin")
+            if origin and urlsplit(origin).netloc != self.headers.get("Host"):
+                self._json(403, {"error": "仅限本机工作台调用。"})
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                self._json(400, {"error": "Invalid Content-Length"})
+                return
+            if not 0 <= length <= 100_000:
+                self._json(413, {"error": "请求过大"})
+                return
+            try:
+                payload = json.loads(self.rfile.read(length) or b"{}")
+            except ValueError:
+                self._json(400, {"error": "请求不是合法 JSON"})
+                return
+        try:
+            current = model_settings()
+        except (OSError, ValueError, RuntimeError) as exc:
+            self._json(500, {"error": str(exc)})
+            return
+        if path == "/api/model/settings":
+            if self.command == "GET":
+                self._json(200, ms.provider_status(current, self.server.codex))
+                return
+            try:
+                settings = ms.validate_selection(payload)
+            except ValueError as exc:
+                self._json(400, {"error": str(exc)})
+                return
+            try:
+                self._apply_model_settings(settings)
+            except RuntimeError as exc:
+                self._json(409, {"error": str(exc)})
+                return
+            except (OSError, ValueError) as exc:
+                self._json(500, {"error": f"保存模型设置失败：{exc}"})
+                return
+            self._json(200, ms.provider_status(settings, self.server.codex))
+            return
+        if path == "/api/model/test" and self.command == "POST":
+            try:
+                candidate = ms.validate_selection({
+                    "provider": payload.get("provider") or current.get("provider"),
+                    "model": payload.get("model") or current.get("model"),
+                })
+            except ValueError as exc:
+                self._json(400, {"error": str(exc)})
+                return
+            bridge = self.server.codex if (candidate["provider"] == "codex"
+                                           and candidate["model"] == current.get("model")
+                                           and current.get("provider") == "codex") else None
+            result = ms.test_connection(candidate, bridge)
+            self._json(200 if result["ok"] else 400, result)
+            return
+        self._json(404, {"error": "未知的模型接口"})
+
     def _dispatch(self):
         url = urlsplit(self.path)
+        if url.path in ("/api/model/settings", "/api/model/test"):
+            self._model_api()
+            return
         spec_route = "/assignment-2/api/assignment-1/specs"
         if url.path == spec_route or url.path.startswith(spec_route + "/"):
             self._assignment_one_specs(url.path)
