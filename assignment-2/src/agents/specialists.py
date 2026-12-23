@@ -61,6 +61,7 @@ def _run_specialist(
     called = False
     model = None
     reasons: list[str] = []
+    file_sources: dict[str, str] = {}
 
     for filename in filenames:
         target = workspace / filename
@@ -75,12 +76,24 @@ def _run_specialist(
             model = model_one or model
         if error:
             reasons.append(f"{filename}: {error}")
+        # styles.css 来自作业1固定样式契约（确定性套用，非模型自由发挥，也不是回退骨架）
+        file_sources[filename] = (
+            "llm" if called_one and not error
+            else "rule" if filename.lower() == "styles.css" and not error
+            else "template"
+        )
         target.write_text(content, encoding="utf-8")
         written.append(filename)
 
     summary = f"{label}({role}) 完成 {len(written)} 个产物：" + ", ".join(written)
-    if called:
+    if "llm" in file_sources.values():
         summary += f"；模型真实生成，模型={model}"
+        if "rule" in file_sources.values():
+            summary += "；styles.css 由作业1固定样式契约确定性套用"
+    elif "rule" in file_sources.values():
+        summary += "；作业1固定样式契约确定性套用"
+    elif mode == "live":
+        summary += "；模型未生成可用内容，已回退模板"
     else:
         summary += "；离线模板产出"
     if reasons:
@@ -93,6 +106,13 @@ def _run_specialist(
         model_called=called,
         model=model,
         mode=mode,
+        source=(
+            "llm" if "llm" in file_sources.values()
+            else "rule" if "rule" in file_sources.values()
+            else "template"
+        ),
+        source_detail="；".join(reasons),
+        file_sources=file_sources,
         summary=summary,
     )
 

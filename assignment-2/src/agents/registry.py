@@ -32,6 +32,7 @@ if _SRC_ROOT not in sys.path:
 from contracts import TaskEnvelope, TaskResult  # noqa: E402
 from shared.llm import get_client, load_dotenv  # noqa: E402
 import acceptance  # noqa: E402
+import web_render  # noqa: E402
 
 Handler = Callable[[TaskEnvelope, Path, str], TaskResult]
 _REGISTRY: dict[str, Handler] = {}
@@ -572,6 +573,25 @@ def _probe_content(filename: str, content: str, workspace: Optional[Path] = None
 
 
 
+# 作业 1 固定样式契约（assets/design-system.css，玻璃拟态 glassmorphism-v1）。
+# CSS 本身不由模型自由发挥，确定性取自 web_render.STYLES_CSS（与该资产逐字一致）；
+# HTML 必须使用这套契约的类名体系，测试仍保持通用质量断言、不锁样式。
+DESIGN_SYSTEM_CSS = web_render.STYLES_CSS
+DESIGN_SYSTEM_CORE = ("app", "sidebar", "topbar", "content")
+DESIGN_SYSTEM_COMPONENTS = (
+    "stats", "stat", "board-head", "board", "column", "card", "btn", "btn-primary",
+    "badge", "field", "list", "row", "empty", "toast", "editor", "icon-btn", "nav", "nav-item",
+)
+
+
+def _design_system_class_hits(html: str) -> set[str]:
+    """返回 HTML 命中的作业 1 固定样式契约类名。"""
+    classes: set[str] = set()
+    for raw in re.findall(r"class=[\"']([^\"']+)[\"']", html or ""):
+        classes.update(raw.split())
+    return classes & (set(DESIGN_SYSTEM_CORE) | set(DESIGN_SYSTEM_COMPONENTS))
+
+
 def _web_dom_mismatch(
     workspace: Path, html: Optional[str] = None, js: Optional[str] = None
 ) -> list[str]:
@@ -606,6 +626,29 @@ def _validate_content(
         mismatch = _web_dom_mismatch(workspace, html=content)
         if mismatch:
             return f"index.html 缺少 app.js 引用的 DOM id：{', '.join(mismatch)}"
+        if acceptance.detect_kind(acceptance.load_spec(workspace)) == "web":
+            hits = _design_system_class_hits(content)
+            missing_core = [c for c in DESIGN_SYSTEM_CORE if c not in hits]
+            if missing_core:
+                return (
+                    "index.html 未按作业1固定样式契约（assets/design-system.css）使用核心类名："
+                    + "、".join("." + c for c in missing_core)
+                    + "；请使用 .app/.sidebar/.topbar/.content 布局，并复用 .card/.btn/.badge/.stat 等组件类名"
+                )
+            if len(hits) < 8:
+                return (
+                    "index.html 未充分使用作业1固定样式契约的组件类名（当前命中 "
+                    + "、".join("." + c for c in sorted(hits))
+                    + "）；请至少复用 8 个契约类名，不要用自创类名替代玻璃卡片体系"
+                )
+            allowed_refs = {"./styles.css", "./app.js", "styles.css", "app.js"}
+            local_refs = set(re.findall(r"(?:src|href)=[\"'](\./[^\"'#?]+)[\"']", content))
+            bad_refs = sorted(ref for ref in local_refs if ref not in allowed_refs)
+            if bad_refs:
+                return (
+                    "index.html 引用了交付目录中不存在的文件：" + "、".join(bad_refs)
+                    + "；作业1样式契约已落地为 ./styles.css，只允许引用 ./styles.css 和 ./app.js"
+                )
     if name == "app.js" and workspace:
         mismatch = _web_dom_mismatch(workspace, js=content)
         if mismatch:
@@ -758,8 +801,13 @@ def _build_prompt(filename: str, env: TaskEnvelope, workspace: Optional[Path] = 
     if is_web and name in {"index.html", "styles.css", "app.js"}:
         specifics = (
             "4. 生成可直接打开的静态网页文件。index.html 引用同目录 styles.css 和 app.js，不加载外部依赖。"
-            "视觉样式遵循上游设计规格/样式契约（frontend-spec、design-system.css 等），"
-            "不要自行套用固定 CSS 变量名、配色、主题标记、看板视图或图标库。"
+            "视觉样式由作业1固定样式契约 assets/design-system.css（玻璃拟态 glassmorphism-v1）决定："
+            "该契约已由程序确定性落地为同目录 styles.css，index.html 只引用 ./styles.css 与 ./app.js，"
+            "严禁再引用 ./assets/design-system.css 或不存在的外部资源；不要自创配色、圆角、阴影、字体或布局体系，"
+            "不要写内联 <style> 或用自定义 CSS 变量覆盖契约；支持 data-theme=\"dark\" 明暗切换。"
+            "index.html 必须使用该契约的类名体系（.app/.sidebar/.topbar/.content/.stats/.stat/"
+            ".board/.column/.card/.btn/.btn-primary/.badge/.field/.list/.row/.empty/.toast 等），"
+            "把本轮业务内容填进侧栏、顶栏与玻璃卡片结构中，保留本轮规格的文案与 DOM id。"
             "HTML 含真实 body 内容与业务文案；CSS 有实际规则；脚本用 addEventListener"
             "（或 onclick/onchange/onsubmit）实现交互，并用 localStorage/sessionStorage/indexedDB/fetch 处理数据。"
             "三个文件的文案、实体、状态和初始数据都按本轮规格实现。\n"
@@ -833,12 +881,16 @@ def _generate_content(
 ) -> tuple[str, bool, Optional[str], Optional[str]]:
     """返回 (文件内容, 是否真实调用模型, 模型名, 失败原因)。
 
-    样式契约由上游设计规格（作业1 的 frontend-spec）给出，网页视觉件不再由 B 侧
-    固定模板锁死：live 模式下 index.html / styles.css / app.js / test_web.py 与
-    文档类一样由模型按规格真实生成；校验不通过带错误回喂修一版，仍不行才回退模板。
+    视觉样式由作业1固定样式契约 assets/design-system.css 决定：styles.css 确定性
+    套用契约资产（样式不由模型写），index.html / app.js / test_web.py 与文档类一样
+    由模型按规格真实生成；校验不通过带错误回喂修一版，仍不行才回退模板。
     ``_content_for`` 的确定性模板仅作 offline 模式与失败兜底，不再强制覆盖 live 产出。
     """
     template = _content_for(filename, env, workspace)
+    is_web = bool(workspace and acceptance.detect_kind(acceptance.load_spec(workspace)) == "web")
+    # 作业1固定样式契约：CSS 是唯一事实来源，确定性输出，确保每次跑出的网页质感一致
+    if is_web and filename.lower() == "styles.css":
+        return DESIGN_SYSTEM_CSS, False, None, None
     if mode != "live":
         return template, False, None, None
 
