@@ -143,6 +143,10 @@ def run_discussion(planner: Any, raw_input: Dict[str, Any], cfg: Dict[str, Any],
             # 第二轮起先由「主持人」把上一轮方案 + 分歧账本蒸馏成一份合并稿，
             # 三个视角改成对合并稿做 review（接受/修改），避免各写各的永远对不上。
             if hasattr(planner, "moderate"):
+                events.log("discussion", f"moderator-{round_no}", "准备蒸馏合并稿",
+                           f"合并第 {round_no - 1} 轮方案与分歧账本（模型调用中，请稍候）",
+                           model_called=False,
+                           extra={"round": round_no, "round_status": "moderating"})
                 draft = planner.moderate(previous or [], open_disputes(ledger), raw_input)
                 if draft:
                     events.log("discussion", f"moderator-{round_no}", "蒸馏合并稿",

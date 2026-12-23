@@ -268,7 +268,13 @@ class Handler(BaseHTTPRequestHandler):
             with _STATE_LOCK:
                 if event.get("model_called") and event.get("action") == "调用模型":
                     _STATE["model_calls"] += 1
-                _STATE["message"] = f"第 {event.get('seq', '?')} 步：{event.get('stage', '')} · {event.get('action', '')}"
+                if event.get("round_status") == "moderating":
+                    _STATE["message"] = (
+                        f"第 {event.get('round', '?')} 轮：主持人正在合并上一轮方案与分歧"
+                        "（模型调用中，请稍候）…"
+                    )
+                else:
+                    _STATE["message"] = f"第 {event.get('seq', '?')} 步：{event.get('stage', '')} · {event.get('action', '')}"
                 _STATE["run_id"] = event.get("run_id", _STATE["run_id"])
                 _STATE["events"].append(event)
 
