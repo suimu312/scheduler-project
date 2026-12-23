@@ -105,7 +105,8 @@ _WEB_REQ_SIGNALS: dict[str, tuple[str, ...]] = {
 _WEB_KIND_GROUPS: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
     "web-entry": (
         ("入口结构", ("index_html", "index.html", "skeleton", "首页", "入口")),
-        ("资源引用", ("required_assets", "referenced_assets", "资源引用", "静态资源")),
+        ("资源引用", ("required_assets", "referenced_assets", "local_assets", "assets_exist",
+                   "资源引用", "本地资源", "静态资源")),
     ),
     "web-destination": (
         ("R1 目的地列表与随机选择", _WEB_REQ_SIGNALS["R1"]),

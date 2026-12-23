@@ -234,8 +234,10 @@ def _run(cmd: list[str], cwd: Path, timeout: int = 60) -> dict[str, Any]:
             cmd, cwd=str(cwd), capture_output=True, text=True, env=program_env(),
             encoding="utf-8", errors="replace", timeout=timeout,
         )
+        # unittest -v 带 docstring 时 13 个用例就能超过 2600 字符，
+        # 1500 字符会把前几个用例（含真实性边界测试）截掉，导致验收矩阵漏绑证据。
         return {"cmd": " ".join(cmd), "exit_code": proc.returncode,
-                "stdout": proc.stdout[-1500:], "stderr": proc.stderr[-1500:]}
+                "stdout": proc.stdout[-20000:], "stderr": proc.stderr[-20000:]}
     except (OSError, subprocess.TimeoutExpired) as exc:
         return {"cmd": " ".join(cmd), "exit_code": -1, "stdout": "", "stderr": str(exc)}
 

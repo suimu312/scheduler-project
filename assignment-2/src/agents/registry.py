@@ -669,11 +669,9 @@ def _validate_content(
     return None
 
 
-_STDLIB = {
-    "os", "sys", "json", "re", "io", "time", "tempfile", "unittest", "pathlib",
-    "typing", "datetime", "shutil", "subprocess", "collections", "functools",
-    "itertools", "math", "random", "string", "csv", "argparse", "dataclasses",
-}
+# 用解释器自带的标准库清单，避免白名单漏掉 html / urllib / textwrap 等模块
+# 把模型生成的好测试误判成「引用了不存在的本地模块」而回退成骨架。
+_STDLIB = set(getattr(sys, "stdlib_module_names", ())) | {"__future__"}
 
 
 def _spec_context(workspace: Optional[Path] = None, limit: int = 12) -> str:
