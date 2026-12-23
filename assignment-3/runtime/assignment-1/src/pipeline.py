@@ -24,7 +24,7 @@ import hashlib
 import json
 import pathlib
 import time
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import artifacts as artifacts_mod
 import design as design_mod
@@ -99,34 +99,55 @@ def run(input_path: str, out_dir: str, cfg: Dict[str, Any], planner: Any,
 def run_from_dict(raw_input: Dict[str, Any], out_dir: str, cfg: Dict[str, Any],
                   planner: Any, client: Any, events: Any,
                   quiet: bool = True, input_name: str = "<内存输入>",
-                  stop_at: str = "") -> Dict[str, Any]:
+                  stop_at: str = "", resume: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """从内存里的输入跑一遍（Web / 作业3 用）。
 
     和 run() 是同一条流水线、同一套校验、同一套产物，唯一区别是不读文件。
     谁调用谁负责把 cfg / planner / client / events 建好——但一般不用这么麻烦，
     直接用 runner.run_from_dict() 那个一站式版本。
+    传 resume 时跳过已完成阶段，从上次中断处继续（同一 run_id、事件追加）。
     """
     return _execute(normalize_input(raw_input, source=input_name), input_name,
-                    out_dir, cfg, planner, client, events, quiet, stop_at)
+                    out_dir, cfg, planner, client, events, quiet, stop_at, resume)
 
 
 def _execute(raw_input: Dict[str, Any], input_name: str, out_dir: str,
              cfg: Dict[str, Any], planner: Any, client: Any, events: Any,
-             quiet: bool = False, stop_at: str = "") -> Dict[str, Any]:
-    started = time.time()
+             quiet: bool = False, stop_at: str = "",
+             resume: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    resume = resume or {}
+    completed = str(resume.get("completed") or "")
+    started = float(resume.get("started") or time.time())
     out = pathlib.Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
 
     say = (lambda *a: None) if quiet else (lambda msg: print(msg, flush=True))
-    say(f"[输入] {raw_input['title']}：{len(raw_input['raw_requirements'])} 条零散需求 ← {input_name}")
-    events.log("idea", "input", "读入零散需求",
-               f"{len(raw_input['raw_requirements'])} 条", model_called=False)
+    if not completed:
+        say(f"[输入] {raw_input['title']}：{len(raw_input['raw_requirements'])} 条零散需求 ← {input_name}")
+        events.log("idea", "input", "读入零散需求",
+                   f"{len(raw_input['raw_requirements'])} 条", model_called=False)
+    else:
+        say(f"[续跑] 从 {completed} 之后继续，已完成阶段不再重复调用模型")
+        history_path = out / "discussion-history.json"
+        if not history_path.exists():
+            raise PipelineError("续跑缺少讨论产物 discussion-history.json，无法从失败处继续")
+        try:
+            talk = json.loads(history_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            raise PipelineError(f"讨论产物损坏，无法续跑：{exc}") from exc
+
+    req_spec: Dict[str, Any] = {}
+    spec: Dict[str, Any] = {}
+    if completed in ("requirement", "design"):
+        req_spec = json.loads((out / "requirement-spec.json").read_text(encoding="utf-8"))
+    if completed == "design":
+        spec = json.loads((out / "design-spec.trace.json").read_text(encoding="utf-8"))
 
     store = artifacts_mod.ArtifactStore(out, events.run_id)
-    gate_rows: List[Dict[str, Any]] = []
-    state: Dict[str, Any] = {"convergence": None, "requirement": None,
-                             "design": None, "review": None}
-    refs: Dict[str, str] = {}          # 工件链：kind -> "kind.vN"
+    gate_rows: List[Dict[str, Any]] = list(resume.get("gate_rows") or [])
+    state: Dict[str, Any] = dict(resume.get("state") or {
+        "convergence": None, "requirement": None, "design": None, "review": None})
+    refs: Dict[str, str] = dict(resume.get("refs") or {})  # 工件链：kind -> "kind.vN"
 
     def pass_gate(after: str, ctx: Dict[str, Any]) -> Dict[str, Any]:
         """判一道门、记一条事件。判定理由一律是程序事实，和评审 blocker 同一原则。"""
@@ -151,8 +172,18 @@ def _execute(raw_input: Dict[str, Any], input_name: str, out_dir: str,
             "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0,
             "seconds": 0.0, "last_error": "",
         }
+        before = resume.get("ledger_before") or {}
+        if before:
+            ledger = {
+                **ledger,
+                "calls": ledger.get("calls", 0) + int(before.get("calls") or 0),
+                "ok": ledger.get("ok", 0) + int(before.get("ok") or 0),
+                "fail": ledger.get("fail", 0) + int(before.get("fail") or 0),
+            }
         summary = {
             "run_id": events.run_id,
+            "resumed_from": str(resume.get("resumed_from") or "") or None,
+            "attempts": int(resume.get("attempts") or 1),
             "mode": ledger.get("mode", cfg.get("run_mode")),
             "model": ledger.get("model", "offline-rule-engine"),
             "input": input_name,
@@ -186,149 +217,152 @@ def _execute(raw_input: Dict[str, Any], input_name: str, out_dir: str,
         say(f"[门] 在{row['name']}处挂起（--stop-at {gate_id}），产物已落 {out}")
         return wrap("waiting_human", gate_id)
 
-    # ---- 第一步~第三步：多方案生成 → 一致性比对 → 多轮讨论收敛
-    talk = discuss.run_discussion(planner, raw_input, cfg, events)
-    # Publish each phase before starting the next model call. Readiness means a
-    # readable artifact exists, rather than merely that generation has started.
-    _write_json(out / "discussion-history.json", {
-        "status": talk["status"], "config": talk["config"],
-        "rounds": talk["rounds"], "ledger": talk["ledger"],
-        "final_solution": talk["final_solution"],
-    })
-    events.log("discussion", "pipeline", "讨论产物已保存", "discussion-history.json",
-               model_called=False, extra={"files_ready": ["discussion-history.json"],
-                                          "round": len(talk["rounds"])})
-    final_consistency = talk["final_consistency"] or {}
-    converged = talk["status"] == "converged"
-    say(f"[讨论] {len(talk['rounds'])} 轮 → {talk['status']}，"
-        f"最终一致性 {final_consistency.get('mean', 0):.2f}"
-        f"（阈值 {cfg['consistency_threshold']}），选用 {talk['final_solution']['solution_id']}")
-    for rnd in talk["rounds"]:
-        say(f"        第 {rnd['round']} 轮：{rnd['consistency']['mean']:.2f}"
-            f"（最低对 {rnd['consistency']['min']:.2f}）"
-            f"，未决分歧 {len(rnd['open_disputes'])} 条 → {rnd['decision']}")
+    if not completed:
+        # ---- 第一步~第三步：多方案生成 → 一致性比对 → 多轮讨论收敛
+        talk = discuss.run_discussion(planner, raw_input, cfg, events)
+        # Publish each phase before starting the next model call. Readiness means a
+        # readable artifact exists, rather than merely that generation has started.
+        _write_json(out / "discussion-history.json", {
+            "status": talk["status"], "config": talk["config"],
+            "rounds": talk["rounds"], "ledger": talk["ledger"],
+            "final_solution": talk["final_solution"],
+        })
+        events.log("discussion", "pipeline", "讨论产物已保存", "discussion-history.json",
+                   model_called=False, extra={"files_ready": ["discussion-history.json"],
+                                              "round": len(talk["rounds"])})
+        final_consistency = talk["final_consistency"] or {}
+        converged = talk["status"] == "converged"
+        say(f"[讨论] {len(talk['rounds'])} 轮 → {talk['status']}，"
+            f"最终一致性 {final_consistency.get('mean', 0):.2f}"
+            f"（阈值 {cfg['consistency_threshold']}），选用 {talk['final_solution']['solution_id']}")
+        for rnd in talk["rounds"]:
+            say(f"        第 {rnd['round']} 轮：{rnd['consistency']['mean']:.2f}"
+                f"（最低对 {rnd['consistency']['min']:.2f}）"
+                f"，未决分歧 {len(rnd['open_disputes'])} 条 → {rnd['decision']}")
 
-    state["convergence"] = {
-        "status": talk["status"],
-        "rounds_used": len(talk["rounds"]),
-        "final_score": final_consistency.get("mean"),
-        "threshold": final_consistency.get("threshold"),
-        "open_disputes": len(talk["open_disputes"]),
-    }
-
-    written = store.write(
-        "proposal",
-        render.render_proposal(talk["final_solution"], {
-            "title": raw_input["title"], "status": talk["status"],
+        state["convergence"] = {
+            "status": talk["status"],
+            "rounds_used": len(talk["rounds"]),
             "final_score": final_consistency.get("mean"),
-            "threshold": final_consistency.get("threshold")}),
-        inputs=[], status="approved" if converged else "draft")
-    refs["proposal"] = artifacts_mod.ref("proposal", written["version"])
-    written = store.write("discussion", render.render_discussion({
-        "status": talk["status"], "rounds": talk["rounds"], "ledger": talk["ledger"]}),
-        inputs=[refs["proposal"]], status="approved" if converged else "draft")
-    refs["discussion"] = artifacts_mod.ref("discussion", written["version"])
+            "threshold": final_consistency.get("threshold"),
+            "open_disputes": len(talk["open_disputes"]),
+        }
 
-    row = pass_gate("proposal", {"convergence": state["convergence"]})
-    if stop_at == "gate_proposal":
-        return halt(row, "gate_proposal")
+        written = store.write(
+            "proposal",
+            render.render_proposal(talk["final_solution"], {
+                "title": raw_input["title"], "status": talk["status"],
+                "final_score": final_consistency.get("mean"),
+                "threshold": final_consistency.get("threshold")}),
+            inputs=[], status="approved" if converged else "draft")
+        refs["proposal"] = artifacts_mod.ref("proposal", written["version"])
+        written = store.write("discussion", render.render_discussion({
+            "status": talk["status"], "rounds": talk["rounds"], "ledger": talk["ledger"]}),
+            inputs=[refs["proposal"]], status="approved" if converged else "draft")
+        refs["discussion"] = artifacts_mod.ref("discussion", written["version"])
 
-    # ---- 第四步：收敛方案 → 需求规格（设计图）
-    req_spec = requirement_mod.build_requirement_spec(
-        planner, talk["final_solution"], raw_input, talk["ledger"],
-        talk["status"], cfg, events)
-    if talk["status"] == "unconverged":
-        # 分数没到阈值就必须写清为什么交给人工，且放在未决项第一条；
-        # 后面即使还有单点功能点分歧，也不能把这条结论埋掉。
-        note = (
-            f"未收敛：{len(talk['rounds'])} 轮后一致性 "
-            f"{(talk['final_consistency'] or {}).get('mean')} 仍未达到配置阈值 "
-            f"{cfg['consistency_threshold']}，需人工确认是否接受当前口径")
-        req_spec["open_items"] = [note] + [
-            item for item in req_spec["open_items"] if not str(item).startswith("未收敛：")]
-    say(f"[需求] {len(req_spec['requirements'])} 条需求，"
-        f"{sum(len(r['acceptance']) for r in req_spec['requirements'])} 条验收，"
-        f"未决项 {len(req_spec['open_items'])} 条")
+        row = pass_gate("proposal", {"convergence": state["convergence"]})
+        if stop_at == "gate_proposal":
+            return halt(row, "gate_proposal")
 
-    # 原始需求 → 需求条目的溯源（只标注不拦截：漏一条不该让整条流水线失败）
-    trace = requirement_mod.trace_requirements(req_spec, raw_input)
-    uncovered = [row["line"] for row in trace if not row["landed_on"]]
-    events.log("requirement", "checker", "原始需求溯源",
-               f"{len(trace)} 条原始需求，{len(uncovered)} 条未落地", model_called=False)
-    for line in uncovered:
-        say(f"        ⚠ 未落地：{line[:40]}")
+    if completed not in ("requirement", "design"):
+        # ---- 第四步：收敛方案 → 需求规格（设计图）
+        req_spec = requirement_mod.build_requirement_spec(
+            planner, talk["final_solution"], raw_input, talk["ledger"],
+            talk["status"], cfg, events)
+        if talk["status"] == "unconverged":
+            # 分数没到阈值就必须写清为什么交给人工，且放在未决项第一条；
+            # 后面即使还有单点功能点分歧，也不能把这条结论埋掉。
+            note = (
+                f"未收敛：{len(talk['rounds'])} 轮后一致性 "
+                f"{(talk['final_consistency'] or {}).get('mean')} 仍未达到配置阈值 "
+                f"{cfg['consistency_threshold']}，需人工确认是否接受当前口径")
+            req_spec["open_items"] = [note] + [
+                item for item in req_spec["open_items"] if not str(item).startswith("未收敛：")]
+        say(f"[需求] {len(req_spec['requirements'])} 条需求，"
+            f"{sum(len(r['acceptance']) for r in req_spec['requirements'])} 条验收，"
+            f"未决项 {len(req_spec['open_items'])} 条")
 
-    _write_json(out / "requirement-spec.json", req_spec)
-    _write_json(out / "requirement-spec.trace.json", {
-        "spec_id": req_spec["spec_id"],
-        "title": req_spec["title"],
-        "threshold": requirement_mod.TRACE_THRESHOLD,
-        "traceability": trace,
-        "uncovered": uncovered,
-    })
-    _write(out / "requirement-spec.md", render.render_requirement(req_spec, trace))
-    events.log("requirement", "pipeline", "需求规格已保存", "需求规格已可查看",
-               model_called=False, extra={"files_ready": ["requirement-spec.json",
-                   "requirement-spec.trace.json", "requirement-spec.md"]})
+        # 原始需求 → 需求条目的溯源（只标注不拦截：漏一条不该让整条流水线失败）
+        trace = requirement_mod.trace_requirements(req_spec, raw_input)
+        uncovered = [row["line"] for row in trace if not row["landed_on"]]
+        events.log("requirement", "checker", "原始需求溯源",
+                   f"{len(trace)} 条原始需求，{len(uncovered)} 条未落地", model_called=False)
+        for line in uncovered:
+            say(f"        ⚠ 未落地：{line[:40]}")
 
-    state["requirement"] = {
-        "spec_id": req_spec["spec_id"],
-        "count": len(req_spec["requirements"]),
-        "acceptance_count": sum(len(r["acceptance"]) for r in req_spec["requirements"]),
-        "open_items": len(req_spec["open_items"]),
-        "uncovered": len(uncovered),
-    }
+        _write_json(out / "requirement-spec.json", req_spec)
+        _write_json(out / "requirement-spec.trace.json", {
+            "spec_id": req_spec["spec_id"],
+            "title": req_spec["title"],
+            "threshold": requirement_mod.TRACE_THRESHOLD,
+            "traceability": trace,
+            "uncovered": uncovered,
+        })
+        _write(out / "requirement-spec.md", render.render_requirement(req_spec, trace))
+        events.log("requirement", "pipeline", "需求规格已保存", "需求规格已可查看",
+                   model_called=False, extra={"files_ready": ["requirement-spec.json",
+                       "requirement-spec.trace.json", "requirement-spec.md"]})
 
-    row = pass_gate("requirement", {"requirement": state["requirement"]})
-    written = store.write(
-        "requirement", render.render_requirement(req_spec, trace),
-        inputs=[refs["proposal"], refs["discussion"]],
-        status="approved" if row["status"] == "approved" else "draft")
-    refs["requirement"] = artifacts_mod.ref("requirement", written["version"])
-    if stop_at == "gate_requirement":
-        return halt(row, "gate_requirement")
+        state["requirement"] = {
+            "spec_id": req_spec["spec_id"],
+            "count": len(req_spec["requirements"]),
+            "acceptance_count": sum(len(r["acceptance"]) for r in req_spec["requirements"]),
+            "open_items": len(req_spec["open_items"]),
+            "uncovered": len(uncovered),
+        }
 
-    # ---- 第五步：需求规格 → 设计规格（施工图）
-    spec = design_mod.build_design_spec(planner, req_spec, cfg, events)
-    waves, _ = design_mod.topological_waves(spec["tasks"])
-    path, points = design_mod.critical_path(spec["tasks"])
-    coverage = design_mod.coverage_matrix(spec, req_spec)
-    covered = sum(1 for row in coverage if row["covered"])
-    say(f"[设计] {len(spec['tasks'])} 个任务，{len(waves)} 个并行波次，"
-        f"关键路径 {'→'.join(path)}（{points} 点）")
-    events.log("tasks", "planner", "构建任务 DAG",
-               f"{len(spec['tasks'])} 个任务，{len(waves)} 个并行波次，"
-               f"关键路径 {'→'.join(path)}（{points} 点），覆盖 {covered}/{len(req_spec['requirements'])}",
-               model_called=False)
+        row = pass_gate("requirement", {"requirement": state["requirement"]})
+        written = store.write(
+            "requirement", render.render_requirement(req_spec, trace),
+            inputs=[refs["proposal"], refs["discussion"]],
+            status="approved" if row["status"] == "approved" else "draft")
+        refs["requirement"] = artifacts_mod.ref("requirement", written["version"])
+        if stop_at == "gate_requirement":
+            return halt(row, "gate_requirement")
 
-    state["design"] = {
-        "spec_id": spec["spec_id"],
-        "tasks": len(spec["tasks"]),
-        "waves": len(waves),
-        "critical_path": path,
-        "critical_path_points": points,
-        "coverage": covered,
-        "coverage_total": len(req_spec["requirements"]),
-    }
+    if completed != "design":
+        # ---- 第五步：需求规格 → 设计规格（施工图）
+        spec = design_mod.build_design_spec(planner, req_spec, cfg, events)
+        waves, _ = design_mod.topological_waves(spec["tasks"])
+        path, points = design_mod.critical_path(spec["tasks"])
+        coverage = design_mod.coverage_matrix(spec, req_spec)
+        covered = sum(1 for row in coverage if row["covered"])
+        say(f"[设计] {len(spec['tasks'])} 个任务，{len(waves)} 个并行波次，"
+            f"关键路径 {'→'.join(path)}（{points} 点）")
+        events.log("tasks", "planner", "构建任务 DAG",
+                   f"{len(spec['tasks'])} 个任务，{len(waves)} 个并行波次，"
+                   f"关键路径 {'→'.join(path)}（{points} 点），覆盖 {covered}/{len(req_spec['requirements'])}",
+                   model_called=False)
 
-    # The initial design is a real draft while review is running. The strict
-    # six-field downstream contract stays unchanged; review status is separate.
-    _write_json(out / "design-spec.json", design_mod.to_contract(spec))
-    _write_json(out / "design-spec.trace.json", spec)
-    _write(out / "design-spec.md", render.render_design(spec, req_spec))
-    events.log("design", "pipeline", "设计草稿已保存", "设计规格已可查看，等待评审",
-               model_called=False, extra={"artifact_status": "draft", "files_ready": [
-                   "design-spec.json", "design-spec.trace.json", "design-spec.md"]})
-    row = pass_gate("design", {"design": state["design"]})
-    if stop_at == "gate_design":
-        # 设计审查前停：设计工件按草稿落盘，评审还没跑
-        written = store.write("design", render.render_design(spec, req_spec),
-                              inputs=[refs["requirement"]], status="draft")
-        refs["design"] = artifacts_mod.ref("design", written["version"])
+        state["design"] = {
+            "spec_id": spec["spec_id"],
+            "tasks": len(spec["tasks"]),
+            "waves": len(waves),
+            "critical_path": path,
+            "critical_path_points": points,
+            "coverage": covered,
+            "coverage_total": len(req_spec["requirements"]),
+        }
+
+        # The initial design is a real draft while review is running. The strict
+        # six-field downstream contract stays unchanged; review status is separate.
         _write_json(out / "design-spec.json", design_mod.to_contract(spec))
         _write_json(out / "design-spec.trace.json", spec)
         _write(out / "design-spec.md", render.render_design(spec, req_spec))
-        return halt(row, "gate_design")
+        events.log("design", "pipeline", "设计草稿已保存", "设计规格已可查看，等待评审",
+                   model_called=False, extra={"artifact_status": "draft", "files_ready": [
+                       "design-spec.json", "design-spec.trace.json", "design-spec.md"]})
+        row = pass_gate("design", {"design": state["design"]})
+        if stop_at == "gate_design":
+            # 设计审查前停：设计工件按草稿落盘，评审还没跑
+            written = store.write("design", render.render_design(spec, req_spec),
+                                  inputs=[refs["requirement"]], status="draft")
+            refs["design"] = artifacts_mod.ref("design", written["version"])
+            _write_json(out / "design-spec.json", design_mod.to_contract(spec))
+            _write_json(out / "design-spec.trace.json", spec)
+            _write(out / "design-spec.md", render.render_design(spec, req_spec))
+            return halt(row, "gate_design")
 
     # ---- 第六步：评审（可修正）
     result = review_mod.review_design(planner, spec, req_spec, cfg, events)

@@ -108,7 +108,20 @@ def _status() -> dict:
             "artifacts": artifacts, "files": artifacts["files"],
             "summary": saved.get("summary", {}),
             "rounds_used": saved.get("rounds_used", 0),
-            "stages": web_history.stages(artifacts, state["events"], status)}
+            "stages": web_history.stages(artifacts, state["events"], status),
+            "can_resume": _resume_id(directory)}
+
+
+def _resume_id(directory) -> str:
+    """这次失败运行是否留有可续跑的讨论进度，返回 run_id 或空串。"""
+    if directory is None or not directory.is_dir():
+        return ""
+    snap = web_history.snapshot(ROOT, directory)
+    if snap.get("status") != "failed":
+        return ""
+    if (snap.get("stages") or {}).get("discussion") != "completed":
+        return ""
+    return str(snap.get("id") or "")
 
 
 def _selected_directory(query: dict):
@@ -173,7 +186,9 @@ class Handler(BaseHTTPRequestHandler):
             if directory is None:
                 self._send_json(404, {"error": "历史记录不存在"})
                 return
-            self._send_json(200, web_history.snapshot(ROOT, directory))
+            snap = web_history.snapshot(ROOT, directory)
+            snap["can_resume"] = _resume_id(directory)
+            self._send_json(200, snap)
         elif route.startswith("/api/file/"):
             name = route[len("/api/file/"):]
             out_dir = _selected_directory(query)
@@ -200,7 +215,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         route = urlparse(self.path).path
-        if route not in ("/api/run", "/api/confirmations"):
+        if route not in ("/api/run", "/api/resume", "/api/confirmations"):
             self._send_json(404, {"error": "未知路径"})
             return
         try:
@@ -241,24 +256,41 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 _state(confirming=False)
             return
-        mode = payload.get("mode", "offline")
-        if mode not in ("live", "offline"):
-            self._send_json(400, {"error": "mode 只能是 live 或 offline", "kind": "runner"})
-            return
-
-        raw_input = {
-            "title": payload.get("title", ""),
-            "raw_requirements": _split_ideas(payload.get("ideas", "")),
-            "notes": payload.get("notes", ""),
-        }
-        overrides = {
-            "run_mode": mode,
-            "consistency_threshold": payload.get("threshold"),
-            "candidate_count": payload.get("candidate_count"),
-            "max_rounds": payload.get("max_rounds"),
-            "review_pass_score": payload.get("review_score"),
-        }
-        overrides = {k: v for k, v in overrides.items() if v is not None}
+        resume_id = ""
+        resume_directory = None
+        resume_snapshot = {}
+        if route == "/api/resume":
+            asked = str(payload.get("run_id") or "").strip()
+            resume_id = _resume_id(web_history.resolve_run(ROOT, asked)) if asked else ""
+            if not resume_id:
+                self._send_json(400, {
+                    "error": "这次运行没有可续跑的进度（需已产出讨论结果且状态为失败）",
+                    "kind": "runner",
+                })
+                return
+            resume_directory = web_history.resolve_run(ROOT, resume_id)
+            resume_snapshot = web_history.snapshot(ROOT, resume_directory)
+            mode = resume_snapshot.get("mode") or "live"
+            raw_input = resume_snapshot.get("raw_input") or {}
+            overrides = {}
+        else:
+            mode = payload.get("mode", "offline")
+            if mode not in ("live", "offline"):
+                self._send_json(400, {"error": "mode 只能是 live 或 offline", "kind": "runner"})
+                return
+            raw_input = {
+                "title": payload.get("title", ""),
+                "raw_requirements": _split_ideas(payload.get("ideas", "")),
+                "notes": payload.get("notes", ""),
+            }
+            overrides = {
+                "run_mode": mode,
+                "consistency_threshold": payload.get("threshold"),
+                "candidate_count": payload.get("candidate_count"),
+                "max_rounds": payload.get("max_rounds"),
+                "review_pass_score": payload.get("review_score"),
+            }
+            overrides = {k: v for k, v in overrides.items() if v is not None}
 
         def on_start(info: dict) -> None:
             _state(out_dir=info["out_dir"], run_id=info["run_id"],
@@ -279,17 +311,25 @@ class Handler(BaseHTTPRequestHandler):
                 _STATE["events"].append(event)
 
         # A new execution must never inherit files or events from its predecessor.
-        # Previous documents remain accessible through the history APIs.
+        # A resume (:route == /api/resume) intentionally keeps the same run and
+        # replays its saved events so the UI never loses the earlier discussion.
+        prior_events = (web_history.load_events(ROOT, resume_directory)
+                        if resume_id and resume_directory else [])
         with _STATE_LOCK:
             if _STATE["running"] or _STATE.get("confirming"):
                 self._send_json(409, {"error": "已有任务正在运行", "kind": "busy"})
                 return
-            _STATE.update(running=True, model_calls=0, message="正在准备输入…",
-                          mode=mode, run_id="", out_dir="", events=[], files=[],
-                          title=str(raw_input["title"]), raw_input=raw_input,
-                          status="running", error="")
+            _STATE.update(running=True, model_calls=sum(
+                e.get("action") == "调用模型" for e in prior_events),
+                message="正在从失败处继续…" if resume_id else "正在准备输入…",
+                mode=mode, run_id=resume_id,
+                out_dir=str(resume_directory) if resume_directory else "",
+                events=list(prior_events), files=resume_snapshot.get("files", []),
+                title=str(resume_snapshot.get("title") or raw_input.get("title", "")),
+                raw_input=raw_input, status="running", error="")
         try:
-            runner.check_input(raw_input)
+            if not resume_id:
+                runner.check_input(raw_input)
             summary = runner.run_from_dict(
                 raw_input,
                 out_dir=None,          # 默认 runs/web/<run_id>/，绝不写 outputs/
@@ -297,7 +337,8 @@ class Handler(BaseHTTPRequestHandler):
                 on_event=on_event,
                 on_start=on_start,
                 quiet=True,
-                input_name="<界面输入>",
+                input_name="<界面续跑>" if resume_id else "<界面输入>",
+                resume_run_id=resume_id or None,
             )
             artifacts = runner.load_artifacts(summary["out_dir"])
             _state(running=False, message="已完成", out_dir=summary["out_dir"],
@@ -314,6 +355,7 @@ class Handler(BaseHTTPRequestHandler):
                 "error": str(exc),
                 "kind": "llm",
                 "retry_offline": True,
+                "resume_id": _resume_id(web_history.current_directory(ROOT, _state().get("out_dir", ""))),
             })
         except runner.RunnerError as exc:
             _state(running=False, message="输入或配置有误", status="failed", error=str(exc))
@@ -321,6 +363,7 @@ class Handler(BaseHTTPRequestHandler):
                 "error": str(exc),
                 "kind": "runner",
                 "retry_offline": mode == "live",
+                "resume_id": _resume_id(web_history.current_directory(ROOT, _state().get("out_dir", ""))),
             })
         except Exception as exc:  # noqa: BLE001 - 不吞异常，把 traceback 交给界面折叠展示
             _state(running=False, message="运行失败", status="failed", error=str(exc))
@@ -328,6 +371,7 @@ class Handler(BaseHTTPRequestHandler):
                 "error": str(exc),
                 "kind": "unknown",
                 "traceback": traceback.format_exc(limit=8),
+                "resume_id": _resume_id(web_history.current_directory(ROOT, _state().get("out_dir", ""))),
             })
 
 

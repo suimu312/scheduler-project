@@ -9,22 +9,24 @@ const arr = value => Array.isArray(value) ? value : [];
 const obj = value => value && typeof value === 'object' ? value : {};
 let pollTimer=null, pollBusy=false, selectedHistoryId=null, historyItems=[], eventLog=[];
 let viewSnapshot=null, liveSnapshot=null, running=false, draftView=true, selectionVersion=0;
-let liveGeneration=0, awaitingRunStart=false, previousRunId=null;
+let liveGeneration=0, awaitingRunStart=false, previousRunId=null, resumeTargetId='';
 const draftFields=['ideas','cfg-title','cfg-mode','cfg-threshold','cfg-rounds','cfg-candidates','cfg-review-score'];
 async function api(url,options={}) {
   const response=await fetch(appUrl(url),{cache:'no-store',...options});
   let data={};try{data=await response.json();}catch{}
-  if(!response.ok)throw Object.assign(new Error(data.error || '请求失败（'+response.status+'）'),{kind:data.kind||'unknown',traceback:data.traceback||''});
+  if(!response.ok)throw Object.assign(new Error(data.error || '请求失败（'+response.status+'）'),{kind:data.kind||'unknown',traceback:data.traceback||'',resume_id:data.resume_id||''});
   return data;
 }
 function setStatus(text,kind=''){$('status-pill').textContent=text;$('status-pill').className='status-pill '+kind;}
-function showError(message,kind,traceback) {
+function showError(message,kind,traceback,resumeId='') {
   $('error-message').textContent=message;$('error').classList.remove('hidden');
+  resumeTargetId=resumeId||'';
+  $('btn-resume').classList.toggle('hidden',!resumeTargetId);
   $('btn-retry-live').classList.toggle('hidden',kind!=='llm');
   $('btn-retry-offline').classList.toggle('hidden',kind!=='llm');
   $('traceback-box').classList.toggle('hidden',!traceback);$('traceback-text').textContent=traceback||'';
 }
-function clearError(){$('error').classList.add('hidden');$('traceback-box').classList.add('hidden');}
+function clearError(){$('error').classList.add('hidden');$('traceback-box').classList.add('hidden');resumeTargetId='';}
 function activateTab(name) {
   const button=document.querySelector('#tabs [data-tab="'+name+'"]');if(button?.disabled)return;
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
@@ -110,7 +112,7 @@ function renderHistory() {
 async function loadHistory() {const data=await api('/api/runs');historyItems=arr(data.items);renderHistory();}
 function updateControls() {
   $('btn-run').disabled=running;
-  $('btn-retry-live').disabled=$('btn-retry-offline').disabled=running;
+  $('btn-retry-live').disabled=$('btn-retry-offline').disabled=$('btn-resume').disabled=running;
   $('return-current').classList.toggle('hidden',!liveSnapshot || (!selectedHistoryId&&!draftView));
   $('return-current').textContent=running?'查看当前运行':'查看最近运行';
   $('loading').classList.toggle('hidden',!running||!!selectedHistoryId||draftView);
@@ -119,7 +121,10 @@ async function selectHistory(id) {
   const ticket=++selectionVersion;clearError();
   const data=await api('/api/runs/'+encodeURIComponent(id));if(ticket!==selectionVersion)return;
   selectedHistoryId=id;draftView=false;inputFromSnapshot(data);render({...data,running:data.status==='running'});renderHistory();updateControls();
-  if(data.status==='failed'&&data.mode==='live'&&/codex_error|Codex HTTP/i.test(data.error||'')){
+  if(data.status==='failed'&&data.can_resume){
+    const rounds=obj(data.summary).convergence?.rounds_used||data.rounds_used||0;
+    showError((data.error||'上次运行中断')+(rounds?`（已保留 ${rounds} 轮讨论进度，点「从失败处继续」将跳过讨论阶段）`:'（可从失败处继续）'),'llm','',data.can_resume);
+  }else if(data.status==='failed'&&data.mode==='live'&&/codex_error|Codex HTTP/i.test(data.error||'')){
     const failedLogin=/HTTP 401/.test(data.error);
     showError(failedLogin?'上次运行时，工作台未能使用本机 Codex 的登录状态。需求已保留，可点击「在线重试」。':data.error,'llm','');
   }
@@ -174,8 +179,26 @@ async function runWorkflow(forceOffline=false) {
     if(!selectedHistoryId&&!draftView && !liveSnapshot?.summary && !liveSnapshot?.artifacts?.json?.['run-summary.json'])render({...response,events:liveSnapshot?.events||[],history_id:liveSnapshot?.history_id,running:false});
   }catch(err){
     awaitingRunStart=false;
-    if(!selectedHistoryId&&!draftView)showError(err.message,err.kind,err.traceback);
-  }finally{await pollStatus();await loadHistory();updateControls();}
+    if(!selectedHistoryId&&!draftView)showError(err.message,err.kind,err.traceback,err.resume_id||'');
+  }finally{
+    await pollStatus();
+    if(!selectedHistoryId&&!draftView&&liveSnapshot?.can_resume&&!resumeTargetId)showError(liveSnapshot.error||'上次运行中断','llm','',liveSnapshot.can_resume);
+    await loadHistory();updateControls();
+  }
+}
+async function resumeWorkflow() {
+  const id=resumeTargetId||viewSnapshot?.history_id||selectedHistoryId||liveSnapshot?.history_id;
+  if(running||!id)return;
+  clearError();++selectionVersion;++liveGeneration;awaitingRunStart=false;
+  selectedHistoryId=null;draftView=false;running=true;
+  render({running:true,status:'running',history_id:id,events:[],artifacts:{json:{},files:[]}});
+  updateControls();
+  $('loading-title').textContent='正在从失败处继续';$('loading-detail').textContent='沿用已完成的讨论进度，跳过重复阶段…';
+  try{
+    await api('/api/resume',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({run_id:id})});
+    await pollStatus();
+  }catch(err){showError(err.message,err.kind||'llm',err.traceback,err.resume_id||id);}
+  finally{await pollStatus();await loadHistory();updateControls();}
 }
 async function openArtifact(name) {
   const snapshot=viewSnapshot;
@@ -432,6 +455,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   $('btn-sample').onclick=()=>loadSample().then(saveForm).catch(e=>showError(e.message,e.kind,e.traceback));
   $('btn-new').onclick=newProject;
   $('return-current').onclick=showCurrent;
+  $('btn-resume').onclick=resumeWorkflow;
   $('btn-retry-live').onclick=()=>{$('cfg-mode').value='live';runWorkflow();};
   $('btn-retry-offline').onclick=()=>{$('cfg-mode').value='offline';runWorkflow(true);};
   $('btn-download').onclick=()=>{const id=viewSnapshot?.history_id||selectedHistoryId;location.href=appUrl('/api/download'+(id?'?run='+encodeURIComponent(id):''));};

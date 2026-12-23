@@ -19,7 +19,7 @@ from __future__ import annotations
 import datetime as _dt
 import json
 import pathlib
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 STAGES = ("idea", "proposal", "discussion", "requirement", "design", "tasks", "review")
 
@@ -93,3 +93,35 @@ class EventLog:
         if not self.path.exists():
             return 0
         return sum(1 for _ in self.path.open("r", encoding="utf-8"))
+
+    def entries(self) -> List[Dict[str, Any]]:
+        """读回已落盘的事件，供断点续跑恢复状态与页面回填进度。"""
+        if not self.path.exists():
+            return []
+        out: List[Dict[str, Any]] = []
+        with self.path.open("r", encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    event = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(event, dict):
+                    out.append(event)
+        return out
+
+    @classmethod
+    def resume(cls, path: str | pathlib.Path, run_id: str, mode: str,
+               model: str, sink: Optional[EventSink] = None) -> "EventLog":
+        """接着已有 events.jsonl 追加写，恢复 seq / started_at / last_stage。"""
+        log = cls(path, run_id=run_id, mode=mode, model=model, fresh=False, sink=sink)
+        rows = log.entries()
+        if rows:
+            log.seq = max(int(e.get("seq") or 0) for e in rows)
+            log.started_at = str(rows[0].get("ts") or log.started_at)
+            last = str(rows[-1].get("stage") or "")
+            if last in STAGES:
+                log.last_stage = last
+        return log
