@@ -576,6 +576,27 @@ def _probe_content(filename: str, content: str, workspace: Optional[Path] = None
 
 
 
+def _web_dom_mismatch(
+    workspace: Path, html: Optional[str] = None, js: Optional[str] = None
+) -> list[str]:
+    """检查网页 JS 引用的 DOM id 是否都在 index.html 中存在（与集成接口检查同口径）。"""
+    html_path = workspace / "index.html"
+    js_path = workspace / "app.js"
+    html_text = html if html is not None else (
+        html_path.read_text(encoding="utf-8", errors="replace") if html_path.exists() else None
+    )
+    js_text = js if js is not None else (
+        js_path.read_text(encoding="utf-8", errors="replace") if js_path.exists() else None
+    )
+    if html_text is None or js_text is None:
+        return []
+    html_ids = set(re.findall(r"\bid=[\"']([^\"']+)[\"']", html_text))
+    js_ids = set(re.findall(r"getElementById\(['\"]([^'\"]+)", js_text))
+    js_ids |= set(re.findall(r"\$\(['\"]#([A-Za-z][\w-]*)['\"]\)", js_text))
+    js_ids |= set(re.findall(r"querySelector\(['\"]#([A-Za-z][\w-]*)['\"]\)", js_text))
+    return sorted(js_ids - html_ids)
+
+
 def _validate_content(
     filename: str, content: str, workspace: Optional[Path] = None, env: Optional[TaskEnvelope] = None
 ) -> Optional[str]:
@@ -585,6 +606,14 @@ def _validate_content(
     if len(content) > 200_000:
         return "内容超长"
     name = filename.lower()
+    if name == "index.html" and workspace:
+        mismatch = _web_dom_mismatch(workspace, html=content)
+        if mismatch:
+            return f"index.html 缺少 app.js 引用的 DOM id：{', '.join(mismatch)}"
+    if name == "app.js" and workspace:
+        mismatch = _web_dom_mismatch(workspace, js=content)
+        if mismatch:
+            return f"app.js 引用了 index.html 中不存在的 DOM id：{', '.join(mismatch)}"
     if name.endswith(".py"):
         try:
             tree = ast.parse(content)
@@ -664,6 +693,9 @@ def _spec_context(workspace: Optional[Path] = None, limit: int = 12) -> str:
         f"- 项目：{spec.get('title') or spec.get('spec_id') or '（未命名）'}",
         f"- 目标：{spec.get('goal') or '（未填写）'}",
     ]
+    web_app = spec.get("web_app")
+    if isinstance(web_app, dict) and web_app.get("name"):
+        lines.append(f"- 应用名（网页 title / 主标题必须包含）：{web_app['name']}")
     if requirements:
         lines.append("- 需求清单：")
         lines.extend(f"  {item}" for item in requirements)
@@ -918,6 +950,19 @@ def _execute(env: TaskEnvelope, workspace: Path, mode: str, role: str) -> TaskRe
         if called:
             model_called = True
             model = used_model
+
+    # 网页三件套跨文件一致性自检：模型回喂仍修不好时成套回退确定性模板，
+    # 避免 index.html 与 app.js 的 DOM id 对不上导致 S07 集成失败。
+    if mode == "live" and _web_dom_mismatch(workspace):
+        import web_render
+        fallback_spec = acceptance.load_spec(workspace)
+        for asset in ("index.html", "styles.css", "app.js"):
+            if (workspace / asset).exists():
+                fallback = web_render.render_web(asset, fallback_spec)
+                if fallback is not None:
+                    (workspace / asset).write_text(fallback, encoding="utf-8")
+                    file_sources[asset] = "template"
+                    reasons.append(f"{asset}: 网页 DOM 接口一致性自检失败，回退确定性模板")
 
     order = {"template": 0, "rule": 1, "human": 2, "llm": 3}
     source = max(file_sources.values(), key=lambda s: order.get(s, 0)) if file_sources else "template"
