@@ -729,18 +729,20 @@ def _build_prompt(filename: str, env: TaskEnvelope, workspace: Optional[Path] = 
     if is_web and name in {"index.html", "styles.css", "app.js"}:
         specifics = (
             "4. 生成可直接打开的静态网页文件。index.html 引用同目录 styles.css 和 app.js，不加载外部依赖。"
-            "HTML 提供 form#task-form、input#task-title、ul#task-list、div#board、#search、#filter-priority、"
-            "#theme-toggle，使用内联 SVG symbol 和 <use href=\"#i-…\">。"
-            "提供 data-view=\"active\"、data-view=\"done\"、data-layout=\"board\" 视图切换。"
-            "脚本按上述 DOM 接口用 addEventListener 实现操作，支持 localStorage、明暗主题和快捷键。"
-            "CSS 定义 --accent、--radius、--font-serif、--shadow-3，包含 transition、[data-theme=\"dark\"] 和响应式布局。"
+            "视觉样式遵循上游设计规格/样式契约（frontend-spec、design-system.css 等），"
+            "不要自行套用固定 CSS 变量名、配色、主题标记、看板视图或图标库。"
+            "HTML 含真实 body 内容与业务文案；CSS 有实际规则；脚本用 addEventListener"
+            "（或 onclick/onchange/onsubmit）实现交互，并用 localStorage/sessionStorage/indexedDB/fetch 处理数据。"
             "三个文件的文案、实体、状态和初始数据都按本轮规格实现。\n"
         )
     elif is_web and name.startswith("test_") and name.endswith(".py"):
         specifics = (
             "4. 用 Python 标准库 unittest 实现 test_ 开头的行为检查。"
-            "用 pathlib.Path(__file__).parent 读取同目录 index.html、styles.css、app.js，"
-            "验证资源引用、表单、视图、事件绑定和持久化。不要导入不存在的 Python 业务模块。\n"
+            "用 pathlib.Path(__file__).parent 读取同目录网页文件，只断言通用网页质量："
+            "index.html 存在且是合法 HTML、引用的本地资源真实存在、样式表有 CSS 规则、"
+            "脚本有事件绑定与数据读写、页面含规格要求的业务文案。"
+            "不要断言任何具体 CSS 变量名、颜色值、类名、图标库、主题标记或固定模板 DOM 结构；"
+            "不要导入不存在的 Python 业务模块。\n"
             "每个测试方法必须提供准确的中文 docstring，说明测试项与预期行为，供前端展示；方法标识保留 test_ 前缀。\n"
         )
     elif name == "todo.py":
@@ -844,11 +846,19 @@ def _regenerate_with_feedback(
             "- main() 提供 add / list / done / delete 四个命令行子命令。"
         )
     elif filename.lower().startswith("test_"):
-        contract_hint = (
-            "\n\n测试只能调用被测模块里真实存在的函数：add(title, priority='normal')、"
-            "list_all()、mark_done(item_id)、delete(item_id)，不要自造 clear_todos 之类的辅助函数；"
-            "每个用例开始前用唯一标题或临时工作目录隔离数据，避免用例之间互相干扰。"
-        )
+        is_web = bool(workspace and acceptance.detect_kind(acceptance.load_spec(workspace)) == "web")
+        if is_web:
+            contract_hint = (
+                "\n\n这是网页产物验收测试，只断言通用网页质量（HTML 骨架、本地资源存在、"
+                "CSS 规则、JS 事件绑定与数据读写、业务文案来自规格），不要断言任何具体 CSS 变量、"
+                "颜色、类名、图标库、主题标记或固定模板 DOM 结构，也不要导入 Python 业务模块。"
+            )
+        else:
+            contract_hint = (
+                "\n\n测试只能调用被测模块里真实存在的函数：add(title, priority='normal')、"
+                "list_all()、mark_done(item_id)、delete(item_id)，不要自造 clear_todos 之类的辅助函数；"
+                "每个用例开始前用唯一标题或临时工作目录隔离数据，避免用例之间互相干扰。"
+            )
     prompt = (
         _build_prompt(filename, env, workspace)
         + contract_hint

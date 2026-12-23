@@ -448,7 +448,7 @@ def _web_business_check(
 
     html = index.read_text(encoding="utf-8", errors="replace")
     local_assets = [
-        m for m in re.findall(r'(?:src|href)\s*=\s*["\']([^"\']+)["\']', html)
+        m for m in re.findall(r'(?:src|href)\s*=\s*["\']?([^"\'\s>]+)["\']?', html)
         if m and not re.match(r"^(https?:|//|#|data:)", m)
     ]
     # 归一化：去掉查询串与锚点，避免误判
@@ -460,26 +460,26 @@ def _web_business_check(
     home = probed["index.html"]
     home_ok = home["status"] == 200 and bool(re.search(r"<html[\s>]", home["body"], re.I))
 
-    # 交互标记：既接收经典的 form/ul 结构，也接工作台级的看板/编辑器结构，
-    # 并核验设计 token、明暗主题、看板三视图确实落地（不是空壳页面）。
-    css_text = probed.get("styles.css", {}).get("body", "")
-    js_text = next((hit["body"] for path, hit in probed.items() if path.endswith(".js")), "")
+    # 通用网页质量验收：视觉样式由上游设计规格（作业1 的 frontend-spec）决定，
+    # B 侧不锁死任何设计 token、主题标记、看板视图或图标库。
+    css_hits = [hit["body"] for path, hit in probed.items() if path.lower().endswith(".css")]
+    css_text = "\n".join(css_hits)
+    js_text = "\n".join(hit["body"] for path, hit in probed.items() if path.lower().endswith(".js"))
     markers = {
-        "交互表单": bool(re.search(r"<form\b", html, re.I)),
-        "任务容器": bool(re.search(r"<ul\b", html, re.I) or re.search(r'class="board"', html)),
-        "脚本引用": "app.js" in html,
-        "设计系统": "--accent" in css_text and "--radius" in css_text,
-        "明暗主题": 'data-theme="dark"' in css_text,
-        "看板三视图": all(v in html for v in ('data-view="active"', 'data-view="done"', 'data-layout="board"')),
-        "持久化与快捷键": "localStorage" in js_text and "addEventListener" in js_text,
-        "线性图标库": "<symbol" in html and '<use href="#i-' in html,
-        "衬线与质感": "--font-serif" in css_text and "--shadow-3" in css_text and "transition" in css_text,
+        "HTML 骨架": bool(re.search(r"<body[\s>]", html, re.I)),
+        "样式表有内容": bool(css_text.strip()) and ("{" in css_text and ":" in css_text),
+        "交互脚本有内容": bool(js_text.strip()),
+        "事件绑定": bool(re.search(r"addEventListener|onclick|onchange|onsubmit", js_text, re.I)),
+        "数据持久化或请求": bool(re.search(r"localStorage|sessionStorage|indexedDB|fetch\s*\(", js_text, re.I)),
     }
-    # These visual signatures describe the bundled todo template, not the
-    # requirements of every generated application. Retain them as diagnostics.
-    template_markers = {key: markers.pop(key) for key in (
-        "设计系统", "明暗主题", "看板三视图", "线性图标库", "衬线与质感"
-    )}
+    # 固定模板的视觉签名仅作诊断记录，不参与通过判定
+    template_markers = {
+        "模板设计系统": "--accent" in css_text and "--radius" in css_text,
+        "模板明暗主题": 'data-theme="dark"' in css_text,
+        "模板看板三视图": all(v in html for v in ('data-view="active"', 'data-view="done"', 'data-layout="board"')),
+        "模板线性图标库": "<symbol" in html and '<use href="#i-' in html,
+        "模板衬线与质感": "--font-serif" in css_text and "--shadow-3" in css_text and "transition" in css_text,
+    }
     marker_ok = all(markers.values())
 
     asset_checks: list[dict[str, Any]] = []
@@ -489,7 +489,7 @@ def _web_business_check(
         # CSS/JS 只要能取到 200 且非空即视为可用；JS 另外要求有事件绑定
         ok = hit["status"] == 200 and bool(hit["body"].strip())
         if asset.endswith(".js"):
-            ok = ok and "addEventListener" in hit["body"]
+            ok = ok and bool(re.search(r"addEventListener|onclick|onchange|onsubmit", hit["body"], re.I))
         assets_ok = assets_ok and ok
         asset_checks.append({
             "name": "web-asset:" + asset, "passed": ok,
@@ -500,7 +500,9 @@ def _web_business_check(
     final_ok = combined_ok(probe_ok)
     evidence_bits = [
         f"首页 HTTP {home['status']}，含 HTML 文档结构={home_ok}",
-        "交互标记 " + ", ".join(f"{k}={'有' if v else '缺'}" for k, v in markers.items()),
+        "通用网页质量 " + ", ".join(f"{k}={'有' if v else '缺'}" for k, v in markers.items()),
+        "固定模板视觉签名（仅诊断，不影响判定）"
+        + ", ".join(f"{k}={'有' if v else '缺'}" for k, v in template_markers.items()),
         f"静态资源 {len(local_assets)} 个，全部可访问={assets_ok}",
         "测试套件：" + suite["evidence"],
     ]
