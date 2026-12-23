@@ -458,7 +458,7 @@ def _web_business_check(
 
     html = index.read_text(encoding="utf-8", errors="replace")
     local_assets = [
-        m for m in re.findall(r'(?:src|href)\s*=\s*["\']([^"\']+)["\']', html)
+        m for m in re.findall(r'(?:src|href)\s*=\s*["\']?([^"\'\s>]+)["\']?', html)
         if m and not re.match(r"^(https?:|//|#|data:)", m)
     ]
     # 归一化：去掉查询串与锚点，避免误判

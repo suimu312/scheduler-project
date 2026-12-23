@@ -1,79 +1,57 @@
-# 给任务三：B 侧代码同步说明（网页固定样式版）
+# 给任务三：B 侧代码同步说明（解除网页固定样式版）
 
-> 用途：任务三同学拉取 B 侧**最新版**代码，让后续再跑流水线时，网页视觉件走**固定模板**，不再由模型自由生成样式。
-> 同步源：`origin/assignment-2` 分支，同步点 tag：`b-side-fixed-render-20261222`。
-> 更新人：B 侧。日期：2026-12-22。
-
----
-
-## 1. 为什么要更新
-
-我们这边在提交 `b1b7c23` 里修了一个关键问题：
-
-- **旧行为**：live 模式下，模型生成的简化 `index.html / styles.css / app.js` 会覆盖固定渲染器产出，样式每次都不一样，而且过不了严格版 `test_web.py`（缺设计 token、明暗主题、看板三视图、图标库）。
-- **新行为**：网页视觉件（含 `test_web.py`）**强制走 `web_render.py` 按规格确定性渲染**，骨架与验收契约固化在渲染器里，模型不许覆盖；只有文档/自由代码件（analysis / architecture / README / DELIVERY 等）仍走真实模型。产物来源如实标注 `called=False`，不假装调了模型。
-
-任务三现在演示包里封存的是**修复前的旧代码**（`web-runtime/assignment-2` 与 `backend/assignment-2` 两份 `registry.py` 都没有这段分流逻辑），所以再跑会出模型生成的精致网页。更新到最新版后，再跑就是统一的固定样式。
+> 用途：说明 B 侧网页样式锁定已解除，后续在线模式直接按作业 1 的设计规格/样式契约生成网页，保证完整跑通 S01–S11 并产出网页。
+> 生效位置：GitHub 默认分支 `main` 的 `assignment-3/runtime/assignment-2/web-runtime/assignment-2/src/`（下载 ZIP 实际运行的那份）。
+> 更新人：B 侧。日期：2026-12-23。
 
 ---
 
-## 2. 拉取最新版
+## 1. 为什么改
 
-同步点已打 tag：`b-side-fixed-render-20261222`，指向含固定模板修复 + 本说明的最新提交。
+作业 1 已把前端样式契约固化到 A 侧（`assignment-1/assets/design-system.css`、`frontend-spec.json`）。B 侧此前还保留一份自己的固定模板与锁死样式的验收断言，两边冲突：
+
+- `registry.py::_build_prompt` 强制模型写 `form#task-form`、`data-view="active"`、`--accent`、`--glass-blur` 等固定模板结构；
+- `test_web.py` 生成提示与兜底模板断言了玻璃拟态、设计 token、明暗主题、看板三视图、内联图标库；
+- `acceptance.py::_web_business_check` 把 `<form>`/`<ul>`/`data-view` 等固定标记作为通过条件。
+
+结果：模型按作业 1 新样式契约生成的界面，与 B 侧固定断言对不上，智能体执行完后卡在 S06 自动化测试，流程中断、产不出网页。
+
+## 2. 现在的口径
+
+**B 侧不再锁死网页视觉样式，样式由上游设计规格决定。**
+
+| 文件 | 改动 |
+|---|---|
+| `acceptance.py` | `_web_business_check` 改为通用网页质量验收（HTTP 200、HTML 骨架、样式表有规则、JS 有事件绑定与数据读写、本地资源可访问、自带测试套件通过）；固定模板的视觉签名仅作诊断记录，不参与判定 |
+| `agents/registry.py` | `_build_prompt` 不再强制固定 DOM/CSS；`test_web.py` 只断言通用网页质量 + 规格业务文案，不锁具体 CSS 变量、配色、类名、图标库、主题标记；错误回喂同步改成网页口径 |
+| `web_render.py` | `render_test` 兜底模板改为通用网页验收 |
+
+`web_render.py` 的确定性模板**仅作 offline 模式与失败兜底**，不再强制覆盖 live 产出。
+
+## 3. 任务三怎么更新
+
+直接从 GitHub 默认分支 `main` 重新下载 ZIP（或 `git pull origin main`）即可，`assignment-3/runtime/assignment-2/` 下已同步最新代码，无需再按旧 tag `b-side-fixed-render-20261222` 拉取固定样式版。
+
+> 旧 tag `b-side-fixed-render-20261222` 与旧版说明已作废，请勿再用。
+
+## 4. 验证方法
+
+在浏览器选择在线模式跑一条网页任务，确认：
+
+1. S01–S11 十一阶段全过，S06 自动化测试通过，不再卡住；
+2. `deliverables/` 产出 `index.html` / `styles.css` / `app.js` / `test_web.py` 等完整交付物；
+3. `task-results/A3~A5.json` 中网页三件套 `source: llm`、`model_called: true`（live 真调模型，非模板回退）；
+4. 网页样式遵循作业 1 的样式契约，而不是 B 侧旧玻璃拟态模板。
+
+B 侧自检命令（需配置 `LLM_EXEC_API_KEY` / `LLM_EXEC_BASE_URL` / `LLM_EXEC_MODEL`）：
 
 ```bash
-# 在 scheduler-project 仓库根目录
-git fetch origin --tags
-
-# 方式 A：直接切到同步点看代码 / 对比
-git checkout b-side-fixed-render-20261222
-
-# 方式 B：把最新版 B 侧代码取到当前分支（推荐，不影响你们自己的分支）
-git checkout origin/assignment-2 -- assignment-2/src assignment-2/samples assignment-2/tests
+python assignment-3/runtime/assignment-2/web-runtime/assignment-2/src/pipeline.py \
+  --spec <A1导出的设计规格.json> --mode live --output-dir <输出目录>
 ```
 
-> 如果只想确认内容、不想改工作区，用 `git show b-side-fixed-render-20261222:assignment-2/src/agents/registry.py` 直接看文件。
-
----
-
-## 3. 固定样式靠哪些文件（最小替换清单）
-
-固定模板链路是这三个文件，**缺一不可**，要一起换：
-
-| 文件 | 作用 | 关键标识 |
-|---|---|---|
-| `assignment-2/src/agents/registry.py` | `_generate_content` 里先查 `acceptance.template_for`，命中确定性件直接返回，不走模型 | `deterministic = acceptance.template_for(...)` |
-| `assignment-2/src/acceptance.py` | `template_for()` 按规格调用 `render_web()` | `rendered = render_web(name, spec)` |
-| `assignment-2/src/web_render.py` | 渲染器本体：`render_index_html` / `STYLES_CSS` / `render_app_js` / `render_test` | `def render_web(filename, spec)` |
-
-**推荐做法**：直接整目录用 `assignment-2/src` 最新版替换演示包里的 `web-runtime/assignment-2/src`（和 `backend/assignment-2/src`，如果那份也跑网页）。这三个文件 import 了同目录其他模块（如 `page_kit` / `contracts`），混搭旧版容易出现函数签名对不上，整目录替换最稳。
-
-> 注意：演示包那份是封存/裁剪版本，行数与源码仓不同（旧 `registry.py` 981/1374 行 vs 最新 959 行）。不要只单独覆盖一个 `registry.py`，要么整目录换，要么三件套一起换并自测。
-
----
-
-## 4. 怎么验证更新成功
-
-跑一条网页流水线，然后看三处：
-
-1. **网页样式**：产物 `deliverables/index.html` 的 `<title>` 与品牌是固定模板风格（玻璃拟态、设计 token、明暗主题、看板三视图），而不是模型写的不重样页面。
-2. **来源标注**：该 run 的 `task-results/A3/A4/A5.json` 里，网页三件套的 `source` 应为模板/`called=false`（不再是 `source: llm` + `gpt-6.1-sol`）。
-3. **测试通过**：`deliverables/test_web.py` 能通过——这正是固定模板要保证的验收契约。
-
-本地自检命令（在有 B 侧环境的机器上）：
-
-```bash
-python assignment-2/src/pipeline.py \
-  --spec assignment-2/samples/design-specs/todo-web.json \
-  --mode live \
-  --output-dir assignment-2/outputs/_sync_check \
-  --trace-rate 0.2 --trace-seed 42
-# 跑完看 outputs/_sync_check/deliverables/index.html 是否为固定样式，
-# test_web.py 是否 8/8 通过
-```
-
----
+已用一套完全不同于固定模板的"纸感编辑风"网页模拟模型输出，live 模式 S01–S11 全部通过、8 个文件全部 `source: llm`、无模板回退。
 
 ## 5. 一句话口径（答辩用）
 
-> 演示里那条实验室设备借用 run 是修复前封存的历史 run，展示的是模型按规格生成网页的能力；网页固定样式是我们后来的工程化改进，已同步到最新版代码并打了 tag，后续再跑就是统一模板、来源如实标注、严格验收稳定通过。
+> 网页样式契约统一由作业 1 提供。B 侧早期为过严格验收加过一份固定模板，与作业 1 新样式冲突导致自动化测试卡住；现已解除 B 侧样式锁定，验收改为通用网页质量检查，确定性模板只留作离线兜底，在线模式能按规格完整跑通并产出网页。
