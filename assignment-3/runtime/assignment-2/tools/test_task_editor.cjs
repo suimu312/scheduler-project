@@ -1,0 +1,161 @@
+/* End-to-end offline task revision on a fresh web run. */
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const url=new URL('/assignment-2/?view=pipeline',process.env.FLOWPILOT_URL);
+assert.equal(url.hostname,'127.0.0.1');
+(async()=>{
+  const browser=await chromium.launch({channel:'msedge',headless:true});
+  const page=await browser.newPage({viewport:{width:1400,height:860}});
+  const errors=[];
+  // Never attach this test to a user's active or paused run on the same server.
+  let id;
+  await page.route('**/api/runs',async route=>{
+    const response=await route.fetch();
+    const data=await response.json();
+    data.runs=data.runs.filter(run=>run.id===id);
+    await route.fulfill({response,json:data});
+  });
+  await page.route('**/api/run/*/*',route=>{
+    const req=route.request();
+    return req.method()==='GET'||(id&&req.url().includes('/api/run/'+id+'/'))?route.continue():route.abort();
+  });
+  page.on('pageerror',e=>{errors.push(e.message); console.error(e.message)});
+  page.setDefaultTimeout(14000);
+  const click=s=>page.locator(s).click();
+  const editBtn='#reviseTasks';
+  const waitPaused=()=>page.waitForFunction(()=>state.run?.status==='paused'&&state.run.can_edit_plan);
+  const preview=async()=>{
+    await click('#tePreview');
+    await page.waitForSelector('#teFeedback.te-pass');
+    return await page.innerText('#teFeedback');
+  };
+  const capture=async name=>{
+    if(process.env.FLOWPILOT_CAPTURE)await page.screenshot({path:process.env.FLOWPILOT_CAPTURE+'-'+name+'.png'});
+  };
+  try{
+    await page.goto(url.href);
+    await page.waitForFunction(()=>state.connected&&state.run);
+    const spec={spec_id:'A1-TODO',title:'待办网页 · 分解测试',goal:'交付支持增删和勾选完成的待办网页。',
+      requirements:['R1 添加待办','R2 勾选完成','R3 删除任务','R4 显示未完成数量','R5 刷新后恢复','R6 清爽的页面'],
+      tasks:[{task_id:'T1',name:'实现网页',description:'展示任务列表',depends_on:[]}],
+      acceptance:['网页提供添加、勾选、删除和数量展示。','刷新后数据保留。']};
+    await page.evaluate(s=>registerImportedSpec(s,{name:'editor-offline'}),spec);
+    await page.selectOption('#modeSelect','offline');
+    await page.check('#pauseAfterSplit');
+    await click('#startBtn');
+    await waitPaused();
+    id=await page.evaluate(()=>state.liveId);
+    assert.equal(await page.evaluate(()=>state.run.mode),'offline');
+    console.log('S3 paused',id);
+    assert.equal(await page.evaluate(()=>state.run.plan.tasks),undefined);
+    await click(editBtn);
+    await page.waitForSelector('#taskEditor[open]');
+    await page.check('[data-te-dep=A2]');
+    await click('#tePreview');
+    await page.waitForSelector('#teFeedback.te-error');
+    assert.match(await page.innerText('#teFeedback'),/成环/);
+    assert.ok(await page.isDisabled('#teSave'));
+    await page.uncheck('[data-te-dep=A2]');
+    await click('[data-te-id=A5]');
+    await page.check('[data-te-dep=A4]');
+    await page.fill('[data-te=subtasks]','测试刷新后未完成数');
+    await click('#teAdd');
+    await page.fill('[data-te=description]','临时说明');
+    await page.fill('[data-te=outputs]','extra.md');
+    await page.check('[data-te-dep=A5]');
+    await click('[data-te-id=A7]');
+    await page.check('[data-te-dep=A9]');
+    assert.match(await preview(),/A4 → A5/);
+    await capture('desktop');
+    await click('#teSave');
+    await page.waitForFunction(()=>state.run.task_list.source==='human');
+    assert.equal(await page.evaluate(()=>state.run.status),'paused');
+    await page.reload();
+    await waitPaused();
+    assert.equal(await page.evaluate(()=>state.liveId),id);
+    assert.deepEqual(await page.evaluate(()=>state.run.tasks[4].depends_on),['A3','A4']);
+    await click('#resumeBtn');
+    await page.waitForFunction(()=>state.run.state.tasks?.A2?.status==='running');
+    await click('#pauseBtn');
+    await waitPaused();
+    console.log('S5 paused');
+    await click(editBtn);
+    await click('[data-te-id=A1]');
+    await page.fill('[data-te=description]','新的需求分析');
+    assert.match(await preview(),/重跑 A1、A2/);
+    for(const target of ['.te-actions [data-dismiss-tasks]','.dialog-head [data-dismiss-tasks]','Escape']){
+      if(target==='Escape')await page.keyboard.press('Escape');
+      else await click(target);
+      assert.ok(await page.isHidden('#taskEditor'));
+      assert.ok(await page.isHidden('#teConfirm'));
+      assert.equal(await page.evaluate(()=>state.run.status),'paused');
+      await click(editBtn);
+      await click('#teRestore');
+      assert.equal(await page.inputValue('[data-te=description]'),'新的需求分析');
+      assert.ok(await page.isDisabled('#teSave'));
+    }
+    console.log('PASS Cancel, close, Escape and recover unsaved draft');
+    await click('.te-actions [data-dismiss-tasks]');
+    await click(editBtn);
+    await click('[data-te-id=A3]');
+    await click('#teRemove');
+    assert.match(await page.innerText('#teConfirmText'),/A4、A5、A6、A7/);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#teList button').count(),9);
+    await click('[data-te-id=A9]');
+    await click('#teRemove');
+    assert.match(await page.innerText('#teConfirmText'),/A7/);
+    await click('#teConfirmCancel');
+    assert.equal(await page.locator('#teList button').count(),9);
+    await click('#teRemove');
+    await click('#teConfirmAccept');
+    assert.equal(await page.locator('#teList button').count(),8);
+    assert.ok(await page.isDisabled('#teSave'));
+    await click('#teUndo');
+    await click('[data-te-id=A7]');
+    assert.ok(await page.isChecked('[data-te-dep=A9]'));
+    await click('[data-te-id=A9]');
+    await click('#teRemove');
+    await click('#teConfirmAccept');
+    await click('[data-te-id=A3]');
+    await page.fill('[data-te=description]','输入表单标注清晰，渲染列表，引用 styles.css 和 app.js');
+    assert.match(await preview(),/保留 A1、A2/);
+    assert.match(await page.innerText('#teFeedback'),/删除 A9/);
+    await click('#teSave');
+    await page.waitForFunction(()=>state.run.plan.plan_version===2);
+    await page.reload();
+    await waitPaused();
+    const saved=await page.evaluate(()=>state.run);
+    assert.equal(saved.id,id);
+    assert.equal(saved.tasks.length,8);
+    assert.ok(saved.tasks.every(t=>t.task_id!=='A9'&&!t.depends_on.includes('A9')));
+    assert.deepEqual(saved.plan_edits.at(-1).removed,['A9']);
+    assert.ok(!saved.state.tasks.A9);
+    console.log('PASS cancel, Escape, undo, dependent edges, delete, save and reload');
+    await capture('paused');
+    assert.equal(await page.evaluate(()=>state.run.status),'paused');
+    await click('#resumeBtn');
+    await page.waitForFunction(()=>state.run.gate?.stage==='test');
+    const r=await page.evaluate(()=>state.run);
+    assert.deepEqual(r.spec_data,spec);
+    assert.deepEqual(r.state.resumed_tasks,['A1','A2']);
+    assert.equal(r.plan.waves.length,7);
+    assert.match(r.plan.tasks[2].description,/标注清晰/);
+    assert.deepEqual(r.plan.tasks[4].subtasks,['测试刷新后未完成数']);
+    assert.equal(r.task_list.coverage.coverage_ratio,1);
+    assert.match(r.documents.decompose,/输入表单标注清晰/);
+    assert.match(r.documents.orchestrate,/W7/);
+    assert.equal(r.stage_files.decompose.verification.checks.length,5);
+    assert.ok(r.stage_files.decompose.verification.checks.every(item=>item.passed));
+    assert.equal(r.can_edit_plan,false);
+    assert.equal(r.test.passed,true);
+    await page.evaluate(()=>submitReview('approve'));
+    await page.waitForFunction(()=>state.run.status==='done');
+    assert.deepEqual(errors,[]);
+    console.log('PASS S3/S5, validation, save, reload, reuse, 7 waves, S6 and final delivery');
+  }catch(e){
+    await capture('error');
+    console.error(await page.evaluate(()=>[state.run?.status,state.run?.id,document.querySelector('#teFeedback')?.innerText,state.run?.logs?.slice(-2)]));
+    throw e;
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
