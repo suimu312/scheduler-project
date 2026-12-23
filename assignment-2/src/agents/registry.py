@@ -720,13 +720,22 @@ def _build_prompt(filename: str, env: TaskEnvelope, workspace: Optional[Path] = 
             "   - main() -> int  命令行入口，支持 add/list/done/delete 四个子命令\n"
         )
     elif name.startswith("test_") and name.endswith(".py"):
-        module = _module_of_test(filename)
-        specifics = (
-            f"4. 这是测试文件，必须用 import {module} 引用同目录的主模块 {module}.py"
-            "（名字以工作区里真实存在的文件为准，不要写不存在的模块名）。\n"
-            "5. 用标准库 unittest 写，类名任意但方法名必须以 test_ 开头，"
-            "覆盖任务描述里要求的行为，必须能被 unittest discover 发现并通过。\n"
-        )
+        if name == "test_web.py":
+            specifics = (
+                "4. 这是网页产物验收测试，用标准库 unittest 写，方法名必须以 test_ 开头，"
+                "只断言通用网页质量：index.html 存在且是合法 HTML、引用的本地资源真实存在、"
+                "styles.css 与 app.js 非空且含真实交互/样式内容、页面含规格要求的业务文案。\n"
+                "5. 不要断言任何具体 CSS 变量名、颜色值、类名、图标库或主题标记——"
+                "视觉样式由上游设计规格决定，不是 B 侧固定模板。\n"
+            )
+        else:
+            module = _module_of_test(filename)
+            specifics = (
+                f"4. 这是测试文件，必须用 import {module} 引用同目录的主模块 {module}.py"
+                "（名字以工作区里真实存在的文件为准，不要写不存在的模块名）。\n"
+                "5. 用标准库 unittest 写，类名任意但方法名必须以 test_ 开头，"
+                "覆盖任务描述里要求的行为，必须能被 unittest discover 发现并通过。\n"
+            )
     elif name.endswith(".py"):
         specifics = (
             f"4. 这是可独立运行的 Python 3 模块，文件名就是 {filename}；"
@@ -760,21 +769,11 @@ def _generate_content(
 ) -> tuple[str, bool, Optional[str], Optional[str]]:
     """返回 (文件内容, 是否真实调用模型, 模型名, 失败原因)。
 
-    两类产物分流（与 web_render / acceptance.template_for 的设计一致）：
-    - **确定性渲染件**（网页 index/styles/app.js、test_web.py、wordcount 主模块等）：
-      由 ``acceptance.template_for`` 按本轮规格渲染，骨架与验收契约（设计 token、
-      明暗主题、看板三视图、图标库等）固化在渲染器里，模型不许覆盖——否则模型
-      写的简化 HTML 会和严格版 test_web.py 对不上，交付必挂。这里仍然如实返回
-      ``called=False``，不假装调了模型。
-    - **文档/自由代码件**（analysis/architecture/README/DELIVERY、todo.py 等）：
-      live 走模型真实生成，校验不通过带错误回喂修一版，仍不行才回退模板。
+    样式契约由上游设计规格（作业1 的 frontend-spec）给出，网页视觉件不再由 B 侧
+    固定模板锁死：live 模式下 index.html / styles.css / app.js / test_web.py 与
+    文档类一样由模型按规格真实生成；校验不通过带错误回喂修一版，仍不行才回退模板。
+    ``_content_for`` 的确定性模板仅作 offline 模式与失败兜底，不再强制覆盖 live 产出。
     """
-    deterministic = acceptance.template_for(
-        filename, acceptance.load_spec(workspace), env
-    )
-    if deterministic is not None:
-        return deterministic, False, None, None
-
     template = _content_for(filename, env, workspace)
     if mode != "live":
         return template, False, None, None
