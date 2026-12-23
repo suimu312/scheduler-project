@@ -214,6 +214,25 @@ def _module_test_mismatch(final_dir: Path) -> list[str]:
     return problems
 
 
+def _generic_web_shell(spec: dict[str, Any], look: Path) -> bool:
+    """识别「交付了与规格业务无关的通用 TaskFlow 任务看板空壳」。
+
+    B 侧确定性兜底模板是任务看板；当模型生成失败触发回退，而非待办业务
+    （如旅行攻略、数据看板）被套上这个壳时，页面功能为零，绝不能评优秀。
+    """
+    profile = " ".join(str(spec.get(k) or "") for k in ("title", "goal", "requirements"))
+    if any(word in profile.lower() for word in ("待办", "todo", "任务管理", "taskflow")):
+        return False
+    index = look / "index.html"
+    if not index.is_file():
+        return False
+    try:
+        html = index.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    return "TaskFlow" in html and ("这里还没有任务" in html or "新建任务" in html)
+
+
 def collect_signals(output_dir: Path) -> dict[str, Any]:
     """从一次运行的产物目录抽取归一化信号；缺文件如实记 None，不臆造。"""
     root = Path(output_dir)
@@ -386,6 +405,7 @@ def collect_signals(output_dir: Path) -> dict[str, Any]:
         "acceptance": acceptance_sig,
         "review_quality": review_quality,
         "substance": substance_sig,
+        "web_shell": _generic_web_shell(spec, look),
         "module_test_mismatch": _module_test_mismatch(look),
         "pipeline_all_done": pipeline_all_done,
         "inferred_phase": phase,
@@ -422,6 +442,9 @@ def detect_severe_errors(signals: dict[str, Any]) -> list[dict[str, str]]:
         add("FUNCTIONAL_INCOMPLETE", "business", f"{task['skeleton']} 个任务声明完成但功能仅为骨架")
     if "未完成" in str(t.get("functional_status") or ""):
         add("BUSINESS_INCOMPLETE", "business", "业务验收判定「功能未完成」")
+    if signals.get("web_shell"):
+        add("GENERIC_TEMPLATE_SHELL", "business",
+            "交付网页是通用 TaskFlow 任务看板模板壳，与规格要求的业务功能不符（一票否决）")
     if signals["module_test_mismatch"]:
         add("MODULE_TEST_MISMATCH", "business", "；".join(signals["module_test_mismatch"][:3]))
     if a["expected"] and len(a["present"]) < len(a["expected"]):

@@ -391,6 +391,9 @@ def _execution_client(mode: str = "live", role: str | None = None):
         api_key=os.getenv("LLM_EXEC_API_KEY") or None,
         base_url=os.getenv("LLM_EXEC_BASE_URL") or None,
         model=model,
+        # 网页三件套一次要生成上千行 HTML/CSS/JS，60s 默认超时容易在
+        # 并行波次里误杀；放宽到 180s（仍可用 LLM_TIMEOUT_S 覆盖）。
+        timeout=float(os.getenv("LLM_TIMEOUT_S") or 180),
     )
 
 
@@ -810,14 +813,24 @@ def _generate_content(
     if mode != "live":
         return template, False, None, None
 
-    try:
-        response = _execution_client("live", role=env.role).call(
-            _build_prompt(filename, env, workspace),
-            system="你是严谨的程序员，只输出文件内容本身，不要输出解释或代码块标记。",
-            temperature=0.2,
-        )
-    except Exception as exc:
-        return template, False, None, f"模型调用失败：{exc}"
+    prompt = _build_prompt(filename, env, workspace)
+    response = None
+    last_error: Optional[str] = None
+    # 偶发超时/限流只毁掉一个文件，不该让整份业务产物回退成通用模板：
+    # 同一文件最多再试一次，第二次仍失败才走兜底。
+    for attempt in range(2):
+        try:
+            response = _execution_client("live", role=env.role).call(
+                prompt,
+                system="你是严谨的程序员，只输出文件内容本身，不要输出解释或代码块标记。",
+                temperature=0.2,
+            )
+            last_error = None
+            break
+        except Exception as exc:  # noqa: BLE001 - 超时/网络抖动后重试一次
+            last_error = f"模型调用失败：{exc}"
+    if last_error is not None or response is None:
+        return template, False, None, last_error or "模型未返回响应"
 
     if not response.called:
         return template, False, None, None
@@ -918,18 +931,57 @@ def _execute(env: TaskEnvelope, workspace: Path, mode: str, role: str) -> TaskRe
             model_called = True
             model = used_model
 
-    # 网页三件套跨文件一致性自检：模型回喂仍修不好时成套回退确定性模板，
-    # 避免 index.html 与 app.js 的 DOM id 对不上导致 S07 集成失败。
+    # 网页三件套跨文件一致性自检：一处文件超时不该把整套业务产物无差别覆盖成
+    # 通用 TaskFlow 模板（那会让非待办业务完全跑题）。先按实际生成的 HTML 修复
+    # app.js；仍不一致时保留模型业务产物并交给评测闸门拦截，不伪造「交付成功」。
     if mode == "live" and _web_dom_mismatch(workspace):
-        import web_render
-        fallback_spec = acceptance.load_spec(workspace)
-        for asset in ("index.html", "styles.css", "app.js"):
-            if (workspace / asset).exists():
-                fallback = web_render.render_web(asset, fallback_spec)
-                if fallback is not None:
-                    (workspace / asset).write_text(fallback, encoding="utf-8")
-                    file_sources[asset] = "template"
-                    reasons.append(f"{asset}: 网页 DOM 接口一致性自检失败，回退确定性模板")
+        from dataclasses import replace
+        mismatch = _web_dom_mismatch(workspace)
+        if (
+            file_sources.get("index.html") == "llm"
+            and file_sources.get("app.js") == "template"
+            and (workspace / "app.js").exists()
+        ):
+            js_env = replace(
+                env,
+                description=(
+                    "实现网页交互脚本 app.js：所有 DOM id 必须与工作区已有的 index.html 严格一致，"
+                    "按本轮设计规格实现全部业务交互逻辑"
+                ),
+                outputs=["app.js"],
+            )
+            fixed = _regenerate_with_feedback(
+                "app.js", js_env, workspace,
+                (workspace / "app.js").read_text(encoding="utf-8"),
+                "app.js 引用的 DOM id 与 index.html 不一致：" + ", ".join(mismatch)
+                + "；请严格复用 index.html 中已有的 id，动态创建的元素必须先挂载再访问",
+            )
+            if fixed is not None:
+                (workspace / "app.js").write_text(fixed, encoding="utf-8")
+                file_sources["app.js"] = "llm"
+                model_generated.append("app.js")
+                model_called = True
+                reasons = [r for r in reasons if not r.startswith("app.js:")]
+
+        left = _web_dom_mismatch(workspace)
+        if left:
+            llm_assets = [a for a in ("index.html", "styles.css", "app.js")
+                          if file_sources.get(a) == "llm"]
+            if llm_assets:
+                reasons.append(
+                    "网页 DOM 接口一致性自检失败：" + ", ".join(left)
+                    + "（保留模型业务产物，需复核）"
+                )
+            else:
+                import web_render
+                fallback_spec = acceptance.load_spec(workspace)
+                for asset in ("index.html", "styles.css", "app.js"):
+                    if (workspace / asset).exists():
+                        fallback = web_render.render_web(asset, fallback_spec)
+                        if fallback is not None:
+                            (workspace / asset).write_text(fallback, encoding="utf-8")
+                            file_sources[asset] = "template"
+                reasons.append("网页 DOM 接口一致性自检失败，回退确定性模板")
 
     order = {"template": 0, "rule": 1, "human": 2, "llm": 3}
     source = max(file_sources.values(), key=lambda s: order.get(s, 0)) if file_sources else "template"
