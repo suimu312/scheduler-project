@@ -206,3 +206,29 @@ dialog::backdrop{background:#1a274331;backdrop-filter:blur(3px)}
 }
 
 #panel:has(#qualityFrame){padding:0;overflow:hidden}
+
+/* model settings dialog (ported from course complete build) */
+dialog:has(#options){width:min(560px,94vw)}
+#options fieldset{margin:0;padding:0;min-width:0;border:none}
+#options legend{font-weight:600;padding:0 0 8px}
+#options .providerChoice{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.providerChoice label{display:flex;gap:9px;align-items:center;justify-content:center;cursor:pointer;border:1px solid var(--line);padding:10px 4px;border-radius:10px}
+.providerChoice label:has(input:checked){border-color:var(--primary);background:var(--wash);color:#344bc3;font-weight:600}
+#options input[type=radio],#options input[type=checkbox]{accent-color:var(--primary);margin:0}
+#options #apiPane{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+#apiPane label{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:13px}
+#apiPane label:nth-of-type(2),#apiPane label:last-of-type,#apiPane p{grid-column:1/-1}
+#apiPane label:nth-of-type(2){grid-row:2}
+#apiPane label:nth-of-type(3){grid-column:2;grid-row:1}
+#apiPane input,#apiPane select{padding:9px 10px;width:100%;border:1px solid #dce1ed;border-radius:8px;background:white;min-width:0}
+#options p,#options .erase,#options #saveHint{font-size:12px;color:#5f6e88;line-height:1.65}
+#options .erase{display:block;margin:10px 0}
+#options .modelTest,#options .dialogActions{display:flex;gap:14px;align-items:center;justify-content:space-between}
+#options .modelTest{justify-content:flex-start}
+#modelStatus{font-size:13px;overflow-wrap:anywhere;line-height:1.55}
+#options .errorText{color:#b53232}#options .successText{color:#087559}
+#options .testNote{margin:10px 0 14px}
+#discussionOptions{border-block:1px solid var(--line)}
+#discussionOptions summary{cursor:pointer;font-weight:550;padding:12px 0}
+#options .dialogActions{margin-top:14px}
+@media(max-width:480px){#options #apiPane{display:flex;flex-direction:column}.providerChoice label{font-size:13px}#options .formrow select{max-width:56%}}

@@ -453,26 +453,113 @@ function shortcut(e){
   else if(e.key==='Escape'&&mobile.matches)side(false);
 }
 document.addEventListener('keydown',shortcut);
-function settingsDialog(){
-  showDialog('运行设置',`<form id="options">
+const apiPresets=[
+  ['自定义兼容地址',''],
+  ['OpenAI','https://api.openai.com/v1'],
+  ['DeepSeek','https://api.deepseek.com'],
+  ['阿里云百炼 · 北京','https://dashscope.aliyuncs.com/compatible-mode/v1'],
+  ['火山方舟 · 北京','https://ark.cn-beijing.volces.com/api/v3']
+];
+async function settingsDialog(){
+  let config;
+  try{config=await get('/api/model/settings')}
+  catch(e){toast(e.message);return}
+  showDialog('系统设置',`<form id="options" autocomplete="off">
     <label class="formrow">运行模式<select name="mode"><option value="offline">离线模式</option><option value="live">在线模型</option></select></label>
-    <label class="formrow">最多讨论轮次<input required type="number" name="rounds" min="1" max="30" value="${settings.rounds}"></label>
-    <label class="formrow">每轮候选方案数<input required type="number" name="candidates" min="1" max="10" value="${settings.candidates}"></label>
-    <label class="formrow">一致性阈值<input required type="number" name="threshold" min=".3" step=".05" max=".95" value="${settings.threshold}"></label>
-    <p>设置用于新流程。离线模式使用本地规则。${models.provider==='codex'?'在线模式通过本机 Codex 发送需求和相关代码，消耗当前 ChatGPT 账号的 Codex 额度。':'在线模式会将需求发送给已配置的模型。'}</p>
-    <p>规划模型　${safe(models.planning_configured?models.planning_model||'已配置':'未配置')}<br>执行模型　${safe(models.execution_configured?models.execution_model||'已配置':'未配置')}</p>
-    <div class="dialogActions"><button class="primary">保存设置</button></div></form>`);
-  const form=$('#options');
-  form.elements.mode.value=settings.mode;
-  form.onsubmit=e=>{
-    e.preventDefault();
-    const data=new FormData(form);
-    settings.mode=data.get('mode');
-    for(const k of ['rounds','candidates','threshold'])settings[k]=Number(data.get(k));
-    $('#mode').value=settings.mode;
-    save('settings',settings);
-    $('#dialog').close();
+    <fieldset class="providerChoice"><legend>在线调用方式</legend>
+      <label><input type="radio" name="provider" value="codex">本机 Codex</label>
+      <label><input type="radio" name="provider" value="api">直连 API</label>
+    </fieldset>
+    <div id="codexPane">
+      <p>用本机 Codex 登录的 ChatGPT 账号调用 <strong>${safe(config.codex_model)}</strong>，消耗账号额度。</p>
+      ${config.has_key?'<label class="erase"><input type="checkbox" name="forget"> 保存时清除已有 API 配置，使用该密钥的任务将无法继续调用</label>':''}
+    </div>
+    <fieldset id="apiPane" hidden disabled>
+      <legend>兼容 Chat Completions 的模型服务</legend>
+      <label>服务商<select name="preset">${apiPresets.map(([label,url])=>`<option value="${safe(url)}">${label}</option>`).join('')}</select></label>
+      <label>API 地址（Base URL）<input type="url" inputmode="url" spellcheck="false" required name="base_url" placeholder="https://…/v1" maxlength="1024"></label>
+      <label>模型名称<input required name="model" spellcheck="false" maxlength="200" placeholder="服务商提供的模型 ID 或接入点 ID"></label>
+      <label>API Key<input type="password" autocomplete="new-password" name="api_key" spellcheck="false" maxlength="4096"></label>
+      <p id="keyHint"></p>
+    </fieldset>
+    <div class="modelTest">
+      <button type="button" id="testModel" class="outline">测试连接</button>
+      <span id="modelStatus" role="status" aria-live="polite"></span>
+    </div>
+    <p class="testNote">测试只发送一条简短消息，可能计费。在线运行会将需求与相关代码发送给选定的服务商。</p>
+    <details id="discussionOptions"><summary>需求讨论参数</summary>
+      <label class="formrow">最多讨论轮次<input required type="number" name="rounds" min="1" max="30" value="${Number(settings.rounds)}"></label>
+      <label class="formrow">每轮候选方案数<input required type="number" name="candidates" min="1" max="10" value="${Number(settings.candidates)}"></label>
+      <label class="formrow">一致性阈值<input required type="number" name="threshold" min=".3" step=".05" max=".95" value="${Number(settings.threshold)}"></label>
+    </details>
+    <div class="dialogActions"><span id="saveHint"></span><button type="submit" class="primary">保存设置</button></div>
+  </form>`);
+  const form=$('#options'),f=form.elements,dialog=$('#dialog'),status=$('#modelStatus');
+  f.mode.value=settings.mode;
+  f.provider.value=config.provider;
+  f.base_url.value=config.base_url;
+  f.model.value=config.model;
+  const display=(msg,kind='')=>{status.className=kind;status.textContent=msg};
+  let busy=false;
+  const normalize=url=>url.trim().replace(/\/+$/,'').replace(/\/chat\/completions$/,'');
+  function changed(){
+    const api=f.provider.value==='api';
+    $('#codexPane').hidden=api;
+    $('#apiPane').disabled=$('#apiPane').hidden=!api;
+    const base=normalize(f.base_url.value);
+    f.preset.value=apiPresets.some(([,url])=>url===base)?base:'';
+    const reuse=config.has_key&&base===config.base_url;
+    f.api_key.required=!reuse;
+    f.api_key.placeholder=reuse?'已保存，留空沿用原密钥':'请输入此地址对应的 API Key';
+    $('#keyHint').textContent=config.has_key&&!reuse?'更换地址后需重新填写密钥。':'密钥由当前 Windows 账户加密保存。直连无需安装 Codex。';
+    $('#saveHint').textContent=f.mode.value==='live'?'用于新的讨论和执行任务':'当前离线，运行时不调用模型';
+    display('');
+  }
+  changed();
+  if(config.warning)display(config.warning,'errorText');
+  form.oninput=()=>{if(!busy)display('')};
+  f.base_url.oninput=changed;
+  f.mode.onchange=changed;
+  for(const radio of form.querySelectorAll('[name=provider]'))radio.onchange=()=>{
+    if(f.provider.value==='api'){f.mode.value='live';if(f.forget)f.forget.checked=false}
+    changed();
   };
+  f.preset.onchange=()=>{
+    f.base_url.value=f.preset.value;
+    f.api_key.value='';f.model.value='';
+    changed();
+    (f.base_url.value?f.model:f.base_url).focus();
+  };
+  const fields=()=>({
+    provider:f.provider.value,revision:config.revision,
+    ...(f.provider.value==='api'?{base_url:f.base_url.value.trim(),model:f.model.value.trim(),api_key:f.api_key.value.trim()}:{forget:!!f.forget?.checked})
+  });
+  dialog.addEventListener('close',()=>{f.api_key.value=''},{once:true});
+  form.addEventListener('invalid',e=>{if(e.target.closest('details'))$('#discussionOptions').open=true},true);
+  async function send(test){
+    if(busy||!form.reportValidity())return;
+    const payload=fields();
+    const controls=Array.from(form.querySelectorAll('input,select,button'));
+    busy=true;
+    controls.forEach(c=>c.disabled=true);
+    display(test?'正在测试连接…':'正在保存…');
+    try{
+      const response=await fetch('/api/model/'+(test?'test':'settings'),{method:'POST',
+        headers:{'Content-Type':'application/json','X-FlowPilot-Settings':'1'},body:JSON.stringify(payload)});
+      const data=await response.json();
+      if(!response.ok)throw Error(data.error||'模型服务请求失败');
+      if(!form.isConnected||!dialog.open)return;
+      if(test){display('连接成功 · '+data.model+' · '+data.elapsed_ms+' ms','successText');return}
+      settings={mode:f.mode.value,rounds:Number(f.rounds.value),candidates:Number(f.candidates.value),threshold:Number(f.threshold.value)};
+      $('#mode').value=settings.mode;
+      save('settings',settings);
+      dialog.close();
+      toast('已保存，新的讨论和执行任务将使用'+(settings.mode==='offline'?'离线模式':data.provider==='api'?'直连 API':'本机 Codex'));
+    }catch(e){display(e.message||'连接失败，请重试','errorText')}
+    finally{busy=false;controls.forEach(c=>c.disabled=false)}
+  }
+  $('#testModel').onclick=()=>send(true);
+  form.onsubmit=e=>{e.preventDefault();send(false)};
 }
 async function confirmProject(){
   const p=current;

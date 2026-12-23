@@ -131,7 +131,10 @@ def worker_environment(name: str, settings: dict | None = None, bridge=None) -> 
         for key in list(env):
             if key.startswith(("LLM_", "ARK_", "OPENAI_")) or key == "CODEX_API_KEY":
                 del env[key]
-        env["FLOWPILOT_PROVIDER"] = "codex"
+        if hasattr(bridge,"control"):
+            env["FLOWPILOT_LINK_PORT"] = str(bridge.port)
+            env["FLOWPILOT_LINK_TOKEN"] = bridge.control
+        env["FLOWPILOT_PROVIDER"] = bridge.public()["provider"] if hasattr(bridge,"control") else "codex"
         env["NO_PROXY"] = (env.get("NO_PROXY", "") + ",127.0.0.1,localhost").lstrip(",")
         for prefix in ("LLM_", "LLM_EXEC_"):
             env[prefix + "MODEL"] = bridge.model
@@ -278,6 +281,67 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._json(200, result)
 
+    def _model_request(self, path):
+        from codex_bridge import CodexError
+        from model_gateway import SettingsError, ApiError
+        gateway = getattr(self.server, "models", None)
+        if gateway is None:
+            self._json(503, {"error":"请用 FlowPilot 统一启动脚本打开系统设置。"})
+            return
+        internal = path.startswith("/internal/")
+        if internal:
+            auth = self.headers.get("Authorization","")
+            if self.command!="POST" or "Origin" in self.headers or not auth.startswith("Bearer "):
+                self._json(403, {"error":"仅限后台调用。"})
+                return
+            token = auth[7:]
+        else:
+            host = self.headers.get("Host","")
+            if (host not in (f"127.0.0.1:{self.server.server_port}",f"localhost:{self.server.server_port}")
+                    or self.headers.get("Origin", "http://"+host)!="http://"+host
+                    or self.headers.get("Sec-Fetch-Site","same-origin") not in ("same-origin","none")):
+                self._json(403, {"error":"仅限本机同源请求。"})
+                return
+            if self.command=="GET" and path=="/api/model/settings":
+                self._json(200,gateway.public())
+                return
+            if (self.command!="POST" or self.headers.get("X-FlowPilot-Settings")!="1"
+                    or self.headers.get_content_type()!="application/json"):
+                self._json(403, {"error":"请通过系统设置操作。"})
+                return
+        try:
+            if path=="/internal/model/snapshot":
+                import secrets
+                if not secrets.compare_digest(token.encode(),gateway.control.encode()):
+                    self._json(403, {"error":"无权读取运行配置。"})
+                    return
+                self._json(200,gateway.snapshot())
+                return
+            size = int(self.headers.get("Content-Length","0"))
+            if not 0<size<=(4_000_000 if internal else 16384):
+                self._json(413,{"error":"请求为空或超出大小限制。"})
+                return
+            data = json.loads(self.rfile.read(size))
+            if not isinstance(data,dict):
+                raise ValueError
+            if internal:
+                result = gateway.complete(token,data)
+            elif path=="/api/model/test":
+                result = gateway.test(data)
+            else:
+                result = gateway.save(data)
+        except SettingsError as exc:
+            self._json(400,{"error":str(exc)})
+        except (ValueError,RecursionError):
+            self._json(400,{"error":"模型请求格式不正确。"})
+        except CodexError as exc:
+            code = "api_error" if isinstance(exc,ApiError) else "codex_error"
+            self._json(exc.status,{"error":{"message":str(exc),"code":code} if internal else str(exc)})
+        except OSError:
+            self._json(500,{"error":"无法处理本机配置，请检查 Windows 账户和目录权限。"})
+        else:
+            self._json(200,result)
+
     def _assignment_one_specs(self, path: str) -> None:
         from handoff import list_specs, load_spec
 
@@ -310,6 +374,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def _dispatch(self):
         url = urlsplit(self.path)
+        if url.path in ("/api/model/settings","/api/model/test","/internal/model/snapshot",
+                        "/internal/model/v1/chat/completions"):
+            self._model_request(url.path)
+            return
         spec_route = "/assignment-2/api/assignment-1/specs"
         if url.path == spec_route or url.path.startswith(spec_route + "/"):
             self._assignment_one_specs(url.path)
@@ -426,15 +494,15 @@ def main() -> int:
             raise RuntimeError("No available local port; try --port 9000")
         settings = model_settings()
         server.codex = None
+        server.models = None
         if settings.get("provider") == "codex":
-            from codex_bridge import CodexBridge
-            server.codex = CodexBridge(server.server_port, settings["model"].strip(), settings["timeout_s"])
-            if server.codex.executable:
-                print(f"在线模型：本机 Codex · {server.codex.model}（使用当前 ChatGPT 账号额度）", flush=True)
-            else:
-                print("未找到 Codex CLI，离线模式仍可用。请安装 Codex 后重启网站。", flush=True)
+            from model_gateway import ModelGateway
+            server.models = ModelGateway(server.server_port, settings)
+            current = server.models.public()
+            print("在线模型方式：" + ("直连 API" if current["provider"]=="api" else "本机 Codex")
+                  + "。可在系统设置中更改，离线使用无需配置。", flush=True)
         for app in workers.values():
-            app.start(settings, server.codex)
+            app.start(settings, getattr(server, "models", None))
         server.workers = workers
         address = f"http://127.0.0.1:{server.server_port}/"
         print(f"FlowPilot 统一网站已启动：{address}", flush=True)

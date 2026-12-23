@@ -108,6 +108,8 @@ class LLMClient:
         ).rstrip("/")
         self.model = model or os.getenv("LLM_MODEL") or os.getenv("OPENAI_MODEL") or "gpt-4o-mini"
         self.timeout = timeout
+        if os.getenv("FLOWPILOT_PROVIDER") in ("codex","api"):
+            self.timeout = float(os.getenv("LLM_TIMEOUT_S") or timeout)
         if os.getenv("FLOWPILOT_PROVIDER") == "codex":
             self.timeout = float(os.getenv("LLM_TIMEOUT_S") or timeout)
 

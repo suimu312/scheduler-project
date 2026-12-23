@@ -148,6 +148,9 @@ class DemoRun(OriginalRun):
 
     def _launch(self, cmd: list[str]) -> None:
         env = os.environ.copy()
+        if os.getenv("FLOWPILOT_LINK_PORT"):
+            from model_link import execution_env
+            execution_env(env,self.mode=="live")
         env["PYTHONIOENCODING"] = "utf-8"
         self.proc = subprocess.Popen(
             cmd, cwd=str(engine.ROOT), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -473,6 +476,15 @@ class Handler(engine.Handler):
             self._download_project(parse_qs(url.query).get("dir", [""])[0])
             return
         if url.path == "/api/demo/bootstrap":
+            current_model = {}
+            if os.getenv("FLOWPILOT_LINK_PORT"):
+                from model_link import snapshot
+                try:
+                    info = snapshot()
+                    current_model = dict(provider=info["provider"], planning_model=info["model"],
+                                         execution_model=info["model"])
+                except ValueError:
+                    current_model = dict(planning_configured=False,execution_configured=False)
             self._json({
                 "specs": engine._specs(), "history": engine._history_items(),
                 "selected": _selected_seed(),
@@ -483,6 +495,7 @@ class Handler(engine.Handler):
                     "execution_configured": bool(os.getenv("LLM_EXEC_API_KEY")),
                     "planning_model": os.getenv("LLM_MODEL") or os.getenv("OPENAI_MODEL") or "",
                     "execution_model": os.getenv("LLM_EXEC_MODEL") or "",
+                    **current_model,
                 },
                 "backend": {"connected": True, "web_pause": True, "web_plan": True, "version": "a0b6875", "default_mode": "offline", "default_pace_seconds": 1.2},
             })
@@ -565,7 +578,14 @@ class Handler(engine.Handler):
         # Control requests are short, and serializing them prevents a rapid
         # double click from starting two resume processes for the same run.
         with _control_lock:
-            self._handle_post()
+            if not os.getenv("FLOWPILOT_LINK_PORT"):
+                self._handle_post()
+                return
+            from model_link import LinkError
+            try:
+                self._handle_post()
+            except LinkError as exc:
+                self._json({"error":str(exc)},409)
 
     def _handle_post(self) -> None:
         origin = self.headers.get("Origin")
