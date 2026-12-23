@@ -31,9 +31,32 @@ def _validate_spec(spec: Any) -> None:
         if not isinstance(spec[key], str) or not spec[key].strip():
             raise ValueError(f"设计规格的 {key} 必须是非空文本。")
     for key in ("requirements", "acceptance"):
-        if not isinstance(spec[key], list) or not spec[key] or not all(
-                isinstance(item, str) and item.strip() for item in spec[key]):
-            raise ValueError(f"设计规格的 {key} 必须是非空文本数组。")
+        if not isinstance(spec[key], list) or not spec[key]:
+            raise ValueError(f"设计规格的 {key} 必须是非空数组。")
+    if not all(isinstance(item, str) and item.strip() for item in spec["acceptance"]):
+        raise ValueError("设计规格的 acceptance 必须是非空文本数组。")
+    # requirements 按新模板是对象数组 {id, text, priority, acceptance[]}；历史产物仍是字符串数组，
+    # 两种都收，避免旧运行记录在列表里消失。
+    requirement_ids: set[str] = set()
+    for item in spec["requirements"]:
+        if isinstance(item, str):
+            if not item.strip():
+                raise ValueError("设计规格的 requirements 不能包含空文本。")
+            continue
+        if not isinstance(item, dict):
+            raise ValueError("设计规格的需求条目必须是文本或 {id, text, acceptance} 对象。")
+        rid = item.get("id")
+        if not isinstance(rid, str) or not rid.strip():
+            raise ValueError("设计规格的需求条目缺少 id。")
+        if rid in requirement_ids:
+            raise ValueError(f"设计规格包含重复的需求编号：{rid}")
+        requirement_ids.add(rid)
+        if not isinstance(item.get("text"), str) or not item["text"].strip():
+            raise ValueError(f"设计规格的需求 {rid} 缺少 text。")
+        acceptance = item.get("acceptance")
+        if not isinstance(acceptance, list) or not [row for row in acceptance
+                                                    if isinstance(row, str) and row.strip()]:
+            raise ValueError(f"设计规格的需求 {rid} 缺少可测的 acceptance。")
     tasks = spec["tasks"]
     if not isinstance(tasks, list) or not tasks:
         raise ValueError("设计规格至少需要一个任务。")
@@ -78,6 +101,7 @@ def _validate_spec(spec: Any) -> None:
 def _safe_file(path: Path, scope: Path) -> Path:
     """Resolve Windows junctions and symlinks before checking artifact scope."""
     resolved = path.resolve(strict=True)
+    scope = scope.resolve(strict=True)
     if not resolved.is_relative_to(scope) or not resolved.is_file():
         raise ValueError("产物路径不在作业一允许的目录内。")
     # A file link to a different run cannot borrow that run's completion summary.
@@ -88,6 +112,10 @@ def _safe_file(path: Path, scope: Path) -> Path:
 
 def _read_json(path: Path, scope: Path) -> Any:
     return json.loads(_safe_file(path, scope).read_text(encoding="utf-8-sig"))
+
+
+def _read_text(path: Path, scope: Path) -> str:
+    return _safe_file(path, scope).read_text(encoding="utf-8-sig")
 
 
 def _timestamp(value: str, fallback: float) -> float:
@@ -102,7 +130,8 @@ def _timestamp(value: str, fallback: float) -> float:
 
 def _discover(workspace: Path) -> list[tuple[dict[str, Any], dict[str, Any], float, Path]]:
     workspace = Path(workspace).resolve()
-    base = workspace / "assignment-1"
+    base = (workspace / "assignment-1-check" / "assignment-1"
+            if (workspace / "assignment-1-check").is_dir() else workspace / "assignment-1")
     output_scope, web_scope = base / "outputs", base / "runs" / "web"
     candidates = [(output_scope / "design-spec.json", output_scope, False)]
     # Glob only one level: arbitrary directories and supplied paths never enter.
@@ -211,3 +240,65 @@ def load_spec(workspace: Path, spec_id: str) -> dict[str, Any]:
         if metadata["id"] == spec_id:
             return {"spec": spec, "source": metadata}
     raise FileNotFoundError(_MISSING)
+
+
+# --- 前端样式契约（作业1 的可选产物，作业3 直接引用）-----------------------
+
+_FRONTEND_SPEC = "frontend-spec.json"
+_FRONTEND_CSS = "frontend-style.css"
+_FRONTEND_MISSING = "未找到前端样式契约，界面请退回默认样式。"
+
+
+def _frontend_dirs(workspace: Path) -> list[tuple[Path, Path]]:
+    """作业1 的产物目录：入库的 outputs/ 与每次 web 运行目录。
+
+    返回 (产物目录, 允许访问的范围) 两种角色的目录对，两者都受 _safe_file 约束。
+    """
+    workspace = Path(workspace).resolve()
+    base = (workspace / "assignment-1-check" / "assignment-1"
+            if (workspace / "assignment-1-check").is_dir() else workspace / "assignment-1")
+    output_scope, web_scope = base / "outputs", base / "runs" / "web"
+    pairs = [(output_scope, output_scope)]
+    try:
+        pairs += [(path.parent, web_scope) for path in web_scope.glob(f"*/{_FRONTEND_SPEC}")]
+    except OSError:
+        pass
+    return pairs
+
+
+def load_frontend(workspace: Path) -> dict[str, Any]:
+    """读出作业1 的前端样式契约与样式表原文。
+
+    找不到时抛 FileNotFoundError，与 load_spec 的缺失语义一致。
+    契约与样式表都原样返回，不做任何归一化或改写——作业3 照抄即可。
+    """
+    for directory, scope in _frontend_dirs(Path(workspace)):
+        spec_path = directory / _FRONTEND_SPEC
+        css_path = directory / _FRONTEND_CSS
+        if not spec_path.exists() or not css_path.exists():
+            continue
+        try:
+            spec = _read_json(spec_path, scope)
+            css = _read_text(css_path, scope)
+        except (OSError, ValueError, TypeError):
+            continue
+        if not isinstance(spec, dict):
+            continue
+        return {
+            "spec": spec,
+            "css": css,
+            "fingerprint": _text(spec.get("fingerprint")),
+            "asset_sha256": _text(spec.get("asset_sha256")),
+            "path": spec_path.relative_to(Path(workspace).resolve()).as_posix(),
+        }
+    raise FileNotFoundError(_FRONTEND_MISSING)
+
+
+def frontend_available(workspace: Path) -> bool:
+    """前端契约是否存在——界面据此决定用统一样式还是退回默认。"""
+    try:
+        load_frontend(Path(workspace))
+    except (FileNotFoundError, OSError, ValueError, TypeError):
+        return False
+    return True
+

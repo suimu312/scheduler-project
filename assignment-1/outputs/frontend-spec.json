@@ -1,0 +1,339 @@
+{
+  "id": "glassmorphism-v1",
+  "name": "玻璃拟态设计系统",
+  "version": "1.0.0",
+  "asset": "assets/design-system.css",
+  "asset_sha256": "6d2198a30f75a65cd330d98b3f149a16e9f07a036ab41aca4d3f246a5baa6dd3",
+  "principles": [
+    "玻璃拟态：半透明玻璃卡叠在柔和渐变底上，层次靠模糊与高光，不靠描边堆叠。",
+    "一套 token 管到底：颜色、圆角、阴影、字体、动效全部走变量，换主题只改变量不改结构。",
+    "亮暗双主题成对声明：每个颜色 token 在浅色与深色下都要有对应值，不允许只写一半。",
+    "可离线：只用系统字体与内联 SVG，不引 CDN、不引图标库、不引外部图片。",
+    "同一种子必长成同一样：同一份规格在不同机器、不同实现者手里产出同样的界面。"
+  ],
+  "tokens": {
+    "light": {
+      "color": {
+        "bg": "#eef1fc",
+        "card": "rgba(255,255,255,.55)",
+        "pop": "rgba(255,255,255,.86)",
+        "input": "rgba(255,255,255,.55)",
+        "glass-strong": "rgba(255,255,255,.70)",
+        "fg": "#232842",
+        "fg-muted": "#5b6480",
+        "fg-faint": "#8b93ac",
+        "border": "rgba(255,255,255,.72)",
+        "border-strong": "rgba(255,255,255,.96)",
+        "hairline": "rgba(80,90,140,.13)",
+        "accent": "#4f46e5",
+        "accent-2": "#7c6cf0",
+        "accent-3": "#16a9b8",
+        "accent-soft": "rgba(99,102,241,.12)",
+        "accent-fg": "#ffffff",
+        "ok": "#2f9e6e",
+        "ok-soft": "rgba(47,158,110,.13)",
+        "warn": "#b7791f",
+        "warn-soft": "rgba(214,158,46,.16)",
+        "high": "#e05a72",
+        "high-soft": "rgba(244,115,138,.14)",
+        "danger": "#d9455f"
+      },
+      "elevation": {
+        "sheen": "inset 0 1px 0 rgba(255,255,255,.6)",
+        "shadow-1": "0 2px 10px rgba(60,70,130,.06)",
+        "shadow-2": "0 8px 28px rgba(60,70,130,.10), 0 2px 8px rgba(60,70,130,.05)",
+        "shadow-3": "0 22px 54px rgba(60,70,130,.18), 0 6px 16px rgba(60,70,130,.09)",
+        "shadow-glow": "0 10px 28px rgba(99,102,241,.30)"
+      },
+      "shape": {
+        "radius": "16px",
+        "radius-lg": "20px",
+        "radius-pill": "999px"
+      },
+      "typography": {
+        "font": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+        "font-serif": "Georgia, \"Songti SC\", \"Source Han Serif SC\", \"Noto Serif CJK SC\", \"SimSun\", serif",
+        "mono": "ui-monospace, SFMono-Regular, Consolas, monospace"
+      },
+      "motion": {
+        "t-fast": ".14s ease",
+        "t-med": ".24s cubic-bezier(.2,.7,.2,1)"
+      },
+      "layout": {
+        "sidebar-w": "236px"
+      },
+      "effect": {
+        "glass-blur": "18px"
+      }
+    },
+    "dark": {
+      "color": {
+        "bg": "#12162c",
+        "card": "rgba(28,34,62,.55)",
+        "pop": "rgba(26,31,58,.90)",
+        "input": "rgba(255,255,255,.07)",
+        "glass-strong": "rgba(26,31,58,.72)",
+        "fg": "#eef0fa",
+        "fg-muted": "#a8b0cc",
+        "fg-faint": "#737c9c",
+        "border": "rgba(255,255,255,.13)",
+        "border-strong": "rgba(255,255,255,.24)",
+        "hairline": "rgba(255,255,255,.09)",
+        "accent": "#8b8bf5",
+        "accent-2": "#a78bfa",
+        "accent-3": "#2dd4bf",
+        "accent-soft": "rgba(139,139,245,.16)",
+        "accent-fg": "#0f1226",
+        "ok": "#4ade9f",
+        "ok-soft": "rgba(74,222,159,.14)",
+        "warn": "#f0c05a",
+        "warn-soft": "rgba(240,192,90,.14)",
+        "high": "#ff8fa3",
+        "high-soft": "rgba(255,143,163,.14)",
+        "danger": "#ff8fa3"
+      },
+      "elevation": {
+        "sheen": "inset 0 1px 0 rgba(255,255,255,.08)",
+        "shadow-1": "0 2px 10px rgba(0,0,0,.28)",
+        "shadow-2": "0 10px 30px rgba(0,0,0,.40)",
+        "shadow-3": "0 24px 60px rgba(0,0,0,.58), 0 6px 18px rgba(0,0,0,.38)",
+        "shadow-glow": "0 10px 30px rgba(139,139,245,.28)"
+      }
+    }
+  },
+  "components": [
+    {
+      "id": "app-shell",
+      "name": "应用外壳",
+      "selector": ".app / .sidebar / .main",
+      "usage": "左侧固定导航 + 右侧内容区的两栏骨架",
+      "tokens": [
+        "--sidebar-w",
+        "--glass-strong",
+        "--glass-blur",
+        "--border"
+      ],
+      "states": [
+        "sidebar 在 ≤900px 收窄为 64px 图标条"
+      ]
+    },
+    {
+      "id": "topbar",
+      "name": "顶栏",
+      "selector": ".topbar / .breadcrumbs / .search / .avatar",
+      "usage": "页面标题、面包屑、搜索框与用户头像",
+      "tokens": [
+        "--glass-strong",
+        "--border",
+        "--fg-muted",
+        "--accent",
+        "--radius"
+      ],
+      "states": [
+        "搜索框 focus 时边框换 --accent-2 并加 3px 焦点环"
+      ]
+    },
+    {
+      "id": "stat-card",
+      "name": "指标卡",
+      "selector": ".stat / .stat strong / .progress",
+      "usage": "顶部四个关键指标，数字用衬线渐变字",
+      "tokens": [
+        "--card",
+        "--radius-lg",
+        "--shadow-2",
+        "--accent",
+        "--accent-2",
+        "--accent-3"
+      ],
+      "states": [
+        "hover 上浮 3px 并换 --shadow-3"
+      ]
+    },
+    {
+      "id": "board-column",
+      "name": "看板列",
+      "selector": ".column / .column[data-drop]",
+      "usage": "三列并排的工作区容器",
+      "tokens": [
+        "--radius-lg",
+        "--border",
+        "--accent-soft",
+        "--accent-2"
+      ],
+      "states": [
+        "拖拽悬停时整列换 --accent-soft 底色"
+      ]
+    },
+    {
+      "id": "card",
+      "name": "玻璃卡片",
+      "selector": ".card / .card-top / .card-desc / .card-meta",
+      "usage": "承载单条记录的主容器",
+      "tokens": [
+        "--card",
+        "--radius",
+        "--shadow-1",
+        "--shadow-3",
+        "--border-strong",
+        "--glass-blur"
+      ],
+      "states": [
+        "hover 上浮 4px；拖拽中整体半透明"
+      ]
+    },
+    {
+      "id": "badge",
+      "name": "状态标签",
+      "selector": ".badge.high / .badge.medium / .badge.low",
+      "usage": "优先级与状态标识",
+      "tokens": [
+        "--high",
+        "--high-soft",
+        "--warn",
+        "--warn-soft",
+        "--fg-muted",
+        "--radius-pill"
+      ],
+      "states": [
+        "标签必须带文字，不许只靠颜色表意"
+      ]
+    },
+    {
+      "id": "button",
+      "name": "按钮",
+      "selector": ".btn / .btn-primary / .btn-danger / .icon-btn",
+      "usage": "主次操作与图标操作",
+      "tokens": [
+        "--accent",
+        "--accent-2",
+        "--accent-fg",
+        "--shadow-glow",
+        "--radius"
+      ],
+      "states": [
+        "hover 上浮 1-2px；active 下沉 1px；主按钮渐变底"
+      ]
+    },
+    {
+      "id": "form",
+      "name": "表单控件",
+      "selector": ".field / .search / .editor .field input",
+      "usage": "输入框、下拉、文本域",
+      "tokens": [
+        "--input",
+        "--border",
+        "--accent-2",
+        "--radius",
+        "--fg"
+      ],
+      "states": [
+        "focus 边框换 --accent-2 并加 3px 焦点环"
+      ]
+    },
+    {
+      "id": "list-table",
+      "name": "列表与表格",
+      "selector": ".list / .row / .row-head",
+      "usage": "玻璃容器里的表格行",
+      "tokens": [
+        "--card",
+        "--radius-lg",
+        "--hairline",
+        "--fg-muted"
+      ],
+      "states": [
+        "行 hover 铺 --accent-soft 底"
+      ]
+    },
+    {
+      "id": "empty-state",
+      "name": "空状态",
+      "selector": ".empty / .empty-mark",
+      "usage": "没有数据时的占位",
+      "tokens": [
+        "--card",
+        "--radius-lg",
+        "--accent",
+        "--fg-muted"
+      ],
+      "states": [
+        "静态展示"
+      ]
+    },
+    {
+      "id": "toast",
+      "name": "轻提示",
+      "selector": ".toast",
+      "usage": "操作结果的一行反馈",
+      "tokens": [
+        "--shadow-3",
+        "--radius"
+      ],
+      "states": [
+        "固定底部居中，自动消失"
+      ]
+    },
+    {
+      "id": "modal",
+      "name": "弹层编辑器",
+      "selector": ".backdrop / .editor",
+      "usage": "新建与编辑表单",
+      "tokens": [
+        "--pop",
+        "--border-strong",
+        "--shadow-3",
+        "--radius-lg"
+      ],
+      "states": [
+        "背景强模糊遮罩，焦点在弹层内"
+      ]
+    },
+    {
+      "id": "icon",
+      "name": "图标",
+      "selector": ".ico",
+      "usage": "内联 SVG 线性图标",
+      "tokens": [
+        "--fg",
+        "--accent",
+        "--fg-faint"
+      ],
+      "states": [
+        "默认 1.7px 描边，随文字颜色走"
+      ]
+    }
+  ],
+  "layout": {
+    "shell": "display:grid; grid-template-columns: var(--sidebar-w) 1fr; min-height:100vh",
+    "sidebar": "width var(--sidebar-w)（236px），sticky 顶栏、占满一屏高",
+    "content": "max-width 1320px 居中，padding 24px 26px 40px",
+    "board": "三列等宽 grid，gap 16px，align-items:start",
+    "stats": "四列等宽 grid，gap 16px",
+    "spacing_base": "4px 基数，常用间距 8 / 12 / 16 / 24 / 26",
+    "breakpoints": {
+      "900px": "侧栏收为 64px 图标条；指标卡两列；看板单列"
+    }
+  },
+  "rules": [
+    "颜色只从 token 取：实现里不许出现裸 hex / rgb 色值，色值只能出现在 :root 与 [data-theme=\"dark\"] 两段。",
+    "圆角只用 --radius / --radius-lg / --radius-pill 三档，不许自定义中间值。",
+    "阴影只用 --shadow-1 / --shadow-2 / --shadow-3 / --shadow-glow / --sheen 五档。",
+    "字体只用 --font / --font-serif / --mono 三档：正文用 --font，标题数字可用 --font-serif，编号与代码用 --mono。",
+    "玻璃表面必须同时具备半透明底色与 backdrop-filter: blur(var(--glass-blur)) saturate(1.5)，缺一不成立。",
+    "亮暗双主题成对声明：新增颜色 token 必须在浅色与深色两段都给出值，否则深色主题会漏底。",
+    "动效只用 --t-fast（.14s ease）与 --t-med（.24s cubic-bezier(.2,.7,.2,1)）两档。",
+    "图标一律内联 SVG，1.7px 描边、随 currentColor 走，不引第三方图标库。",
+    "不引外部字体、CDN 样式与图片资源，界面必须在完全离线的机器上正常显示。",
+    "焦点可见：所有可交互元素都要有 :focus-visible 轮廓（2px solid var(--accent)），不许 outline:none 了事。",
+    "状态不靠颜色单独表意：标签与提示必须同时有文字。",
+    "同一份设计规格产出的界面必须一致：换机器、换实现者、重新跑流水线，token 与组件配方都不许改。"
+  ],
+  "a11y": [
+    "正文与背景对比度不低于 4.5:1，次要文字不低于 3:1。",
+    "键盘可达：Tab 顺序与视觉顺序一致，弹层打开后焦点进入弹层。",
+    "动效时长不超过 --t-med，不做持续循环动画。",
+    "表格与列表用语义标签（table / thead / tbody），状态变化有文字说明。"
+  ],
+  "fingerprint": "sha256:6204bd30e07ff369"
+}

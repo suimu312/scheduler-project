@@ -1,12 +1,14 @@
 {
-  "run_id": "a1-20261210-115738-1352a3",
+  "run_id": "a1-20261222-121838-e7ef1a",
   "mode": "live",
-  "model": "qwen-max",
+  "model": "glm-4-flash",
   "input": "lab-equipment.json",
   "title": "实验室设备借用登记",
-  "started": "2026-12-10T11:57:38+08:00",
-  "finished": "2026-12-10T12:01:02+08:00",
-  "duration_s": 203.84,
+  "started": "2026-12-22T12:18:38+08:00",
+  "finished": "2026-12-22T12:22:41+08:00",
+  "duration_s": 242.82,
+  "status": "finished",
+  "stopped_at": null,
   "config": {
     "consistency_threshold": 0.6,
     "features_floor": 0.6,
@@ -28,56 +30,97 @@
   "convergence": {
     "status": "converged",
     "rounds_used": 2,
-    "final_score": 0.9297,
+    "final_score": 0.7968,
     "threshold": 0.6,
-    "open_disputes": 4
+    "open_disputes": 11
+  },
+  "prompt": {
+    "brief_id": "PROMPT-BE3E",
+    "capabilities": 7,
+    "ambiguities": 3,
+    "questions": 3,
+    "constraints": 2
   },
   "requirement": {
     "spec_id": "REQ-001",
-    "count": 5,
-    "acceptance_count": 5,
-    "open_items": 7
+    "count": 8,
+    "acceptance_count": 10,
+    "open_items": 3,
+    "uncovered": 0
   },
   "design": {
     "spec_id": "SPEC-001",
-    "tasks": 8,
-    "waves": 3,
+    "tasks": 10,
+    "waves": 5,
     "critical_path": [
       "T1",
       "T2",
-      "T7"
+      "T6",
+      "T9",
+      "T10"
     ],
-    "critical_path_points": 7,
-    "coverage": 5,
-    "coverage_total": 5
+    "critical_path_points": 12,
+    "coverage": 8,
+    "coverage_total": 8,
+    "frontend": "glassmorphism-v1",
+    "frontend_fingerprint": "sha256:6204bd30e07ff369"
   },
   "review": {
     "verdict": "passed_with_warnings",
     "score": 8.0,
     "rounds": 1
   },
+  "gates": {
+    "total": 4,
+    "approved": 4,
+    "open": 0,
+    "rejected": 0,
+    "by_human": 0
+  },
+  "artifact_chain": {
+    "proposal": [],
+    "discussion": [
+      "proposal.v1"
+    ],
+    "requirement": [
+      "proposal.v1",
+      "discussion.v1"
+    ],
+    "design": [
+      "requirement.v1"
+    ],
+    "review": [
+      "design.v1"
+    ]
+  },
   "llm": {
     "mode": "live",
-    "model": "qwen-max",
-    "calls": 10,
-    "ok": 10,
+    "model": "glm-4-flash",
+    "calls": 12,
+    "ok": 12,
     "fail": 0,
-    "prompt_tokens": 15455,
-    "completion_tokens": 7741,
-    "total_tokens": 23196,
-    "seconds": 203.36,
+    "prompt_tokens": 25465,
+    "completion_tokens": 7855,
+    "total_tokens": 33320,
+    "seconds": 242.67,
     "last_error": ""
   },
   "artifacts": [
-    ".gitkeep",
     "design-spec.json",
     "design-spec.md",
     "design-spec.trace.json",
     "discussion-history.json",
     "events.jsonl",
+    "frontend-spec.json",
+    "frontend-spec.md",
+    "frontend-style.css",
+    "gates.json",
+    "gates.md",
+    "prompt-spec.json",
+    "prompt-spec.md",
     "requirement-spec.json",
     "requirement-spec.md",
-    "review-report.json",
-    "run-summary.json"
+    "requirement-spec.trace.json",
+    "review-report.json"
   ]
 }

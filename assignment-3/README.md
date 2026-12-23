@@ -31,7 +31,50 @@ Windows也可双击本目录的 `启动统一网站.bat`。首次通过终端提
 - `release-tools/`：生成免安装包的工具及用法。
 - `examples/`：最终规格和已验收项目。
 - `releases/`：本机构建输出位置，二进制安装包与校验文件不提交Git。
+- `tests/`：对接回归测试（`python -m unittest discover -s assignment-3/tests -q`）。
 
 ## 队友下载
 
 详见 [队友运行指南](队友运行指南.md)。本目录的 runtime 包含配套演示后端，不修改仓库根部的作业一、作业二。在线配置和运行产物保存在本目录。
+
+## 从作业1 读数据（`FlowPilot-统一网站/handoff.py`）
+
+作业3 不直接读作业1 的源码，只通过 `handoff.py` 这一个入口取数据。
+所有文件路径都由它自己按「入库的 `outputs/` + 每次 web 运行目录」去找，
+**不接受外部传入的文件路径**，也不做任何归一化或改写。
+
+```python
+from pathlib import Path
+import handoff
+
+workspace = Path("..").resolve()
+
+# 1) 列出作业1 可导入的设计规格（最新的在前）
+rows = handoff.list_specs(workspace)
+
+# 2) 按 id 取回设计规格（六字段契约原样返回）
+loaded = handoff.load_spec(workspace, rows[0]["id"])
+spec = loaded["spec"]          # spec_id/title/goal/requirements/tasks/acceptance
+
+# 3) 取前端样式契约与样式表（作业1 的可选产物，缺了界面退回默认样式）
+if handoff.frontend_available(workspace):
+    frontend = handoff.load_frontend(workspace)
+    spec = frontend["spec"]         # token / 组件配方 / 硬性规则 / fingerprint
+    css = frontend["css"]           # 与 assets/design-system.css 逐字节相同，直接贴
+```
+
+### 两条要注意的口径
+
+- **`requirements` 兼收对象数组与字符串数组**：新产物是 `{id, text, priority, acceptance}`（作业2 S1 模板），
+  历史产物（2026-12-19 之前）是字符串数组，**两种都要收**——
+  只收一种会让旧运行记录从导入列表里凭空消失，而且不报错，最难查。
+- **前端样式是照抄不是再生成**：`frontend-style.css` 与作业1 的 `assets/design-system.css`
+  逐字节相同，`frontend-spec.json` 的 `asset_sha256` 就是它的 sha256。
+  **不要自己再写一份「差不多的」**，那正是「每次跑出来界面都不一样」的根源。
+
+## 说明
+
+- 本组只展示前两组的结果，不改前两组的逻辑；数据对不上时先反馈给对应组，不在界面里硬凑。
+- **产物发现不了先查校验口径**：数据不显示但没有报错，通常是消费方的字段校验比生产方的契约旧了，
+  不是产物坏了。`assignment-3/tests/test_handoff_contract.py` 直接拿仓库里真实入库的产物做断言，
+  就是为了在这种情况下当场发现。

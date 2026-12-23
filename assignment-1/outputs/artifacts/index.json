@@ -1,0 +1,84 @@
+{
+  "run_id": "a1-20261222-121838-e7ef1a",
+  "kinds": {
+    "proposal": {
+      "current": "proposal.v1.md",
+      "version": 1,
+      "status": "approved",
+      "inputs": [],
+      "versions": [
+        {
+          "version": 1,
+          "file": "proposal.v1.md",
+          "status": "approved",
+          "created": "2026-12-22T12:20:58+08:00"
+        }
+      ]
+    },
+    "discussion": {
+      "current": "discussion.v1.md",
+      "version": 1,
+      "status": "approved",
+      "inputs": [
+        "proposal.v1"
+      ],
+      "versions": [
+        {
+          "version": 1,
+          "file": "discussion.v1.md",
+          "status": "approved",
+          "created": "2026-12-22T12:20:58+08:00"
+        }
+      ]
+    },
+    "requirement": {
+      "current": "requirement.v1.md",
+      "version": 1,
+      "status": "approved",
+      "inputs": [
+        "proposal.v1",
+        "discussion.v1"
+      ],
+      "versions": [
+        {
+          "version": 1,
+          "file": "requirement.v1.md",
+          "status": "approved",
+          "created": "2026-12-22T12:21:39+08:00"
+        }
+      ]
+    },
+    "design": {
+      "current": "design.v1.md",
+      "version": 1,
+      "status": "approved",
+      "inputs": [
+        "requirement.v1"
+      ],
+      "versions": [
+        {
+          "version": 1,
+          "file": "design.v1.md",
+          "status": "approved",
+          "created": "2026-12-22T12:22:41+08:00"
+        }
+      ]
+    },
+    "review": {
+      "current": "review.v1.md",
+      "version": 1,
+      "status": "reviewed",
+      "inputs": [
+        "design.v1"
+      ],
+      "versions": [
+        {
+          "version": 1,
+          "file": "review.v1.md",
+          "status": "reviewed",
+          "created": "2026-12-22T12:22:41+08:00"
+        }
+      ]
+    }
+  }
+}

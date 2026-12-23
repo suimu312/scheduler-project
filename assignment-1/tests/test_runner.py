@@ -130,7 +130,7 @@ class RunnerEventTests(unittest.TestCase):
             self.assertEqual(seqs, sorted(seqs))
             self.assertEqual(len(seqs), len(set(seqs)))
             stages = {e["stage"] for e in seen}
-            self.assertIn("convergence", stages)
+            self.assertIn("discussion", stages)
             self.assertIn("review", stages)
 
     def test_streamed_events_equal_file_events(self):
@@ -236,8 +236,13 @@ class OfflineFallbackTests(unittest.TestCase):
                 out_dir=tmp, overrides={"run_mode": "offline"})
             out = pathlib.Path(tmp)
             req = read_json(out / "requirement-spec.json")
-            self.assertEqual(len(req["requirements"]), 4)
-            self.assertTrue(all("规则引擎兜底" in r["source"] for r in req["requirements"]))
+            # 业务需求 4 条（这条输入不含目录关键词，全部走兜底）；
+            # 另外还有 1 条程序写入的「固定前端样式」，不算兜底。
+            business = [r for r in req["requirements"] if r.get("origin") != "design-system"]
+            frontend = [r for r in req["requirements"] if r.get("origin") == "design-system"]
+            self.assertEqual(len(business), 4)
+            self.assertTrue(all("规则引擎兜底" in r["source"] for r in business))
+            self.assertEqual(len(frontend), 1)
             self.assertTrue(any("需人工细化" in item for item in req["open_items"]))
             self.assertEqual(summary["design"]["coverage"], summary["design"]["coverage_total"])
 

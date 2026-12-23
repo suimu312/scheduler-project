@@ -15,6 +15,8 @@ from typing import Any, Dict, List, Optional, Sequence
 from schemas import normalize_requirement
 from textsim import similarity
 
+import frontend_spec as frontend_mod
+
 _EARS_MARKERS = ("shall", "must", "应当", "必须", "应")
 
 # 验收要能判：三段缺一不可（英文或中文任一套），且不能是回指/空话。
@@ -110,6 +112,9 @@ def trace_requirements(spec: Dict[str, Any], raw_input: Dict[str, Any],
     """
     targets: List[tuple] = []
     for item in spec.get("requirements", []):
+        # 「固定前端样式」那条不是从原始需求来的，不参与溯源，避免抢走真实需求的落点
+        if item.get("origin") == "design-system":
+            continue
         targets.append((item.get("id", "?"), str(item.get("title", "")),
                         f"{item.get('title', '')} {item.get('ears', '')}"))
     for i, text in enumerate(spec.get("constraints") or []):
@@ -204,6 +209,43 @@ def build_requirement_spec(planner: Any, chosen: Dict[str, Any], raw_input: Dict
     events.log("requirement", "checker", "返工后仍有阻塞问题",
                "；".join(f"{f['target']}: {f['message']}" for f in findings
                         if f["severity"] == "blocker") or "无", model_called=False)
+    return spec
+
+
+def apply_frontend_requirement(spec: Dict[str, Any],
+                                frontend: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """把「固定前端样式」这条需求追加进需求规格，并把前端契约挂到规格上。
+
+    两条都是程序做的，不交给模型：
+    - 这条需求的措辞必须每次一样，否则「固定」这件事本身就不成立了；
+    - 前端契约（token、组件配方、规则）写进需求规格，设计环节与下游才有据可依。
+
+    需求编号接着已有条目往下排（R1、R2… → R{n+1}），不重排已有编号——
+    重排会让已经落盘的溯源与确认记录对不上。
+    """
+    contract = frontend or frontend_mod.build()
+    items = spec.setdefault("requirements", [])
+    if any(isinstance(item, dict) and item.get("origin") == "design-system" for item in items):
+        spec["frontend"] = contract
+        return spec
+    used = []
+    for item in items:
+        match = re.match(r"^R(\d+)$", str(item.get("id", "")))
+        if match:
+            used.append(int(match.group(1)))
+    next_id = f"R{max(used) + 1 if used else 1}"
+    entry = frontend_mod.requirement_item(contract)
+    items.append({
+        "id": next_id,
+        "title": entry["title"],
+        "ears": entry["ears"],
+        "priority": entry["priority"],
+        "source": entry["source"],
+        "origin": entry["origin"],
+        "design_system": entry["design_system"],
+        "acceptance": list(entry["acceptance"]),
+    })
+    spec["frontend"] = contract
     return spec
 
 
