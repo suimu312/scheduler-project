@@ -610,6 +610,14 @@ def _validate_content(
         mismatch = _web_dom_mismatch(workspace, js=content)
         if mismatch:
             return f"app.js 引用了 index.html 中不存在的 DOM id：{', '.join(mismatch)}"
+    if name in {"index.html", "app.js"} and workspace:
+        if acceptance.detect_kind(acceptance.load_spec(workspace)) == "web":
+            placeholders = [
+                word for word in ("待生成", "待补充", "暂未实现", "规划框架", "未获取实时预报")
+                if word in content
+            ]
+            if placeholders:
+                return "网页含占位/半成品文案：" + "、".join(placeholders) + "；请按规格补齐真实内容"
     if name.endswith(".py"):
         try:
             tree = ast.parse(content)
@@ -694,6 +702,10 @@ def _spec_context(workspace: Optional[Path] = None, limit: int = 12) -> str:
     if requirements:
         lines.append("- 需求清单：")
         lines.extend(f"  {item}" for item in requirements)
+    acceptance = [str(item) for item in (spec.get("acceptance") or [])][:limit]
+    if acceptance:
+        lines.append("- 验收标准清单（测试文件必须逐条覆盖，不能只覆盖任务信封里的一条）：")
+        lines.extend(f"  {item}" for item in acceptance)
     return "\n".join(lines) + "\n"
 
 
@@ -743,8 +755,22 @@ def _build_prompt(filename: str, env: TaskEnvelope, workspace: Optional[Path] = 
     )
     name = filename.lower()
 
+    is_web = bool(workspace and acceptance.detect_kind(acceptance.load_spec(workspace)) == "web")
     # 待办示例是固定契约，单独给死接口；其它规格一律按任务信封生成，不预设业务
-    if name == "todo.py":
+    if is_web and name in {"index.html", "styles.css", "app.js"}:
+        specifics = (
+            "4. 生成可直接打开的静态网页文件。index.html 引用同目录 styles.css 和 app.js，不加载外部依赖。"
+            "视觉样式遵循上游设计规格/样式契约（frontend-spec、design-system.css 等），"
+            "不要自行套用固定 CSS 变量名、配色、主题标记、看板视图或图标库。"
+            "HTML 含真实 body 内容与业务文案；CSS 有实际规则；脚本用 addEventListener"
+            "（或 onclick/onchange/onsubmit）实现交互，并用 localStorage/sessionStorage/indexedDB/fetch 处理数据。"
+            "三个文件的文案、实体、状态和初始数据都按本轮规格实现。\n"
+            "5. 交付完整性硬约束（违反即验收失败）：页面和脚本中禁止出现「待生成」「待补充」「暂未实现」"
+            "「规划框架」「未获取实时预报」等占位或半成品说明；项目背景里每条 R 编号需求"
+            "（如 R1~R7）与每条验收标准都必须有真实可查看的内容，并在用户提交表单时由 app.js "
+            "依据实际输入动态更新全部板块；信息性质必须清楚区分一般参考、估算与已核实，不编造已核实事实。\n"
+        )
+    elif name == "todo.py":
         specifics = (
             "4. 待办工具的主模块固定叫 todo.py，数据用同目录 todos.json 持久化；"
             "必须定义这五个顶层函数且签名如下（测试会按这些名字调用，改名会导致校验失败）：\n"
@@ -760,7 +786,12 @@ def _build_prompt(filename: str, env: TaskEnvelope, workspace: Optional[Path] = 
                 "4. 这是网页产物验收测试，用标准库 unittest 写，方法名必须以 test_ 开头，"
                 "只断言通用网页质量：index.html 存在且是合法 HTML、引用的本地资源真实存在、"
                 "styles.css 与 app.js 非空且含真实交互/样式内容、页面含规格要求的业务文案。\n"
-                "5. 不要断言任何具体 CSS 变量名、颜色值、类名、图标库或主题标记——"
+                "5. 覆盖度硬要求：项目背景里的每条 R 编号需求（如 R1~R7）与每条验收标准都要有"
+                "对应的测试方法，方法名带该编号（例如 test_r1_destination_list、test_r3_timing、"
+                "test_r7_handbook_integration），并额外写一个 test_info_provenance 检查"
+                "「一般参考/估算/已核实/不编造」等真实性边界文案；只覆盖任务信封里的一条需求会导致"
+                "验收矩阵大面积 unverifiable、判定 hold。\n"
+                "6. 不要断言任何具体 CSS 变量名、颜色值、类名、图标库或主题标记——"
                 "视觉样式由上游设计规格决定，不是 B 侧固定模板。\n"
             )
         else:

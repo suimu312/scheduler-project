@@ -34,6 +34,20 @@ if _REPO_ROOT not in sys.path:
 from shared.observability import now_iso  # noqa: E402
 from verification import make_receipt  # noqa: E402
 
+# 网页类验收标准 → 可执行断言。顺序即优先级：越具体越靠前。
+# 自然语言写的网页验收（如「同一页面完成旅行条件填写和图文攻略查看」）不含
+# python/unittest/退出码等 CLI 信号，必须单独归类，否则 6 条 AC 会全部落
+# unverifiable、把已经跑通过的网页误判成「禁止上线 hold」。
+WEB_ASSERTION_TYPES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("web-trace", ("可追溯", "验收场景", "未执行项", "R1 至 R", "R1~R", "R1-R")),
+    ("web-truth", ("一般参考", "估算价格", "已核实", "不编造", "天气依据", "信息性质")),
+    ("web-media", ("配图", "图片", "图示", "推荐理由", "文字说明")),
+    ("web-destination", ("目的地", "随机选择", "出发地", "输入窗口", "旅行条件", "偏好", "用户输入")),
+    ("web-handbook", ("手册覆盖", "出游时间", "季节", "人流", "交通", "每日景点",
+                      "准备物品", "穿衣", "小贴士", "拍照", "图文手册")),
+    ("web-entry", ("唯一入口", "同一页面", "index.html", "单页")),
+)
+
 # 断言种类 → 识别信号。顺序即优先级：越具体越靠前。
 # unit-test 必须排在 cli-command 之前——否则 "python -m unittest" 会被通用 python 前缀吃掉。
 ASSERTION_TYPES: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -67,15 +81,202 @@ def _read_json(path: Path) -> Any:
 def classify(text: str) -> str:
     """把一条验收文本归类为一种可执行断言；无法归类返回 unverifiable。"""
     lowered = str(text).lower()
-    matched: list[str] = []
-    for kind, signals in ASSERTION_TYPES:
+    for kind, signals in WEB_ASSERTION_TYPES + ASSERTION_TYPES:
         if any(sig in lowered for sig in signals):
-            matched.append(kind)
-    # 取最具体的那个（ASSERTION_TYPES 里靠前的优先）
-    for kind, _ in ASSERTION_TYPES:
-        if kind in matched:
             return kind
     return "unverifiable"
+
+
+# ---------------------------------------------------------------- 网页用例级证据
+
+_WEB_REQ_SIGNALS: dict[str, tuple[str, ...]] = {
+    "R1": ("r1", "目的地", "城市列表", "拼音", "随机"),
+    "R2": ("r2", "出发地", "天数", "人数", "预算", "偏好", "旅行条件"),
+    "R3": ("r3", "出游时间", "季节", "人流", "节假日"),
+    "R4": ("r4", "交通", "出行方式", "每日", "景点", "游览顺序", "行程"),
+    "R5": ("r5", "住宿", "饮食", "美食", "推荐理由"),
+    "R6": ("r6", "物品", "穿衣", "小贴士", "拍照建议", "天气", "气候"),
+    "R7": ("r7", "同页", "同一页面", "图文手册", "整合", "页面结构"),
+    "TRUTH": ("一般参考", "估算", "已核实", "不编造", "天气依据", "信息性质", "参考信息", "来源说明"),
+    "MEDIA": ("配图", "图片", "image", "图示", "img"),
+    "REASON": ("理由", "推荐依据", "原因", "适合"),
+}
+
+_WEB_KIND_GROUPS: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
+    "web-entry": (
+        ("入口结构", ("index_html", "index.html", "skeleton", "首页", "入口")),
+        ("资源引用", ("required_assets", "referenced_assets", "资源引用", "静态资源")),
+    ),
+    "web-destination": (
+        ("R1 目的地列表与随机选择", _WEB_REQ_SIGNALS["R1"]),
+        ("R2 旅行条件采集", _WEB_REQ_SIGNALS["R2"]),
+        ("同页交互", ("script", "事件", "交互", "输入", "表单")),
+    ),
+    "web-handbook": (
+        ("R3 出游时间与人流", _WEB_REQ_SIGNALS["R3"]),
+        ("R4 交通与每日景点", _WEB_REQ_SIGNALS["R4"]),
+        ("R6 行前准备与拍照建议", _WEB_REQ_SIGNALS["R6"]),
+        ("R7 同页图文整合", _WEB_REQ_SIGNALS["R7"]),
+    ),
+    "web-media": (
+        ("R4 景点配图与说明", ("r4", "景点", "配图", "图片", "image")),
+        ("R5 住宿饮食配图与理由", ("r5", "住宿", "饮食", "理由")),
+        ("配图实现", _WEB_REQ_SIGNALS["MEDIA"]),
+        ("推荐理由", _WEB_REQ_SIGNALS["REASON"]),
+    ),
+    "web-truth": (
+        ("信息性质与真实性边界", _WEB_REQ_SIGNALS["TRUTH"]),
+    ),
+    "web-trace": tuple(
+        (f"R{i} 可追溯测试", _WEB_REQ_SIGNALS[f"R{i}"]) for i in range(1, 8)
+    ),
+}
+
+
+def _iter_checks(report: Any) -> Iterable[dict[str, Any]]:
+    if not isinstance(report, dict):
+        return
+    for check in report.get("checks", []) or []:
+        if isinstance(check, dict):
+            yield check
+            yield from _iter_checks(check)
+            # run_test_suite 的原始输出挂在嵌套的 suite 字段里，
+            # 用例级证据必须递归读它，否则解析不到任何 unittest 用例。
+            suite = check.get("suite")
+            if isinstance(suite, dict):
+                yield suite
+
+
+def _parse_unittest_cases(text: str) -> list[dict[str, str]]:
+    """解析 unittest -v 的用例结果（兼容带 docstring 的三行格式）。"""
+    cases: list[dict[str, str]] = []
+    current = ""
+    doc = ""
+    for raw_line in str(text or "").splitlines():
+        line = raw_line.strip()
+        start = re.match(r"^(test_[A-Za-z0-9_]+)(?:\s+\(([^)]*)\))?", line)
+        if start:
+            current = start.group(1)
+            doc = ""
+            inline = re.search(r"\.\.\.\s+(ok|FAIL|ERROR|skipped)\b", line, re.I)
+            if inline:
+                cases.append({"case": current, "result": inline.group(1).lower(), "doc": ""})
+                current = ""
+            continue
+        result = re.search(r"\.\.\.\s+(ok|FAIL|ERROR|skipped)\b", line, re.I)
+        if result and current:
+            inline_doc = line[:result.start()].strip(" .")
+            cases.append({
+                "case": current, "result": result.group(1).lower(),
+                "doc": (doc + " " + inline_doc).strip(),
+            })
+            current = ""
+            continue
+        if current and line and not line.startswith(("-", "=", "Ran ", "OK", "FAILED")):
+            doc = (doc + " " + line).strip()
+    return cases
+
+
+def _collect_case_results(
+    test_report: Any, delivery_report: Any
+) -> list[dict[str, Any]]:
+    """从已有报告里汇总真实执行的 unittest 用例，不重新跑、不伪造。"""
+    cases: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+    for source, report in (("test-report.json", test_report),
+                           ("delivery-report.json", delivery_report)):
+        for check in _iter_checks(report):
+            blob = "\n".join(str(check.get(k, "")) for k in ("stdout", "stderr"))
+            for case in _parse_unittest_cases(blob):
+                key = (case["case"], case["result"])
+                if key in seen:
+                    continue
+                seen.add(key)
+                cases.append({
+                    **case,
+                    "source": source,
+                    "check": str(check.get("name", "unit-test")),
+                    "cmd": str(check.get("cmd", "")),
+                })
+    return cases
+
+
+def _named_checks(report: Any) -> dict[str, list[dict[str, Any]]]:
+    """按 check 名称收集带 passed / status_code / exit_code 的真实检查。"""
+    flat: dict[str, list[dict[str, Any]]] = {}
+    for check in _iter_checks(report):
+        name = str(check.get("name", ""))
+        if name and _check_passed(check) is not None:
+            flat.setdefault(name, []).append(check)
+    return flat
+
+
+def _web_evidence(
+    kind: str,
+    cases: list[dict[str, Any]],
+    named: dict[str, list[dict[str, Any]]],
+    req_rows: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """把网页断言绑定到真实通过的用例；覆盖不全则如实标 unverifiable。"""
+    def _empty(status: str, reason: str, check: str = "", source: str = "") -> dict[str, Any]:
+        return {
+            "status": status, "source": source or None, "check": check or None,
+            "cmd": "python -m unittest discover -p test_*.py -v" if cases else "",
+            "exit_code": None, "stdout": "", "evidence": reason, "reason": reason,
+        }
+
+    # web-entry 还需要入口 HTTP / 干净环境可访问证据
+    if kind == "web-entry":
+        for want in ("web-home-http", "clean-env-web-access", "run-project"):
+            hits = [c for name, cs in named.items() if want in name for c in cs]
+            if hits:
+                bad = [c for c in hits if not _check_passed(c)]
+                if bad:
+                    return _empty("failed", f"入口访问检查失败：{want}（{bad[0].get('status', bad[0].get('exit_code'))}）", want)
+                break
+        else:
+            groups = _WEB_KIND_GROUPS[kind]
+            if not cases:
+                return _empty("unverifiable", "缺少入口可访问证据（web-home-http / clean-env-web-access）")
+
+    groups = _WEB_KIND_GROUPS.get(kind, ())
+    if not groups:
+        return _empty("unverifiable", "该网页断言暂无可绑定的自动化用例")
+    missing: list[str] = []
+    matched: list[dict[str, Any]] = []
+    for label, signals in groups:
+        hits = [
+            c for c in cases
+            if any(sig in (c["case"] + " " + c.get("doc", "")).lower() for sig in signals)
+        ]
+        failed = [c for c in hits if c["result"] in ("fail", "error")]
+        if failed:
+            first = failed[0]
+            return _empty(
+                "failed",
+                f"「{label}」用例失败：{first['case']}（{first['result']}）",
+                first["case"], first["source"],
+            )
+        ok = [c for c in hits if c["result"] == "ok"]
+        if not ok:
+            missing.append(label)
+        else:
+            matched.extend(ok)
+    if kind == "web-trace" and req_rows and not all(r["verified"] for r in req_rows):
+        missing.append("全部需求任务完成状态")
+    if missing:
+        return _empty("unverifiable", "缺少已执行通过的测试证据：" + "、".join(missing))
+    names = list(dict.fromkeys(c["case"] for c in matched))
+    return {
+        "status": "passed",
+        "source": "test-report.json",
+        "check": ", ".join(names[:8]) + ("…" if len(names) > 8 else ""),
+        "cmd": matched[0].get("cmd") or "python -m unittest discover -p test_*.py -v",
+        "exit_code": 0,
+        "stdout": "",
+        "evidence": f"已执行并通过 {len(names)} 个对应用例：" + ", ".join(names),
+        "reason": "",
+    }
 
 
 def _extract_checks(report: dict[str, Any] | None) -> dict[str, list[dict[str, Any]]]:
@@ -182,27 +383,10 @@ def build_acceptance_matrix(spec: dict[str, Any], output_dir: str | Path) -> dic
     delivery_report = _read_json(out / "delivery-report.json")
     test_checks = _extract_checks(test_report)
     delivery_checks = _extract_checks(delivery_report)
+    web_cases = _collect_case_results(test_report, delivery_report)
+    web_named = {**_named_checks(test_report), **_named_checks(delivery_report)}
 
-    acceptance = spec.get("acceptance", []) or []
-    assertions: list[dict[str, Any]] = []
-    for index, raw in enumerate(acceptance):
-        text = str(raw).strip()
-        kind = classify(text)
-        evidence = _find_evidence(kind, test_checks, delivery_checks) if kind != "unverifiable" else {
-            "status": "unverifiable", "source": None, "check": None,
-            "cmd": "", "exit_code": None, "stdout": "", "evidence": "",
-        }
-        assertions.append({
-            "id": f"AC-{index + 1}",
-            "text": text,
-            "req_ref": _link_req(text, spec, index),
-            "kind": kind,
-            "status": evidence["status"],
-            "evidence": evidence,
-        })
-
-    # 需求覆盖：沿用 task-list.json 的 coverage（decomposer.coverage_matrix 口径）
-    # 「验证」用任务的真实执行状态判断，不用假关联的断言判断。
+    # 先算需求覆盖，web-trace 断言需要引用它判断 R1~R7 是否全部有完成记录
     task_list = _read_json(out / "task-list.json") or {}
     coverage = task_list.get("coverage", {}) if isinstance(task_list, dict) else {}
     req_to_tasks: dict[str, list[str]] = coverage.get("requirements", {}) if isinstance(coverage, dict) else {}
@@ -211,15 +395,39 @@ def build_acceptance_matrix(spec: dict[str, Any], output_dir: str | Path) -> dic
     req_rows: list[dict[str, Any]] = []
     for rid in req_ids:
         tasks = req_to_tasks.get(rid, [])
-        linked = [a for a in assertions if a["req_ref"] == rid]
         task_ok = bool(tasks) and all(task_status.get(task) == "done" for task in tasks)
         req_rows.append({
             "req_ref": rid,
             "tasks": tasks,
             "task_status": {task: task_status.get(task, "unknown") for task in tasks},
-            "assertions": [a["id"] for a in linked],
+            "assertions": [],
             "verified": task_ok,
         })
+
+    acceptance = spec.get("acceptance", []) or []
+    assertions: list[dict[str, Any]] = []
+    for index, raw in enumerate(acceptance):
+        text = str(raw).strip()
+        kind = classify(text)
+        if kind == "unverifiable":
+            evidence: dict[str, Any] = {
+                "status": "unverifiable", "source": None, "check": None,
+                "cmd": "", "exit_code": None, "stdout": "", "evidence": "",
+            }
+        elif kind in _WEB_KIND_GROUPS:
+            evidence = _web_evidence(kind, web_cases, web_named, req_rows)
+        else:
+            evidence = _find_evidence(kind, test_checks, delivery_checks)
+        assertions.append({
+            "id": f"AC-{index + 1}",
+            "text": text,
+            "req_ref": _link_req(text, spec, index),
+            "kind": kind,
+            "status": evidence["status"],
+            "evidence": evidence,
+        })
+    for row in req_rows:
+        row["assertions"] = [a["id"] for a in assertions if a["req_ref"] == row["req_ref"]]
 
     total = len(assertions)
     passed = sum(1 for a in assertions if a["status"] == "passed")

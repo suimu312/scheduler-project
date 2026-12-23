@@ -258,14 +258,36 @@ def run_test_suite(project_dir: Path, timeout: int = 120) -> dict[str, Any]:
     cmd = [sys.executable, "-m", "unittest", "discover", "-p", "test_*.py", "-v"]
     proc = _run(cmd, project_dir, timeout=timeout)
     out = proc["stdout"] + "\n" + proc["stderr"]
-    # 从 unittest -v 输出里抽取每个用例的 OK / FAIL / ERROR / SKIP
+    # 从 unittest -v 输出里抽取每个用例的 OK / FAIL / ERROR / SKIP。
+    # Python 3.11+ 带 docstring 时输出是三行：
+    #   test_x (mod.Class.test_x)
+    #   中文测试说明 ... ok
+    # 不能只匹配单行格式，否则会把真实跑过的用例误记成 0 个。
     case_results: list[dict[str, str]] = []
-    for line in out.splitlines():
-        # unittest -v 两种格式都支持：
-        #   "test_ok ... ok"  与  "test_ok (mod.Class.test_ok) ... ok"
-        match = re.match(r"^(test_\S+?)(?:\s+\([^)]*\))?\s+\.\.\.\s+(ok|FAIL|ERROR|skipped)", line, re.I)
-        if match:
-            case_results.append({"case": match.group(1), "result": match.group(2).lower()})
+    current_case = ""
+    current_doc = ""
+    for raw_line in out.splitlines():
+        line = raw_line.strip()
+        start = re.match(r"^(test_[A-Za-z0-9_]+)(?:\s+\(([^)]*)\))?", line)
+        if start:
+            current_case = start.group(1)
+            current_doc = ""
+            inline = re.search(r"\.\.\.\s+(ok|FAIL|ERROR|skipped)\b", line, re.I)
+            if inline:
+                case_results.append({"case": current_case, "result": inline.group(1).lower(), "doc": ""})
+                current_case = ""
+            continue
+        result = re.search(r"\.\.\.\s+(ok|FAIL|ERROR|skipped)\b", line, re.I)
+        if result and current_case:
+            inline_doc = line[:result.start()].strip(" .")
+            case_results.append({
+                "case": current_case, "result": result.group(1).lower(),
+                "doc": (current_doc + " " + inline_doc).strip(),
+            })
+            current_case = ""
+            continue
+        if current_case and line and not line.startswith(("-", "=", "Ran ", "OK", "FAILED")):
+            current_doc = (current_doc + " " + line).strip()
     passed = proc["exit_code"] == 0
     evidence_lines = [
         f"测试文件 {len(tests)} 个：{', '.join(p.name for p in tests)}",

@@ -617,6 +617,15 @@ def _validate_content(
         mismatch = _web_dom_mismatch(workspace, js=content)
         if mismatch:
             return f"app.js 引用了 index.html 中不存在的 DOM id：{', '.join(mismatch)}"
+    if name in {"index.html", "app.js"} and workspace:
+        # 半成品占位文案会直接导致 R3/R5/R6/R7 验收落空，必须在生成阶段挡住并回喂重生成
+        if acceptance.detect_kind(acceptance.load_spec(workspace)) == "web":
+            placeholders = [
+                word for word in ("待生成", "待补充", "暂未实现", "规划框架", "未获取实时预报")
+                if word in content
+            ]
+            if placeholders:
+                return "网页含占位/半成品文案：" + "、".join(placeholders) + "；请按规格补齐真实内容"
     if name.endswith(".py"):
         try:
             tree = ast.parse(content)
@@ -702,6 +711,10 @@ def _spec_context(workspace: Optional[Path] = None, limit: int = 12) -> str:
     if requirements:
         lines.append("- 需求清单：")
         lines.extend(f"  {item}" for item in requirements)
+    acceptance = [str(item) for item in (spec.get("acceptance") or [])][:limit]
+    if acceptance:
+        lines.append("- 验收标准清单（测试文件必须逐条覆盖，不能只覆盖任务信封里的一条）：")
+        lines.extend(f"  {item}" for item in acceptance)
     if isinstance(spec.get("web_app"), dict):
         lines.append("- 网页业务配置：" + json.dumps(spec["web_app"], ensure_ascii=False))
     return "\n".join(lines) + "\n"
@@ -769,6 +782,12 @@ def _build_prompt(filename: str, env: TaskEnvelope, workspace: Optional[Path] = 
             "HTML 含真实 body 内容与业务文案；CSS 有实际规则；脚本用 addEventListener"
             "（或 onclick/onchange/onsubmit）实现交互，并用 localStorage/sessionStorage/indexedDB/fetch 处理数据。"
             "三个文件的文案、实体、状态和初始数据都按本轮规格实现。\n"
+            "5. 交付完整性硬约束（违反即验收失败）：页面和脚本中禁止出现「待生成」「待补充」「暂未实现」"
+            "「规划框架」「未获取实时预报」等占位或半成品说明；项目背景里每条 R 编号需求"
+            "（如 R1~R7）与每条验收标准都必须有真实可查看的内容，并在用户提交表单时由 app.js "
+            "依据实际输入动态更新全部板块：出游时间/季节适宜性/人流提示、交通方式与每日景点顺序及配图说明、"
+            "住宿与饮食推荐及匹配理由/配图、行前准备物品/穿衣/小贴士、拍照建议。"
+            "信息性质必须清楚区分一般参考、估算与已核实，缺少天气等实时依据时明确说明，不编造已核实事实。\n"
         )
     elif is_web and name.startswith("test_") and name.endswith(".py"):
         specifics = (
@@ -778,6 +797,11 @@ def _build_prompt(filename: str, env: TaskEnvelope, workspace: Optional[Path] = 
             "脚本有事件绑定与数据读写、页面含规格要求的业务文案。"
             "不要断言任何具体 CSS 变量名、颜色值、类名、图标库、主题标记或固定模板 DOM 结构；"
             "不要导入不存在的 Python 业务模块。\n"
+            "5. 覆盖度硬要求：项目背景里的每条 R 编号需求（如 R1~R7）与每条验收标准都要有"
+            "对应的测试方法，方法名带该编号（例如 test_r1_destination_list、test_r3_timing、"
+            "test_r7_handbook_integration），并额外写一个 test_info_provenance 检查"
+            "「一般参考/估算/已核实/不编造」等真实性边界文案；只覆盖任务信封里的一条需求会导致"
+            "验收矩阵大面积 unverifiable、判定 hold、禁止上线。\n"
             "每个测试方法必须提供准确的中文 docstring，说明测试项与预期行为，供前端展示；方法标识保留 test_ 前缀。\n"
         )
     elif name == "todo.py":

@@ -23,6 +23,7 @@ for candidate in (str(SRC), str(HERE.parent), str(SRC.parent.parent)):
 import pipeline as flow  # noqa: E402
 from acceptance_matrix import (  # noqa: E402
     classify, build_acceptance_matrix, write_acceptance_matrix, main as am_main,
+    _parse_unittest_cases,
 )
 from review import review_spec, _is_verifiable  # noqa: E402
 
@@ -54,11 +55,34 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(classify("尽可能做得更好"), "unverifiable")
         self.assertEqual(classify("功能要完善"), "unverifiable")
 
+    def test_classifies_web_acceptance_criteria(self) -> None:
+        self.assertEqual(classify("在电脑浏览器以 index.html 为唯一入口，所有操作均在同一页面完成"), "web-entry")
+        self.assertEqual(classify("目的地列表、输入和随机选择满足确认的支持范围"), "web-destination")
+        self.assertEqual(classify("手册覆盖时间、季节、人流、交通、每日景点与小贴士"), "web-handbook")
+        self.assertEqual(classify("每个推荐景点、住宿和饮食均有可查看配图及推荐理由"), "web-media")
+        self.assertEqual(classify("一般参考、估算价格及已核实信息的性质清楚，不编造推荐事实"), "web-truth")
+        self.assertEqual(classify("R1 至 R7 的验收场景均有可追溯的通过记录"), "web-trace")
+
     def test_review_verifiable_upgraded_but_compatible(self) -> None:
         self.assertTrue(_is_verifiable("python todo.py list 能列出待办"))
         self.assertFalse(_is_verifiable("尽可能做得更好"))
         # 老口径里「能运行」算可验收，新口径归不出具体断言 → 不可验收
         self.assertFalse(_is_verifiable("能运行"))
+
+
+    def test_parses_unittest_verbose_with_docstrings(self) -> None:
+        output = (
+            "test_r1_destination (test_web.T.test_r1_destination)\n"
+            "检查城市列表和随机选择 ... ok\n"
+            "test_r3_timing (test_web.T.test_r3_timing)\n"
+            "检查季节与人流提示 ... FAIL\n"
+            "----------------------------------------------------------------------\n"
+            "Ran 2 tests in 0.01s\n"
+        )
+        cases = _parse_unittest_cases(output)
+        self.assertEqual([c["case"] for c in cases], ["test_r1_destination", "test_r3_timing"])
+        self.assertEqual([c["result"] for c in cases], ["ok", "fail"])
+        self.assertIn("随机选择", cases[0]["doc"])
 
 
 class MatrixBuildTest(unittest.TestCase):
