@@ -77,7 +77,12 @@ def build_model(spec: dict[str, Any] | None) -> dict[str, Any]:
     model = json.loads(json.dumps(DEFAULT_APP))  # deep copy
     if not spec:
         return model
+    # 只有规格明确给出 web_app.name 时才有「应用名」可供测试断言；
+    # spec.title 是规格文档标题（如「...施工与验收规格」），不能当成应用名。
+    model["app_name"] = ""
     app = spec.get("web_app")
+    if isinstance(app, dict) and isinstance(app.get("name"), str) and app["name"].strip():
+        model["app_name"] = app["name"].strip()
     if not isinstance(app, dict):
         return model
     # 标量字段：规格给了就覆盖
@@ -767,7 +772,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-APP_NAME = {json.dumps(model["name"], ensure_ascii=False)}
+APP_NAME = {json.dumps(model.get("app_name") or "", ensure_ascii=False)}
 SEED_TITLE = {json.dumps(first_seed, ensure_ascii=False)}
 
 
