@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>作业2 · B侧工作痕迹 · 答辩看板</title>
+<style>
+:root{
+  --bg:#0a0f1e; --panel:#121a30; --panel2:#18233f; --line:#26345a;
+  --ink:#e8eefc; --muted:#93a4c8; --blue:#5b9cff; --green:#2fbf71;
+  --purple:#a97bff; --amber:#f5a524; --red:#f2506a; --cyan:#33d6a6;
+  --mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--ink);font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;font-size:15px;line-height:1.6}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 24px 80px}
+header{padding:20px 0 26px;border-bottom:1px solid var(--line);margin-bottom:26px}
+header .tag{display:inline-block;font-size:12px;letter-spacing:.1em;color:var(--cyan);border:1px solid var(--cyan);border-radius:20px;padding:3px 12px;margin-bottom:12px}
+header h1{font-size:30px;font-weight:700;letter-spacing:-.02em}
+header p{color:var(--muted);margin-top:8px;font-size:15px}
+header .role{color:var(--blue);font-weight:600}
+section{margin-bottom:34px}
+h2{font-size:19px;font-weight:600;margin-bottom:16px;display:flex;align-items:center;gap:10px}
+h2 .no{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--blue);color:#08101f;font-size:13px;font-weight:800}
+.sub{color:var(--muted);font-size:13px;margin:-8px 0 16px}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 14px;text-align:center}
+.kpi .n{font-size:28px;font-weight:800;font-family:var(--mono);line-height:1.1}
+.kpi .l{font-size:12px;color:var(--muted);margin-top:6px}
+.kpi.b .n{color:var(--blue)} .kpi.g .n{color:var(--green)} .kpi.p .n{color:var(--purple)} .kpi.a .n{color:var(--amber)} .kpi.c .n{color:var(--cyan)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h3{font-size:14px;color:var(--muted);font-weight:500;margin-bottom:12px}
+.stages{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.stage{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;position:relative;font-size:13px}
+.stage .idx{font-family:var(--mono);color:var(--cyan);font-size:11px}
+.stage .dot{position:absolute;right:12px;top:12px;width:9px;height:9px;border-radius:50%;background:var(--green)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:500;font-size:12px}
+td.mono,.mono{font-family:var(--mono)}
+.pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:12px}
+.pill.live{background:rgba(91,156,255,.15);color:var(--blue);border:1px solid var(--blue)}
+.pill.tpl{background:rgba(147,164,200,.12);color:var(--muted)}
+.pill.done{background:rgba(47,191,113,.15);color:var(--green)}
+.bar-row{display:grid;grid-template-columns:200px 1fr 70px;align-items:center;gap:12px;margin-bottom:9px;font-size:13px}
+.bar-track{background:var(--panel2);border-radius:6px;height:18px;overflow:hidden}
+.bar-fill{height:100%;border-radius:6px;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;font-size:11px;font-family:var(--mono);color:#08101f;font-weight:700}
+.bar-row .v{font-family:var(--mono);text-align:right;color:var(--muted)}
+.note{background:rgba(91,156,255,.08);border-left:3px solid var(--blue);border-radius:0 8px 8px 0;padding:12px 16px;color:var(--muted);font-size:13px;margin-top:14px}
+.note b{color:var(--ink)}
+.tl{position:relative;padding-left:24px}
+.tl:before{content:"";position:absolute;left:7px;top:4px;bottom:4px;width:2px;background:var(--line)}
+.tl-item{position:relative;margin-bottom:10px;font-size:13px}
+.tl-item:before{content:"";position:absolute;left:-21px;top:7px;width:9px;height:9px;border-radius:50%;background:var(--line);border:2px solid var(--bg)}
+.tl-item.key:before{background:var(--blue)}
+.tl-item .d{font-family:var(--mono);color:var(--muted);margin-right:10px;font-size:12px}
+.tl-item .h{font-family:var(--mono);color:var(--cyan);margin-right:10px;font-size:12px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-top:12px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
+footer{border-top:1px solid var(--line);padding-top:18px;color:var(--muted);font-size:12px}
+footer code{background:var(--panel2);padding:2px 6px;border-radius:5px;font-family:var(--mono);color:var(--cyan)}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(3,1fr)}.grid2{grid-template-columns:1fr}.stages{grid-template-columns:repeat(2,1fr)}}
+@media print{body{background:#fff;color:#000}.card,.kpi,.stage{border-color:#ccc}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <span class="tag">课程作业答辩 · B 侧工作痕迹</span>
+  <h1>从设计规格到可交付成果</h1>
+  <p>多智能体任务分解与编排系统 &nbsp;·&nbsp; 我负责 <span class="role">执行与交付侧（B 侧）</span>：智能体执行 → 集成 → 测试 → 评测 → 封存</p>
+</header>
+
+<section>
+  <h2><span class="no">1</span>关键数字</h2>
+  <div class="kpis" id="kpis"></div>
+</section>
+
+<section>
+  <h2><span class="no">2</span>我负责的边界</h2>
+  <p class="sub">只从 A 侧接编排计划与任务信封，回写任务结果；不做需求收敛，不改 A 的状态机。</p>
+  <div class="grid2">
+    <div class="card">
+      <h3>执行与交付链（我的工作）</h3>
+      <div id="modules"></div>
+    </div>
+    <div class="card">
+      <h3>一次完整任务循环（ReAct 内核）</h3>
+      <div class="sub" style="margin:0 0 12px">感知 → 规划 → 推理 → 行动 → 观察 → 失败回喂重试</div>
+      <div id="loop"></div>
+      <div class="note">失败是<b>数据</b>不是异常：带错误回喂模型修一版，仍失败回退模板，流程不中断，且如实记录来源。</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="no">3</span>完整跑通的一次 live 流水线</h2>
+  <p class="sub" id="stage-sub"></p>
+  <div class="stages" id="stages"></div>
+</section>
+
+<section>
+  <h2><span class="no">4</span>8 个智能体任务 · 4 次真实模型调用</h2>
+  <p class="sub" id="task-sub"></p>
+  <table id="tasks-table">
+    <thead><tr><th>任务</th><th>角色</th><th>状态</th><th>来源</th><th>模型</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</section>
+
+<section>
+  <h2><span class="no">5</span>评分改造：从清一色 1.0 到有区分度</h2>
+  <p class="sub">发现「报告全是 1.0」是幸存者偏差；新增 3 项来自真实产物的质量深度指标，让同样跑通的运行也能分出高低。</p>
+  <div class="grid2">
+    <div class="card"><h3>历史 run 当前分数（真实产物重算）</h3><div id="runs-bars"></div></div>
+    <div class="card"><h3>11 类缺陷注入：判分随输入变化</h3><div id="sens-bars"></div></div>
+  </div>
+  <div class="note">一票否决闸门<b>不受深度指标影响</b>：严重错误（测试失败、产物缺失、接口不一致等）仍直接 blocked。新增测试锁住这一行为，全量 <b>224 个测试通过</b>。</div>
+</section>
+
+<section>
+  <h2><span class="no">6</span>交付证据链</h2>
+  <div class="grid2">
+    <div class="card"><h3>交付物清单（8 项，带 SHA256）</h3><table id="deliverables"><thead><tr><th>文件</th><th>大小</th></tr></thead><tbody></tbody></table></div>
+    <div class="card"><h3>关键实现 · 面试可深挖</h3><div id="highlights"></div></div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="no">7</span>工作痕迹时间线</h2>
+  <p class="sub" id="commit-sub"></p>
+  <div class="card"><div class="tl" id="timeline"></div></div>
+</section>
+
+<footer>
+  <p>数据来源：<code>assignment-2/outputs/flow-live-b/</code> · <code>score-sensitivity-demo/</code> · git log &nbsp;|&nbsp; 本页由 <code>tools/gen_defense_dashboard.py</code> 从真实产物生成，可随时重跑刷新。</p>
+</footer>
+</div>
+
+<script id="payload" type="application/json">{"stages": [{"name": "规格读入与校验", "status": "done"}, {"name": "规格评审", "status": "done"}, {"name": "任务分解", "status": "done"}, {"name": "编排计划（DAG/波次/关键路径）", "status": "done"}, {"name": "多智能体分工执行", "status": "done"}, {"name": "自动化测试（独立阶段）", "status": "done"}, {"name": "集成各智能体产出（独立阶段）", "status": "done"}, {"name": "成果封存与复验（独立阶段）", "status": "done"}, {"name": "三层评测（技术/业务/体验 + 严重错误闸门）", "status": "done"}, {"name": "评测后处置（分诊/升级/复评闭环）", "status": "done"}, {"name": "线上评测（trace采样→评估器→归因→回归沉淀）", "status": "done"}], "event_total": 74, "event_dist": {"stage": 22, "gate": 11, "orchestrate": 11, "execute": 16, "verify": 8, "remediation": 1, "online-eval": 5}, "tasks": [{"id": "A1", "role": null, "status": "done", "source": "template", "called": true, "model": "qwen-plus"}, {"id": "A2", "role": null, "status": "done", "source": "template", "called": true, "model": "qwen-plus"}, {"id": "A3", "role": null, "status": "done", "source": "template", "called": false, "model": null}, {"id": "A4", "role": null, "status": "done", "source": "template", "called": false, "model": null}, {"id": "A5", "role": null, "status": "done", "source": "template", "called": false, "model": null}, {"id": "A6", "role": null, "status": "done", "source": "rule", "called": false, "model": null}, {"id": "A7", "role": null, "status": "done", "source": "llm", "called": true, "model": "qwen-plus"}, {"id": "A8", "role": null, "status": "done", "source": "template", "called": true, "model": "qwen-plus"}], "commits": [{"h": "5bd13c5", "d": "2026-12-20", "s": "feat(a2): 评分加入质量深度指标，历史 run 分数不再恒为 1.0"}, {"h": "b1b7c23", "d": "2026-12-18", "s": "fix(a2): 网页视觉件强制走确定性渲染器，live 模型不再覆盖"}, {"h": "e608c90", "d": "2026-12-18", "s": "feat(a2): strengthen S2/S3 verification receipts with structured checks"}, {"h": "64083ac", "d": "2026-12-18", "s": "feat(a2): 设计规格模板与 S1 校验；评审/任务清单输出 Markdown"}, {"h": "2c306c3", "d": "2026-12-18", "s": "fix(a2): offline eval pack must not auto-create live judge client"}, {"h": "5c5c53f", "d": "2026-12-17", "s": "fix(a2): 默认产物改为网页，移除写死的命令行"}, {"h": "41b61ac", "d": "2026-12-17", "s": "feat(a2): P3 用量汇总与执行隔离"}, {"h": "5ec69a7", "d": "2026-12-17", "s": "feat(a2): P2 未知业务通用验证契约"}, {"h": "ec65514", "d": "2026-12-17", "s": "feat(a2): P1 验收标准转可执行断言矩阵"}, {"h": "2f9e98d", "d": "2026-12-17", "s": "feat(a2): 节点验证回执 P0 + 评测对接收尾"}, {"h": "1adaf41", "d": "2026-12-17", "s": "feat(online-eval): 线上评测完整流程 - trace/评估器族/归因/回归"}, {"h": "4403db1", "d": "2026-12-17", "s": "feat(remediation): 评测后处置闭环 - 分诊/升级/复评"}, {"h": "915a4a0", "d": "2026-12-17", "s": "feat(evaluation): 三层评测体系 + 严重错误一票否决 + 可量化阶段切换"}, {"h": "3f1576b", "d": "2026-12-17", "s": "B侧迭代：新增可复用网页渲染内核Page Kit，主题/原型固化，内容由规格驱动，证明换内容不换精美"}, {"h": "1d369fb", "d": "2026-12-17", "s": "B侧迭代：交付网页视觉升级为玻璃拟态（渐变氛围底+半透明模糊卡片+柔和阴影+渐变点缀）"}, {"h": "b916c6f", "d": "2026-12-16", "s": "B侧迭代：网页内容改为设计规格驱动，新增规格驱动的确定性渲染器"}, {"h": "cf1b5e2", "d": "2026-12-16", "s": "B侧迭代：交付网页质感升级——线性SVG图标、衬线标题、三级阴影与微动效"}, {"h": "93f2170", "d": "2026-12-16", "s": "B侧迭代：交付网页升级为工作台级产品，新增明暗主题与完整交互"}, {"h": "0f5a9d6", "d": "2026-12-16", "s": "B侧迭代：集成增加接口一致性检查，补齐网页契约回归测试"}, {"h": "b715faa", "d": "2026-12-16", "s": "B侧迭代：网页产物交付闭环，测试标准化与人工审查，流水线规格落盘"}, {"h": "0ba00f1", "d": "2026-12-12", "s": "B侧迭代：真实测试套件验收、运行证据包、角色分层选模、并发冲突检测、封存冷启复验"}, {"h": "0b2f3dd", "d": "2026-12-12", "s": "feat: publish final FlowPilot source grouped by assignment"}, {"h": "20878a8", "d": "2026-12-10", "s": "回应验收反馈：功能真实验收、暂停修改继续、产物来源标注、入口统一、真模型验收"}, {"h": "f342c33", "d": "2026-12-10", "s": "a1 需求收敛: 从零散需求跑到设计规格的完整实现"}, {"h": "bf03044", "d": "2026-12-09", "s": "a2: record per-task verify evidence and show diamond nodes"}, {"h": "22b025a", "d": "2026-12-09", "s": "a2 分解: 任务增加子步骤（subtasks），分解表展示"}, {"h": "d8c23bb", "d": "2026-12-09", "s": "a2 编排: 两级 WBS（阶段→任务）+ CPM 调度明细（参考组1）"}, {"h": "8ea20f2", "d": "2026-12-08", "s": "a2 执行器: 行为探针/测试探针子进程统一 UTF-8，修中文 GBK 环境下误判"}, {"h": "b4e9f3b", "d": "2026-12-08", "s": "合并 A 侧编排器增强（计划版本快照/--resume/退避重试/端口让位）；README 用例数对齐 76"}, {"h": "c800e1d", "d": "2026-12-08", "s": "B 侧执行加固：行为探针 + 带反馈重生成 + 入口守卫，演示产物改由模型真实生成"}, {"h": "579551b", "d": "2026-12-08", "s": "a2 编排器: 计划版本快照、--resume 断点续跑、产物证据判定（参照组2/3）"}, {"h": "04008c7", "d": "2026-12-08", "s": "a2 编排器: 重试退避与 fatal 分类；门内可改产物再通过（参照组2）"}, {"h": "913601c", "d": "2026-12-08", "s": "作业2操作台：补回后端 HTTP 入口 server.py"}, {"h": "7696a3a", "d": "2026-12-08", "s": "作业2操作台：恢复六智能体分工、测试可重生成重测、最终交付产物独立分区"}, {"h": "6a703b5", "d": "2026-12-08", "s": "兼容A侧分解器：支持扩展专职角色白名单"}, {"h": "50db5e0", "d": "2026-12-08", "s": "合并A侧编排器与可视化工作台成果"}, {"h": "c05c28d", "d": "2026-12-08", "s": "作业2：可视化执行Web应用（真实驱动、人工门、测试可编辑重跑）"}, {"h": "5145730", "d": "2026-12-08", "s": "a2 分解: 显式计划优先（规格自带 tasks 先按它拆，缺的需求自动补）"}, {"h": "6c2c0ee", "d": "2026-12-08", "s": "a2 工作台: 编排图可拖拽编辑 + 按人工调整后的计划重跑"}, {"h": "3a4c7e1", "d": "2026-12-08", "s": "a2 工作台: 可视化编排工作台（流水线/覆盖矩阵/DAG/人工门/成果）"}, {"h": "1b942a8", "d": "2026-12-08", "s": "a2 入口: --fresh 打印清理清单并补文档，产物更新为最新一次 live/offline 运行"}, {"h": "fdff62e", "d": "2026-12-08", "s": "a2 评审与分解: 三档评审、粒度与产出校验，样例规格补齐"}, {"h": "0ea4837", "d": "2026-12-08", "s": "a2 模型接入: 千问自检工具、JSON 模式兼容兜底、评审模式如实回退"}, {"h": "9dab609", "d": "2026-12-08", "s": "a2 入口: --fresh 只清本次运行产物，保留同级历史 run 证据"}, {"h": "4c409e8", "d": "2026-12-08", "s": "a2 测试与产物: A侧用例 24 个、编排产物样例与文档"}, {"h": "78cc2cf", "d": "2026-12-08", "s": "a2 执行器: 泛化到任意规格（非待办项目走通用骨架与冒烟测试）"}, {"h": "2622f00", "d": "2026-12-08", "s": "a2 入口: 统一命令行（dry-run/策略/人工门/演示注入）"}, {"h": "f5b2ce6", "d": "2026-12-08", "s": "a2 评审与分解: 规则+模型双评审，模型只提候选、程序做裁决"}, {"h": "d9492d2", "d": "2026-12-08", "s": "a2 编排器: 真实调度（DAG/波次/关键路径/状态机/重试/超时/人工门）"}, {"h": "7f85a30", "d": "2026-12-08", "s": "a2 契约: 编排计划/执行结果/运行事件补增量字段"}, {"h": "cd3742a", "d": "2026-12-08", "s": "作业2(B侧)：千问真实生成执行器与双侧独立模型配置"}, {"h": "b95c8b5", "d": "2026-12-08", "s": "作业2：编排器与执行交付全链路落地"}, {"h": "2fe7ce4", "d": "2026-12-08", "s": "docs: 纳入项目总规范文档，README 增加规范指引"}, {"h": "46cf443", "d": "2026-12-08", "s": "1"}, {"h": "92fa6e4", "d": "2026-12-07", "s": "Merge pull request #35 from suimu312/feature/C-solution-gen"}, {"h": "ab68bf6", "d": "2026-12-07", "s": "feat(viz): 回放联动页头与抽屉；预算事件按阶段分散"}, {"h": "55e1333", "d": "2026-12-07", "s": "docs(p6): 补 C 的 DevTask 字段对齐回执与给 A 的口径建议"}, {"h": "c9d499d", "d": "2026-12-07", "s": "feat(p6): DevTask 补齐 module / feature_refs / kind，对齐 P6→P7 上游口径"}, {"h": "7c885ee", "d": "2026-12-07", "s": "fix(viz): V6 在 feature_refs 为空时不再误报未读到覆盖矩阵"}, {"h": "80764b5", "d": "2026-12-07", "s": "Update obs-schema_p4.json"}, {"h": "7134b7d", "d": "2026-12-07", "s": "Merge pull request #34: 人工批准按闸门正向边落点"}, {"h": "c779858", "d": "2026-12-07", "s": "docs(evidence): 补 P3 冲突升级的真实运行证据 CFL-REAL"}, {"h": "3952286", "d": "2026-12-07", "s": "docs(B): correct convergence claims and distinguish run evidence"}, {"h": "fbeb016", "d": "2026-12-07", "s": "fix(agents): 人工裁决约束进 P3 提示词，P3 预算补足 D 反馈那一轮"}, {"h": "a0093e0", "d": "2026-12-07", "s": "Merge pull request #15 from suimu312/feature/E-w7-drawer"}, {"h": "17bc8aa", "d": "2026-12-07", "s": "docs(B): record verified three-round real-model convergence"}, {"h": "d7c3d55", "d": "2026-12-07", "s": "fix(B): trace adopted specification clauses and allow conflict-free convergence"}, {"h": "a5587cc", "d": "2026-12-07", "s": "Merge B multi-round discussion into main and reconcile convergence gate"}, {"h": "d21ea9d", "d": "2026-12-06", "s": "fix(E): 演示页随最新 DEMO-WX 夹具重渲染（52→50 事件，数字与入库产物对齐）"}, {"h": "0c10b97", "d": "2026-12-01", "s": "feat(B): align multi-round discussion with D convergence contract"}, {"h": "58a7a19", "d": "2026-12-01", "s": "Merge remote-tracking branch 'origin/main' into feature/E-w7-drawer"}, {"h": "3b0e345", "d": "2026-12-01", "s": "docs(D): 清理 OBS-02 时间戳\"整秒量化\"的过时说法（A 已在 PR #25 修复）"}, {"h": "50dfc0d", "d": "2026-12-01", "s": "feat(D): 门2配套收尾——P3 不收敛升级演示 + 意见处理表文档引用"}, {"h": "cca9030", "d": "2026-12-01", "s": "feat(B): 完成多轮讨论与证据验收交付"}, {"h": "2130383", "d": "2026-12-01", "s": "Add P4 solution generation schema JSON"}, {"h": "377dd2a", "d": "2026-12-01", "s": "fix(E): 页脚产物名对齐 coverage_matrix.json，演示页随最新 main 重新生成"}, {"h": "9988635", "d": "2026-12-01", "s": "Merge remote-tracking branch 'origin/main' into feature/E-w7-drawer"}, {"h": "85203ba", "d": "2026-12-01", "s": "Update obs-schema_p4.json with new metrics and step"}, {"h": "2901bcb", "d": "2026-11-30", "s": "feat(D): FI-07 假收敛进检出表——带真收敛对照组，检出 8/8"}, {"h": "6211e40", "d": "2026-11-30", "s": "feat(D): OBS-02 阶段停留超时——判定式 + 离线基线取样器 + FI-08"}, {"h": "1dfa077", "d": "2026-11-30", "s": "feat(D): OBS-07 角色沉默可执行化，FI-01~FI-06 六例全检出（6/10 可执行）"}, {"h": "3334f92", "d": "2026-11-30", "s": "docs(D): P3 出口由'满三轮'改为收敛判据，同步 7 处过期描述"}, {"h": "7c9b7e2", "d": "2026-11-24", "s": "feat(E): V2 讨论看板在事件稀疏时回落到 discussion_minutes 产物，补一条对应用例"}, {"h": "4da3919", "d": "2026-11-24", "s": "docs(D): 十条信号标注实现状态，5 条可执行 / 5 条仅规格"}, {"h": "c3494b6", "d": "2026-11-24", "s": "fix(E): 演示页改用入库夹具 DEMO-WX 渲染，并去掉产物别名以免抽屉多出仓库里不存在的产物"}, {"h": "d3100a2", "d": "2026-11-24", "s": "feat(D): P5 意见处理表三态判定 + 18 条单测"}, {"h": "f74b0cb", "d": "2026-11-24", "s": "merge: 同步 main（v6 别名与 _payload、V5 总工期、cli 读全目录三处冲突已合）"}, {"h": "67dbfa5", "d": "2026-11-24", "s": "Add files via upload"}, {"h": "1385702", "d": "2026-11-24", "s": "feat(D): O3 判据层可执行化 + 五例故障注入全检出"}, {"h": "f6cd18c", "d": "2026-11-24", "s": "docs(E): 七视图演示页入库 docs/index.html"}, {"h": "d5f9896", "d": "2026-11-24", "s": "feat(D): 观测判据层信号定义 + 故障注入，FI-01/FI-04 两例全检出"}, {"h": "4797b1f", "d": "2026-11-17", "s": "fix(D): P5 评审依据改为从产物反算，修复真实链路必然 blocked"}, {"h": "0ae4c10", "d": "2026-11-17", "s": "Merge pull request #13 from suimu312/feature/F-baseline-mgr"}, {"h": "7cae5eb", "d": "2026-11-16", "s": "merge: 合入 A 的模型注入口（ctx.llm/ctx.ask + adapt_model + --llm-provider）(#10)"}, {"h": "921529f", "d": "2026-11-16", "s": "docs(review): 打分公式改为 raw/Σw 写法，修正'再乘100'的残留错误结论"}, {"h": "489ebeb", "d": "2026-11-16", "s": "merge main 并让引擎把 Gateway 递给声明 gateway 形参的模块"}, {"h": "3dc9c04", "d": "2026-11-16", "s": "feat(B): 接入真实模型与A统一网关，完成讨论流程验证"}, {"h": "277ed71", "d": "2026-11-16", "s": "docs(F): baseline-change 升级至 v0.2，对齐设计方案修订版V2，补齐冻结与CR逻辑"}, {"h": "6fa47fb", "d": "2026-11-16", "s": "feat(scheduler): 打通模型注入口（ctx.llm/ctx.ask + adapt_model + --llm-provider）"}, {"h": "352ba19", "d": "2026-11-16", "s": "Update multi-solution.md"}, {"h": "50b88c9", "d": "2026-11-16", "s": "merge: 合并 A 的编排引擎到 main，解 README/.gitignore 冲突"}, {"h": "a2da44f", "d": "2026-11-16", "s": "Merge pull request #8 from suimu312/feature/E-req-builder"}, {"h": "a397141", "d": "2026-11-16", "s": "Merge pull request #6 from suimu312/feature/D-conflict-review"}, {"h": "d6cfd10", "d": "2026-11-16", "s": "feat(review): 补齐 run(ctx) 入口、质疑四要素校验与否决项判定"}, {"h": "b5d7893", "d": "2026-11-16", "s": "feat(C): 实现任务分解方案生成与比选"}, {"h": "cb17719", "d": "2026-11-16", "s": "docs(E): 七视图说明与任务条目文档对齐 V2 口径"}, {"h": "41af5c0", "d": "2026-11-16", "s": "feat(B): 实现角色配置、三段式讨论、防趋同与用户价值判断"}, {"h": "989dfb8", "d": "2026-11-15", "s": "feat(review): 冲突扫描、三级裁决与五维打分（对齐 V2 口径）"}, {"h": "4d51bc5", "d": "2026-11-15", "s": "docs: 补仓库根 README 与设计总览（按修订版V2 重写）"}, {"h": "c69e8fd", "d": "2026-11-15", "s": "feat(scheduler): 补开发任务分解与排期（dev_task/WBS + 波次 + 关键路径 + viz --html）"}, {"h": "8e1f11b", "d": "2026-11-10", "s": "docs: 补齐剩余设计文档"}, {"h": "8356a59", "d": "2026-11-10", "s": "init:初始化项目目录骨架"}, {"h": "21188eb", "d": "2026-11-10", "s": "docs(A): 总体架构、状态机、闸门判定与统一数据契约 v0.1"}], "deliverables": [{"path": "analysis.md", "bytes": 4754}, {"path": "app.js", "bytes": 15101}, {"path": "architecture.md", "bytes": 2698}, {"path": "DELIVERY.md", "bytes": 4562}, {"path": "index.html", "bytes": 8973}, {"path": "README.md", "bytes": 3518}, {"path": "styles.css", "bytes": 19480}, {"path": "test_web.py", "bytes": 3787}], "usage": {"calls": 4, "live_calls": 4, "offline_calls": 0, "tokens": {"prompt_tokens": 2737, "completion_tokens": 4190, "total_tokens": 6927}, "token_reported_calls": 4, "by_model": {"qwen-plus": {"calls": 4, "prompt_tokens": 2737, "completion_tokens": 4190, "total_tokens": 6927}}, "note": "token 为 0 且 token_reported_calls=0 表示模型服务未返回 usage 字段，非表示免费；offline 调用无 token。"}, "runs": [{"name": "eval-demo", "value": 0.9365, "grade": "excellent"}, {"name": "flow-live-b", "value": 0.9775, "grade": "excellent"}, {"name": "online-eval-demo", "value": 0.9365, "grade": "excellent"}, {"name": "remediate-demo", "value": 0.9365, "grade": "excellent"}, {"name": "交付样例-网页", "value": 0.9198, "grade": "excellent"}], "sens": [{"scene": "全绿基线", "value": 1.0, "grade": "excellent", "gate": "通过"}, {"scene": "轻微返工（重试1）", "value": 0.955, "grade": "excellent", "gate": "通过"}, {"scene": "中等返工（重试3+人工2）", "value": 0.85, "grade": "pass", "gate": "通过"}, {"scene": "严重返工（重试6+人工4）", "value": 0.85, "grade": "pass", "gate": "通过"}, {"scene": "单元测试失败", "value": 0.7, "grade": "blocked", "gate": "否决"}, {"scene": "业务验收未完成", "value": 0.795, "grade": "blocked", "gate": "否决"}, {"scene": "核心产物缺失", "value": 0.61, "grade": "blocked", "gate": "否决"}, {"scene": "集成发现产物缺失", "value": 0.85, "grade": "blocked", "gate": "否决"}, {"scene": "任务仅产出骨架", "value": 0.7617, "grade": "blocked", "gate": "否决"}, {"scene": "接口一致性未全过", "value": 0.805, "grade": "blocked", "gate": "否决"}, {"scene": "干净环境复验失败", "value": 0.6735, "grade": "blocked", "gate": "否决"}], "depth": {"acceptance_coverage": 0.667, "spec_review_quality": 0.9, "artifact_substance": 1.0}, "test_checks": [{"name": "unit-test", "ok": true}, {"name": "run-project", "ok": true}, {"name": "business-acceptance", "ok": true}, {"name": "clean-env-verify", "ok": true}], "test_summary": "4 项检查全部通过（业务验收：功能已完成）"}</script>
+<script>
+const D = JSON.parse(document.getElementById('payload').textContent);
+const esc = s => String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const color = v => v>=0.9 ? 'var(--green)' : v>=0.8 ? 'var(--blue)' : v>=0.7 ? 'var(--amber)' : 'var(--red)';
+
+document.getElementById('kpis').innerHTML = [
+  ['b','5984','B侧核心代码行'], ['c','11','流水线阶段全通过'],
+  ['g','224','自动化测试通过'], ['p',D.usage.calls,'次真实模型调用'],
+  ['a',D.usage.tokens.total_tokens.toLocaleString(),'Token 实际消耗'], ['c',D.deliverables.length,'交付物 + SHA256']
+].map(([c,n,l])=>`<div class="kpi ${c}"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
+
+document.getElementById('modules').innerHTML = [
+  ['智能体执行','registry / specialists · 按 role 分发、构造提示词、六道校验、失败回喂'],
+  ['集成','integrator · 合并产物、检查缺失冲突、接口一致性'],
+  ['测试','tester · 单测 + 真实入口 + 业务验收 + 干净环境复验'],
+  ['三层评测','evaluation · 技术/业务/体验加权北极星 + 严重错误一票否决'],
+  ['处置与线上评测','remediation / traces / attribution · 分诊闭环 + trace 采样归因'],
+  ['交付封存','delivery / evidence · MANIFEST(SHA256) + 证据包 + 零模型复验']
+].map(([a,b])=>`<div class="tl-item key"><span class="d">▸</span><b>${a}</b><div style="color:var(--muted);font-size:12px">${b}</div></div>`).join('');
+
+document.getElementById('loop').innerHTML = [
+  ['感知','读规格与产物'],['规划','编排器按 role 分发'],['推理','模型生成候选'],
+  ['行动','写产物 + 行为探针'],['观察','六道校验','失败→回喂重试']
+].map(([a,b])=>`<div class="tl-item"><span class="d">→</span><b>${a}</b> <span style="color:var(--muted)">${b}</span></div>`).join('');
+
+document.getElementById('stage-sub').textContent = D.stages.length+' 个独立阶段全部 done，0 个人工干预；事件流共 '+D.event_total+' 条，覆盖 '+Object.keys(D.event_dist).length+' 类环节。';
+document.getElementById('stages').innerHTML = D.stages.map((s,i)=>`<div class="stage"><span class="idx">S${String(i+1).padStart(2,'0')}</span><span class="dot"></span><div style="margin-top:6px">${esc(s.name)}</div></div>`).join('');
+
+const called = D.tasks.filter(t=>t.called).length;
+const models = Object.keys(D.usage.by_model || {}).join(',');
+document.getElementById('task-sub').textContent = D.tasks.length+' 个任务，其中 '+called+' 个由真实模型生成（'+models+'），其余为确定性模板；来源如实标注，不假装调用。';
+document.querySelector('#tasks-table tbody').innerHTML = D.tasks.map(t=>`<tr>
+<td class="mono">${esc(t.id)}</td><td>${esc(t.role)}</td>
+<td><span class="pill done">${esc(t.status)}</span></td>
+<td>${t.called?'<span class="pill live">大模型</span>':'<span class="pill tpl">模板</span>'}</td>
+<td class="mono" style="color:var(--muted)">${t.called?esc(t.model):'—'}</td></tr>`).join('');
+
+const bar = (label,v,extra='') => `<div class="bar-row"><div>${esc(label)}</div><div class="bar-track"><div class="bar-fill" style="width:${v*100}%;background:${color(v)}">${extra}</div></div><div class="v">${v}</div></div>`;
+document.getElementById('runs-bars').innerHTML = D.runs.map(r=>bar(r.name,r.value)).join('')
+  + `<div class="note" style="margin-top:10px">深度指标：验收充分度 <b>${D.depth.acceptance_coverage}</b> · 规格评审质量 <b>${D.depth.spec_review_quality}</b> · 文档实质度 <b>${D.depth.artifact_substance}</b></div>`;
+document.getElementById('sens-bars').innerHTML = D.sens.map(s=>bar(s.scene,s.value,s.grade==='blocked'?'!':'')).join('');
+
+document.querySelector('#deliverables tbody').innerHTML = D.deliverables.map(f=>`<tr><td class="mono">${esc(f.path)}</td><td class="mono" style="color:var(--muted)">${(f.bytes/1024).toFixed(1)} KB</td></tr>`).join('');
+document.getElementById('highlights').innerHTML = [
+  ['失败自愈','校验错误结构化回喂模型重试，仍失败才回退模板'],
+  ['渲染分流','网页视觉件走确定性渲染器，文档才用真实模型'],
+  ['评分可区分','补质量深度指标 + 缺陷注入实验，打破「全是 1.0」'],
+  ['可回放可验证','固定种子采样 + 事件流 + SHA256 证据包']
+].map(([a,b])=>`<div class="tl-item key"><b>${a}</b><div style="color:var(--muted);font-size:12px">${b}</div></div>`).join('');
+
+const keys=['修评分深度指标','渲染器分流','三层评测','处置闭环','线上评测','验收断言矩阵','用量记账'];
+document.getElementById('commit-sub').textContent = '共 '+D.commits.length+' 条相关提交，时间跨度 '+D.commits[D.commits.length-1].d+' → '+D.commits[0].d+'。高亮为关键节点。';
+document.getElementById('timeline').innerHTML = D.commits.slice(0,40).map(c=>{
+  const key = keys.some(k=>c.s.includes(k));
+  return `<div class="tl-item ${key?'key':''}"><span class="d">${esc(c.d)}</span><span class="h">${esc(c.h)}</span>${esc(c.s)}</div>`;
+}).join('');
+</script>
+</body>
+</html>

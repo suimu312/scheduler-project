@@ -1,5 +1,5 @@
 {
-  "model": "deepseek-v4-flash-ga-260731",
+  "model": "qwen-plus",
   "temperature": 0.6,
   "thinking": "disabled",
   "max_tokens": 8192,
