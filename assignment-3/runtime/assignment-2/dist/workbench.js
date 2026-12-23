@@ -20,7 +20,9 @@ const paths={
   cpu:'M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
   flask:'M8 3h8M10 3v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8',
   list:'M4 5h16v16H4zM8 3v4m8-4v4m-8 6 3 3 5-5',text:'M4 6h16M4 12h16M4 18h10',
-  play:'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM10 8l6 4-6 4Z'
+  play:'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM10 8l6 4-6 4Z',
+  edit:'M4 20h4l10-10-4-4L4 16v4ZM14 6l4 4M3 21h18',
+  trash:'M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v6m4-6v6'
 };
 function icon(name){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`}
 $$('[data-icon]').forEach(node=>node.innerHTML=icon(node.dataset.icon));
@@ -36,7 +38,9 @@ const mobile=matchMedia('(max-width:800px)');
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem('fp-desk-'+key))??fallback}catch{return fallback}};
 function save(key,value){try{localStorage.setItem('fp-desk-'+key,JSON.stringify(value))}catch{toast('浏览器没有足够空间，当前会话仍可使用。')}}
 let projects=read('projects',[]),settings={mode:'offline',rounds:4,candidates:3,threshold:.6,...read('settings',{})};
+let titles=read('titles',{})||{},hidden=read('hidden',[])||[];
 let recent=[],specs=[],models={},current=null,page='home',ticket=0,exampleTitle='';
+const displayTitle=p=>titles[p.key]||p.title||p.run||'未命名项目';
 const screens={};
 const promptField=$('#prompt');
 async function get(path){
@@ -64,7 +68,7 @@ $('#mask').onclick=()=>side(false);
 function catalog(){
   const seen=new Set(),all=[];
   for(const p of [...projects,...recent,sample]){
-    if(seen.has(p.key)||p.run&&seen.has('run:'+p.run)||p.a1&&seen.has('a1:'+p.a1))continue;
+    if(hidden.includes(p.key)||seen.has(p.key)||p.run&&seen.has('run:'+p.run)||p.a1&&seen.has('a1:'+p.a1))continue;
     seen.add(p.key);
     if(p.run)seen.add('run:'+p.run);
     if(p.a1)seen.add('a1:'+p.a1);
@@ -94,13 +98,16 @@ function badge(status){
   return `<span class="badge ${tone}">${label}</span>`;
 }
 function renderRecent(){
-  const titles=new Set();
+  const seenTitles=new Set();
   const items=catalog().filter(p=>{
-    if(p.kind==='运行目录'||titles.has(p.title))return false;
+    if(p.kind==='运行目录'||seenTitles.has(p.title))return false;
     if((p.title.startsWith('执行记录 · ')||p.title==='未命名项目')&&p.key!==current?.key&&!['running','review','paused'].includes(p.status))return false;
-    titles.add(p.title);return true;
+    seenTitles.add(p.title);return true;
   }).slice(0,4);
-  $('#recent').innerHTML=items.map(p=>`<button class="${current?.key===p.key?'active':''}" title="${safe(p.title)}" data-project="${safe(p.key)}">${icon('folder')}<span class="name">${safe(p.title)}</span>${['review','running','paused'].includes(p.status)?badge(p.status):''}</button>`).join('')||'<p>暂无项目</p>';
+  $('#recent').innerHTML=items.map(p=>`<div class="recent-item${current?.key===p.key?' active':''}">
+    <button class="recent-open" title="${safe(displayTitle(p))}" data-project="${safe(p.key)}">${icon('folder')}<span class="name">${safe(displayTitle(p))}</span>${['review','running','paused'].includes(p.status)?badge(p.status):''}</button>
+    <span class="recent-tools"><button class="iconbtn" title="编辑名称" aria-label="编辑名称 ${safe(displayTitle(p))}" data-rename="${safe(p.key)}">${icon('edit')}</button><button class="iconbtn" title="从最近项目删除" aria-label="删除 ${safe(displayTitle(p))}" data-remove="${safe(p.key)}">${icon('trash')}</button></span>
+  </div>`).join('')||'<p>暂无项目</p>';
 }
 async function refresh(){
   const [a1,a2,source,data,runs]=await Promise.all([get('/assignment-1/api/runs'),get('api/runs'),get('api/assignment-1/specs'),get('api/demo/bootstrap'),get('api/visual/runs')]);
@@ -120,9 +127,9 @@ async function refresh(){
 }
 function projectRows(search='',docs=false){
   const q=search.trim().toLowerCase();
-  const items=catalog().filter(p=>(!docs||p.a1||p.file||p.source)&&[p.title,p.kind,p.run,p.time].join(' ').toLowerCase().includes(q));
+  const items=catalog().filter(p=>(!docs||p.a1||p.file||p.source)&&[displayTitle(p),p.kind,p.run,p.time].join(' ').toLowerCase().includes(q));
   return items.map(p=>`<button class="row" data-project="${safe(p.key)}" data-target="${docs?'docs':''}">
-    ${icon(docs?'file':p.run?'flow':'messages')}<span class="main"><b>${safe(p.title)}</b>
+    ${icon(docs?'file':p.run?'flow':'messages')}<span class="main"><b>${safe(displayTitle(p))}</b>
     <small>${safe(p.kind||'项目')} · ${safe(p.time?String(p.time).replace('T',' ').slice(0,16):p.run||'本地保存')}</small></span>${badge(p.status)}${icon('right')}</button>`).join('')||'<p class="muted" style="padding:24px">没有找到匹配的项目</p>';
 }
 function searchProjects(){
@@ -130,6 +137,54 @@ function searchProjects(){
   $('#filter').oninput=e=>$('#matches').innerHTML=projectRows(e.target.value);
   $('#filter').onkeydown=e=>{if(e.key==='Enter')$('#matches button')?.click()};
   $('#filter').focus();
+}
+function manageRecent(){
+  const items=catalog().filter(p=>p.kind!=='运行目录').slice(0,40);
+  const rows=items.map(p=>`<div class="manage-row">
+    <span class="manage-name" title="${safe(displayTitle(p))}">${icon(p.run?'flow':'messages')}<span><b>${safe(displayTitle(p))}</b><small>${safe(p.kind||'项目')} · ${safe(p.time?String(p.time).replace('T',' ').slice(0,16):p.key)}</small></span></span>
+    <button class="outline" data-rename="${safe(p.key)}">编辑名称</button>
+    <button class="outline danger" data-remove="${safe(p.key)}">删除</button>
+  </div>`).join('')||'<p class="muted" style="padding:16px">暂无可管理的最近项目</p>';
+  showDialog('编辑或删除最近项目',`<p>编辑名称只改界面显示；删除只是从最近列表移走，不会删除电脑上的运行文件与网页产物。</p>
+    <div class="manage-list">${rows}</div>
+    <div class="dialogActions">${hidden.length?`<button class="outline" id="restoreHidden">恢复已删除项目（${hidden.length}）</button>`:''}<button class="primary" data-act="close">完成</button></div>`);
+  $('#restoreHidden')?.addEventListener('click',()=>{
+    hidden=[];save('hidden',hidden);renderRecent();toast('已恢复全部已删除项目');manageRecent();
+  });
+}
+function renameProject(key){
+  const p=catalog().find(item=>item.key===key);
+  if(!p)return;
+  showDialog('编辑最近项目名称',`<form id="renameForm">
+    <label class="formrow">项目名称<input required maxlength="80" name="title" value="${safe(displayTitle(p))}"></label>
+    <p class="muted">仅修改界面显示名称，不影响运行记录与产物。</p>
+    <div class="dialogActions"><button type="button" class="outline" data-act="manage-recent">返回列表</button><button class="primary">保存名称</button></div></form>`);
+  const form=$('#renameForm');
+  form.elements.title.focus();form.elements.title.select();
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const value=form.elements.title.value.trim();
+    if(!value)return;
+    titles[key]=value;save('titles',titles);
+    if(current?.key===key){
+      $('#projectName').textContent=value;
+      const ct=$('#contextTitle');if(ct&&current.source)ct.textContent=value;
+    }
+    renderRecent();$('#dialog').close();toast('名称已更新');
+  };
+}
+function removeProject(key){
+  const p=catalog().find(item=>item.key===key);
+  if(!p)return;
+  showDialog('从最近项目删除',`<p>确定将「<b>${safe(displayTitle(p))}</b>」从最近项目列表移除吗？</p>
+    <p class="muted">仅隐藏列表条目，不会删除本地运行目录、测试报告或网页产物；可在「编辑最近项目」中随时恢复。</p>
+    <div class="dialogActions"><button class="outline" data-act="manage-recent">取消</button><button class="primary danger" id="confirmRemove">确认删除</button></div>`);
+  $('#confirmRemove').onclick=()=>{
+    if(!hidden.includes(key))hidden.push(key);
+    save('hidden',hidden);
+    if(current?.key===key){current=null;go('home')}
+    renderRecent();$('#dialog').close();toast('已从最近项目移除，可在管理入口恢复');
+  };
 }
 function showPanel(html){
   $('#frames').hidden=true;$('#context').hidden=true;
@@ -442,6 +497,7 @@ async function confirmProject(){
   }catch(e){toast(e.message)}
 }
 const actions={
+  'manage-recent':manageRecent,
   artifacts:()=>go('execute',current,{view:'artifacts'}),
   collapse:()=>side(mobile.matches?!document.body.classList.contains('mobile-open'):document.body.classList.contains('collapsed')),
   demo:()=>go('execute',{...sample}),
@@ -455,6 +511,8 @@ const actions={
 document.addEventListener('click',e=>{
   const button=e.target.closest('button');
   if(!button)return;
+  if(button.dataset.rename){e.stopPropagation();return renameProject(button.dataset.rename)}
+  if(button.dataset.remove){e.stopPropagation();return removeProject(button.dataset.remove)}
   const {act,page:next,project,example,report,target}=button.dataset;
   if(act)return actions[act]?.();
   if(next){if(next==='home')fillPrompt('');return go(next)}

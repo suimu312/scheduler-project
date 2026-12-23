@@ -19,21 +19,42 @@ h1,h2,h3,p{margin:0}
 .brand>svg{width:36px;height:36px}
 .brand button{margin-left:auto}
 #side nav{min-height:0;overflow:auto;scrollbar-width:thin;padding-bottom:16px;flex:1}
-#side :is(.side-controls,nav)>button,#recent button{display:flex;justify-content:flex-start;gap:12px;padding:10px 14px;min-height:42px;width:100%;border-radius:9px;color:var(--text);text-align:left}
-#side :is(.side-controls,nav)>button:hover,#recent button:hover{background:#eceff6;color:var(--ink)}
-#side nav>button.active,#recent button.active{background:#e8edff;color:#3f57d3;font-weight:600}
+#side :is(.side-controls,nav)>button,#recent .recent-open{display:flex;justify-content:flex-start;gap:12px;padding:10px 14px;min-height:42px;width:100%;border-radius:9px;color:var(--text);text-align:left}
+#side :is(.side-controls,nav)>button:hover,#recent .recent-open:hover{background:#eceff6;color:var(--ink)}
+#side nav>button.active,#recent .recent-item.active>.recent-open{background:#e8edff;color:#3f57d3;font-weight:600}
 #side .side-controls>button.new{background:var(--primary);color:white;box-shadow:0 3px 7px #465fe420;font-weight:600;margin:4px 0 7px}
 #side .side-controls>button.new:hover{background:#3952d8;color:white}
 kbd{margin-left:auto;padding:1px 6px;color:#858fa3;font:11px/1.6 "Segoe UI",sans-serif;border:1px solid #dfe3ec;border-radius:5px}
 #side h2{font-size:12px;color:#8992a4;font-weight:500;margin:21px 13px 6px;display:flex;align-items:center;justify-content:space-between;letter-spacing:.04em}
 .recent-heading svg{width:15px;height:15px}
 #side .recent-heading{padding-top:15px;border-top:1px solid var(--line);margin-top:16px}
-#recent button{font-size:13px;padding-block:8px;min-height:38px}
-#recent button svg{width:16px;color:#8a94a9}
-#recent button.active svg{color:var(--primary)}
+#recent .recent-open{font-size:13px;padding-block:8px;min-height:38px;min-width:0}
+#recent .recent-open svg{width:16px;color:#8a94a9}
+#recent .recent-item.active>.recent-open svg{color:var(--primary)}
 #recent .badge{margin-left:auto;flex:none;font-size:11px;line-height:18px;padding:1px 6px}
 #recent .name,#projectName,#contextTitle{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block}
 #recent p{color:var(--soft);font-size:13px;padding:8px 14px}
+.recent-head-actions{display:inline-flex;align-items:center;gap:2px}
+.recent-head-actions button{width:24px;height:24px;border-radius:6px;color:#9aa4b8}
+.recent-head-actions button:hover{background:#e8edff;color:var(--primary)}
+.recent-item{position:relative;display:flex;align-items:center;border-radius:9px}
+.recent-item:hover,.recent-item:focus-within{background:#eceff6}
+.recent-item.active:hover,.recent-item.active:focus-within{background:#e8edff}
+.recent-tools{display:none;position:absolute;right:5px;top:50%;transform:translateY(-50%);gap:2px;padding-left:16px;background:linear-gradient(90deg,transparent,#eceff6 28%)}
+.recent-item.active .recent-tools{background:linear-gradient(90deg,transparent,#e8edff 28%)}
+.recent-item:hover .recent-tools,.recent-item:focus-within .recent-tools{display:flex}
+.recent-tools button{width:24px;height:26px;border-radius:6px;color:#7c879e}
+.recent-tools button:hover{background:#fff;color:var(--primary);box-shadow:0 1px 4px #1b24391a}
+.manage-list{max-height:48vh;overflow:auto;border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:0 12px}
+.manage-row{display:flex;align-items:center;gap:8px;padding:10px 0}
+.manage-row+.manage-row{border-top:1px solid #edf0f6}
+.manage-name{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.manage-name svg{width:16px;color:#8a94a9}
+.manage-name b{display:block;font-size:13px;font-weight:550;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.manage-name small{display:block;color:var(--soft);font-size:11px}
+.manage-row button{padding:5px 10px;font-size:12px;border-radius:7px;flex:none}
+.danger{color:#c93b3b!important}
+.danger:hover{background:#fff0f0!important}
 .identity{padding:16px 7px;display:flex;align-items:center;gap:11px;border-top:1px solid var(--line)}
 .avatar{border-radius:50%;background:#e5ebff;color:#435bd6;display:grid;place-items:center;width:36px;height:36px;font-weight:700}
 .identity b{font-size:13px;font-weight:600}
