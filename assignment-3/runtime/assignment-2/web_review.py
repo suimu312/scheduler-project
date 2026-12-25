@@ -124,6 +124,8 @@ class ReviewRunner(pipeline.StageRunner):
 
     def _ask(self, state):
         failed = state.status == "failed"
+        if getattr(self,"automatic",False):
+            return "auto" if failed else "approve"
         # A 侧规格/分解失败仍需修正规格，不允许直接放行；其余失败或测试审查都交给用户决定。
         if not failed and not self.single and state.key != "test":
             return super()._ask(state)
@@ -194,11 +196,12 @@ def main():
     parser.add_argument("spec")
     parser.add_argument("folder")
     parser.add_argument("mode", choices=("offline", "live"), nargs="?", default="offline")
-    parser.add_argument("control", choices=("test", "step"), nargs="?", default="test")
+    parser.add_argument("control", choices=("test", "step", "auto"), nargs="?", default="test")
     parser.add_argument("delay", type=float, nargs="?", default=0)
     parser.add_argument("--pause-after-decompose", action="store_true")
     parser.add_argument("--checkpoint", action="store_true")
     args = parser.parse_args()
+    ReviewRunner.automatic = args.control == "auto"
     ReviewRunner.single = args.control == "step"
     ReviewRunner.pace = args.delay
     ReviewRunner.pause_after_decompose = args.pause_after_decompose

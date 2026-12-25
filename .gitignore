@@ -39,3 +39,10 @@ assignment-2/outputs/web-demo/final-project/
 
 # 可视化组最终演示包（含本地 .env 密钥与内置 runtime，不入库）
 FlowPilot/
+
+node_modules/
+
+# 任务 2B 本地验收与演示运行产物
+assignment-2/outputs/b-device-check/
+assignment-2/outputs/b-todo-check/
+assignment-2/outputs/flow-live-main-final/

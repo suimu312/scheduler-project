@@ -261,7 +261,12 @@ def to_eval_cases(sample: dict[str, Any]) -> list[dict[str, Any]]:
         sig = trace.get("signals") or {}
         steps = trace.get("steps") or []
         tool_calls = [s.get("actor") for s in steps if s.get("stage") == "execute"]
-        result_text = " ".join(str(s.get("result") or "") for s in steps)[:1200]
+        # One result per line with the same per-event excerpt bound as history.
+        # A failed attempt and its later verification are distinct observations.
+        result_text = "\n".join(
+            f"#{step.get('seq', i)} [{step.get('stage')}] {step.get('action')} → {str(step['result'])[:300]}"
+            for i,step in enumerate(steps,1) if step.get('result')
+        )
         cases.append({
             "case_id": trace["trace_id"],
             "trace_id": trace["trace_id"],

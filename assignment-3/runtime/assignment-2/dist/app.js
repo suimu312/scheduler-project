@@ -372,7 +372,7 @@ async function startRun(single=false){
   if(isActive()||isPaused()||state.busy||state.run?.readOnly) return;
   const spec=state.data.specs[state.scenario], mode=$('#modeSelect').value;
   const slow=$('#slowMode').checked;
-  const review_mode=single===true?'step':'test';
+  const review_mode=single===true?'step':mode==='live'?'auto':'test';
   state.busy=true;
   renderHeader();
   try {

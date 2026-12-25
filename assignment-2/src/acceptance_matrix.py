@@ -407,10 +407,23 @@ def build_acceptance_matrix(spec: dict[str, Any], output_dir: str | Path) -> dic
 
     acceptance = spec.get("acceptance", []) or []
     assertions: list[dict[str, Any]] = []
+    browser = _read_json(out/"browser-report.json") or {}
+    browser_ok = False
+    if browser.get("passed") and browser.get("spec")==acceptance and test_report.get("passed") and delivery_report.get("passed"):
+        from auto_web import fingerprint
+        try:
+            browser_ok = browser["hashes"] == fingerprint(out/"final-project")
+        except (OSError,KeyError):
+            pass
     for index, raw in enumerate(acceptance):
         text = str(raw).strip()
         kind = classify(text)
-        if kind == "unverifiable":
+        checks = browser.get("evidence", [])
+        if browser_ok and not browser.get("travel") and len(checks)==len(acceptance) and checks[index].startswith(f"AC-{index+1} "):
+            kind = "browser"
+            evidence = {"status":"passed","source":"browser-report.json","check":checks[index],
+                        "cmd":"node web_probe.cjs","exit_code":0,"stdout":"","evidence":checks[index]}
+        elif kind == "unverifiable":
             evidence: dict[str, Any] = {
                 "status": "unverifiable", "source": None, "check": None,
                 "cmd": "", "exit_code": None, "stdout": "", "evidence": "",

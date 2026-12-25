@@ -267,6 +267,7 @@ _BUILTIN_RULES: dict[str, Callable[[dict[str, Any]], tuple]] = {
 
 _JUDGE_SYSTEM = """你是一个严谨的 Agent 质量评估器。只输出一个 JSON 对象，不要输出其他文字。
 字段：score（0~1 的数字）、passed（true/false）、reason（一句话理由）、dimension（评估维度）。
+source 为 online-trace 时，输入是流水线事件记录。history 是事件原文，answer 是按顺序摘录的执行结果，角色标记表示事件来源。相关性检查结果是否对应记录中的操作，忠实度检查是否与记录矛盾或虚构结果。原文摘录本身无需改写。工具选择依据实际调用及预期和禁用清单。缺乏依据时返回 null。
 当输入缺少判断所需的信息时，score 用 null、passed 用 null，并在 reason 说明缺什么，不要猜测。"""
 
 _JUDGE_RUBRIC: dict[str, str] = {
@@ -278,6 +279,23 @@ _JUDGE_RUBRIC: dict[str, str] = {
     "reflection": "判断反思是否真正定位了错误并提出修正，而不是表面复述。",
     "observation": "判断观察轨迹是否覆盖做出决策所需的关键信息。",
 }
+
+
+def _judge_input(case):
+    if case.get("source") != "online-trace":
+        return case
+    # Keep the full trace on disk and in rule evaluation. Bound paired excerpts
+    # before encoding so a long trace never produces truncated invalid JSON.
+    history = case.get("history", [])
+    answer = case.get("answer", "")
+    if len(json.dumps(case, ensure_ascii=False, default=str)) <= 3400:
+        return case
+    rows = answer.splitlines()
+    excerpt = dict(case, history=history[:2]+history[-2:] if len(history)>4 else history,
+                   excerpt=True, original_event_count=len(history))
+    seqs = {str(h.get("seq")) for h in excerpt["history"]}
+    excerpt["answer"] = "\n".join(r for r in rows if r.startswith("#") and r.split(" ",1)[0][1:] in seqs)
+    return excerpt
 
 
 class LLMJudgeEvaluator:
@@ -311,8 +329,8 @@ class LLMJudgeEvaluator:
         prompt = json.dumps({
             "rubric": self.rubric,
             "dimension": EVALUATOR_TYPES[self.type],
-            "case": {k: v for k, v in case.items() if k != "case_id"},
-        }, ensure_ascii=False, default=str)[:6000]
+            "case": {k: v for k, v in _judge_input(case).items() if k != "case_id"},
+        }, ensure_ascii=False, default=str)
         try:
             resp = client.call(prompt, system=_JUDGE_SYSTEM, json_mode=True, temperature=0.0)
             parsed = _parse_judge_text(resp.text)
@@ -365,8 +383,8 @@ class SmallModelEvaluator:
         if mode == "live":
             prompt = json.dumps({
                 "task": "快速判断该 case 是否通过，只输出 JSON: {passed, reason}",
-                "dimension": EVALUATOR_TYPES[self.type], "case": case,
-            }, ensure_ascii=False, default=str)[:4000]
+                "dimension": EVALUATOR_TYPES[self.type], "case": _judge_input(case),
+            }, ensure_ascii=False, default=str)
             try:
                 resp = client.call(prompt, system=_JUDGE_SYSTEM, json_mode=True, temperature=0.0)
                 parsed = _parse_judge_text(resp.text)

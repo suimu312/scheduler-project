@@ -168,6 +168,8 @@ def decide(run, data):
     action = data.get("action")
     if action not in ("approve", "reject", "retry", "skip", "continue"):
         return 400, {"error": "未知审查操作"}
+    if action == "approve" and gate.get("failed"):
+        return 409, {"error": "当前阶段未通过，请修正后重试，或选择继续跑完以查看未通过的结果。"}
     command = {"action": action, "feedback": " ".join(str(data.get("feedback") or "").splitlines())[:500]}
     if "choices" in data:
         if action != "continue" or not isinstance(data["choices"], dict):

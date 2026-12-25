@@ -110,7 +110,7 @@ function renderWebGate(r) {
       <button class="button" data-edit-test>编辑测试脚本</button></div>`:
     `<div class="gate-actions">
       <input id="gateFeedback" placeholder="审查意见（选填）" maxlength="500" aria-label="阶段审查意见">
-      <button class="button primary" data-stage-action="approve">${icon('check')}通过${g.stage==='online-eval'?'并结束':'并继续'}</button>
+      <button class="button primary" data-stage-action="approve" ${g.failed?"disabled":""}>${icon('check')}通过${g.stage==='online-eval'?'并结束':'并继续'}</button>
       <button class="button" data-stage-action="retry" ${g.can_retry?'':'disabled'}>${icon('refresh')}重试</button>
       <button class="button" data-stage-action="skip" title="保留已生成的产物，将本阶段标为跳过">跳过</button>
       <button class="button reject" data-stage-action="reject">驳回并停止</button>

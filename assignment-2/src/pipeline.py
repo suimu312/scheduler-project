@@ -249,7 +249,11 @@ def _s5(ctx: dict[str, Any]) -> dict[str, Any]:
 
 
 def _s6(ctx: dict[str, Any]) -> dict[str, Any]:
-    report = test_project(ctx["workspace"], ctx["output_dir"])
+    if ctx.get("exec_mode") == "live" and (ctx["workspace"]/"index.html").is_file():
+        from auto_web import run
+        report = run(ctx, test_project)
+    else:
+        report = test_project(ctx["workspace"], ctx["output_dir"])
     ctx["test_report"] = report
     return {
         "status": "done" if report.get("passed") else "failed",
@@ -525,7 +529,19 @@ def _s11(ctx: dict[str, Any]) -> dict[str, Any]:
     # 3+4. 评测包跑采样 case，收 bad case
     cases = to_eval_cases(sample)
     pack = default_pack(mode="live" if mode == "live" else "offline")
-    results = pack.run(cases, client=ctx.get("judge_client")) if cases else []
+    if mode == "live" and cases:
+        from concurrent.futures import ThreadPoolExecutor
+
+        def evaluate_one(case):
+            return pack.run([case], client=ctx.get("judge_client"))
+
+        results = []
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            for index, batch in enumerate(pool.map(evaluate_one, cases), 1):
+                results.extend(batch)
+                emit("评测进度", f"{index}/{len(cases)} 条轨迹已评测")
+    else:
+        results = pack.run(cases, client=ctx.get("judge_client")) if cases else []
     summary = EvalPack.summary(results)
     emit("跑评估器", f"{summary['total']} 次评估，bad {summary['bad']} 条，"
                     f"方式分布 {summary['by_kind']}")
@@ -543,6 +559,16 @@ def _s11(ctx: dict[str, Any]) -> dict[str, Any]:
     #    offline 演示里把「当前结果」当作修复后结果——若仍有 bad 就是未修复，禁止上线。
     regression_file = out / "regression" / "cases.jsonl"
     gate = check_regression(regression_file, pack, results)
+    if mode == "live" and (out/"browser-report.json").exists():
+        issues = []
+        if ctx.get("acceptance_matrix", {}).get("verdict") != "ready":
+            issues.append("验收矩阵未通过")
+        if not cases or not any(str(r.get("mode","")).startswith("live:") and r.get("passed") is not None for r in results):
+            issues.append("没有有效在线判定")
+        if any(str(r.get("mode","")).startswith("offline") for r in results):
+            issues.append("在线评估器降级")
+        if issues:
+            gate.update(passed=False,summary="；".join(issues))
     emit("回归门禁", gate["summary"])
 
     report = {
@@ -570,8 +596,7 @@ def _s11(ctx: dict[str, Any]) -> dict[str, Any]:
     ctx["online_eval"] = report
     ctx["evidence"] = export_evidence(out)
     return {
-        # 线上评测是诊断 + 门禁建议层，不阻断机械流程；verdict 供作业 3 展示
-        "status": "done",
+        "status": "failed" if (out/"browser-report.json").exists() and report["verdict"]!="ready" else "done",
         "summary": report["summary"],
         "artifacts": ["trace-sample.json", "online-eval-report.json", "online-eval-report.md",
                       "attribution-report.json", "attribution-report.md", "regression/cases.jsonl"],

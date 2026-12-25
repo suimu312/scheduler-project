@@ -513,6 +513,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="FlowPilot · 作业一与作业二统一网站")
     parser.add_argument("--port", type=int, default=os.getenv("FLOWPILOT_PORT", "8880"))
     parser.add_argument("--open", action="store_true")
+    parser.add_argument("--project-env", action="store_true", help="仅本次使用项目 .env，保留默认模型设置")
     parser.add_argument("--worker", choices=APPS, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.worker:
@@ -539,7 +540,13 @@ def main() -> int:
                 continue
         if server is None:
             raise RuntimeError("No available local port; try --port 9000")
-        settings = model_settings()
+        if args.project_env:
+            for key in tuple(os.environ):
+                if key.startswith(("LLM_", "ARK_", "OPENAI_")) or key == "FLOWPILOT_PROVIDER":
+                    os.environ.pop(key, None)
+            settings = {"provider": "ark"}
+        else:
+            settings = model_settings()
         server.codex = None
         if settings.get("provider") == "codex":
             from codex_bridge import CodexBridge

@@ -74,7 +74,7 @@ function reviewCard(r) {
     ${r.historical?'<p>本次归档仅供核对。点击「开始运行」可在新一轮测试后提交审查意见。</p>':''}
     ${active?`<label class="review-input">驳回或重试意见（选填）<textarea id="reviewFeedback" maxlength="500" rows="2" placeholder="填写需要修正或重新核对的内容"></textarea></label>`:''}
     ${pendingReview(r)?`<div class="review-buttons">${Object.entries(reviewActions).filter(([action])=>supported.includes(action)).map(([action,label])=>
-       `<button type="button" class="button ${action==='approve'?'primary':''}" data-decision="${action}" ${!active || (action==='retry'&&retryLimit)?'disabled':''}>${icon({approve:'check',reject:'x',retry:'refresh',skip:'chevron'}[action])}${label}</button>`).join('')}
+       `<button type="button" class="button ${action==='approve'?'primary':''}" data-decision="${action}" ${!active || (action==='approve' && (failed || r.gate?.failed)) || (action==='retry'&&retryLimit)?'disabled':''}>${icon({approve:'check',reject:'x',retry:'refresh',skip:'chevron'}[action])}${label}</button>`).join('')}
        ${active&&r.web_pipeline?'<button class="button" data-edit-test>编辑测试脚本</button>':''}
        ${retryLimit?'<small>已原样重试，可修改脚本后再测。</small>':''}</div>`:''}`;
   return `<section class="audit-card review-card" id="reviewCard" aria-labelledby="reviewHeading">

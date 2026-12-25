@@ -811,10 +811,8 @@ def _build_prompt(filename: str, env: TaskEnvelope, workspace: Optional[Path] = 
             "HTML 含真实 body 内容与业务文案；CSS 有实际规则；脚本用 addEventListener"
             "（或 onclick/onchange/onsubmit）实现交互，并用 localStorage/sessionStorage/indexedDB/fetch 处理数据。"
             "三个文件的文案、实体、状态和初始数据都按本轮规格实现。\n"
-            "5. 交付完整性硬约束（违反即验收失败）：页面和脚本中禁止出现「待生成」「待补充」「暂未实现」"
-            "「规划框架」「未获取实时预报」等占位或半成品说明；项目背景里每条 R 编号需求"
-            "（如 R1~R7）与每条验收标准都必须有真实可查看的内容，并在用户提交表单时由 app.js "
-            "依据实际输入动态更新全部板块；信息性质必须清楚区分一般参考、估算与已核实，不编造已核实事实。\n"
+            "按本轮每条需求与验收标准实现真实交互和数据更新，不允许占位文案。"
+
         )
     elif name == "todo.py":
         specifics = (
@@ -832,11 +830,7 @@ def _build_prompt(filename: str, env: TaskEnvelope, workspace: Optional[Path] = 
                 "4. 这是网页产物验收测试，用标准库 unittest 写，方法名必须以 test_ 开头，"
                 "只断言通用网页质量：index.html 存在且是合法 HTML、引用的本地资源真实存在、"
                 "styles.css 与 app.js 非空且含真实交互/样式内容、页面含规格要求的业务文案。\n"
-                "5. 覆盖度硬要求：项目背景里的每条 R 编号需求（如 R1~R7）与每条验收标准都要有"
-                "对应的测试方法，方法名带该编号（例如 test_r1_destination_list、test_r3_timing、"
-                "test_r7_handbook_integration），并额外写一个 test_info_provenance 检查"
-                "「一般参考/估算/已核实/不编造」等真实性边界文案；只覆盖任务信封里的一条需求会导致"
-                "验收矩阵大面积 unverifiable、判定 hold。\n"
+                "5. 每条需求与验收条款都要有对应的业务测试，方法名带需求编号。"
                 "6. 不要断言任何具体 CSS 变量名、颜色值、类名、图标库或主题标记——"
                 "视觉样式由上游设计规格决定，不是 B 侧固定模板。\n"
             )
@@ -858,6 +852,18 @@ def _build_prompt(filename: str, env: TaskEnvelope, workspace: Optional[Path] = 
     else:
         specifics = _doc_guidance(env.role, filename)
 
+    if is_web:
+        from auto_web import guidance
+        specifics += "\n" + guidance(acceptance.load_spec(workspace))
+        if name.startswith("test_") and name.endswith(".py"):
+            specifics = ("用标准库 unittest 以 Path(__file__).parent 检查本轮真实网页。"
+                         "覆盖资源、交互、持久化，按每条需求和验收条款生成有具体断言的独立测试。"
+                         "不要断言任何具体 CSS 变量名、颜色或模板类名。不访问网络，不修改文件。")
+            for asset in ("index.html","app.js"):
+                if (workspace/asset).is_file():
+                    peer_note += "\n"+asset+"\n"+(workspace/asset).read_text(encoding="utf8")[:20000]
+        elif name=="app.js" and "实际生成的 HTML" not in peer_note and (workspace/"index.html").exists():
+            peer_note += (workspace/"index.html").read_text(encoding="utf8")
     return (
         f"你是代码生成智能体。请为一个多智能体项目生成单个文件：{filename}。\n"
         f"{_spec_context(workspace)}\n"

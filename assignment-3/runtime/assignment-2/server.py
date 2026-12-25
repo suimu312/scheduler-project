@@ -81,8 +81,19 @@ class PreviewHandler(BaseHTTPRequestHandler):
         body = path.read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", mimetypes.guess_type(path.name)[0] + "; charset=utf-8")
+        # Only the verified travel build can request the public data endpoints.
+        extra = ""
+        if path.name == "index.html" and folder.name == "deliverables":
+            browser = visual_reports.read(folder.parent / "browser-report.json")
+            if (browser.get("travel") and browser.get("passed") and web_passed(folder.parent)
+                    and all(visual_reports.regular(folder/n) and
+                            hashlib.sha256((folder/n).read_bytes()).hexdigest() == browser.get("hashes",{}).get(n)
+                            for n in ("app.js","index.html","styles.css"))):
+                extra = (" https://thumb.wikimedia.org/wikipedia/commons/thumb/;"
+                         " connect-src https://api.open-meteo.com/v1/forecast")
         self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; "
-                         "style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'")
+                         "style-src 'self' 'unsafe-inline'; img-src 'self' data:" + extra +
+                         "; base-uri 'none'; form-action 'none'")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -107,6 +118,10 @@ def preview_url(folder: Path) -> str:
 def web_passed(folder: Path) -> bool:
     integration = engine._read_json(folder / "integration-report.json")
     test = engine._read_json(folder / "test-report.json")
+    if (folder/"browser-report.json").exists():
+        if any(engine._read_json(folder/name).get("verdict") != "ready"
+               for name in ("acceptance-matrix.json", "online-eval-report.json")):
+            return False
     return (integration.get("passed") is True and not integration.get("interface_failures")
             and test.get("passed") is True
             and not any(c.get("passed") is False for c in test.get("review", {}).get("checklist", []))
@@ -438,6 +453,17 @@ class Handler(engine.Handler):
         url = urlparse(self.path)
         if url.path == "/api/artifact-copy":
             return self._artifact_copy(url)
+        archived = re.fullmatch(r"/api/run/(web-[a-f0-9]{12})", url.path)
+        if archived and archived[1] not in engine.RUNS:
+            folder = ASSIGNMENT / "outputs" / "workbench" / archived[1]
+            if (folder.resolve() == folder and visual_reports.regular(folder/"pipeline-report.json")
+                    and web_passed(folder)):
+                data = visual_reports.archive(ASSIGNMENT,folder)
+                data.update(preview_url=preview_url(folder),historical=True,readOnly=True,
+                            title=data["spec_data"].get("title",folder.name),logs=[],gate=None,
+                            events=visual_reports.lines(folder/"events.jsonl"))
+                self._json(data)
+                return
         scripts = re.fullmatch(r"/api/run/(web-[a-f0-9]{12})/test-scripts", url.path)
         if scripts:
             run = engine.RUNS.get(scripts[1])
@@ -594,7 +620,7 @@ class Handler(engine.Handler):
             if url.path == "/api/run" and mode == "auto":
                 mode = "offline"
             control = data.get("review_mode", "test")
-            if mode not in ("offline", "live") or control not in ("test", "step"):
+            if mode not in ("offline", "live") or control not in ("test", "step", "auto"):
                 self._json({"error": "运行模式或审查方式不正确"}, 400)
                 return
             base = (WEB_REFERENCE if data.get("reference") else WEB_DEMO) / "input-spec.json"
