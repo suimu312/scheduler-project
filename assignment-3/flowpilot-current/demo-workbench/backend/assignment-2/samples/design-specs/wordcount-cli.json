@@ -1,0 +1,16 @@
+{
+  "spec_id": "A2-EXT-WORDCOUNT",
+  "title": "命令行文本统计工具",
+  "goal": "统计文本文件的行数、词数与字符数，支持命令行调用并输出 JSON",
+  "requirements": [
+    "REQ-1 实现核心模块 wordcount.py，提供 count_text / count_file 两个函数并支持命令行入口",
+    "REQ-2 编写自动化测试 test_wordcount.py，覆盖空文本、单行文本、多行文本三种情况",
+    "REQ-3 编写使用说明 README.md，说明命令用法与测试命令"
+  ],
+  "tasks": [],
+  "acceptance": [
+    "python wordcount.py sample.txt --json 输出包含 lines / words / chars 三个字段的 JSON",
+    "python -m unittest discover -p \"test_*.py\" 全部通过",
+    "复制项目到干净目录后仍能运行"
+  ]
+}

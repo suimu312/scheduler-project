@@ -1,0 +1,67 @@
+{
+  "schema_version": "1.0",
+  "spec_id": "TEMPLATE-WEB-TODO",
+  "title": "网页版待办清单（模板示例）",
+  "version": "v1",
+  "goal": "做一个打开即可使用的待办清单静态网页，支持新增、完成、删除，并用浏览器本地存储持久化。",
+  "scope": {
+    "in": ["新增待办", "完成待办", "删除待办", "localStorage 持久化"],
+    "out": ["不做后端", "不做多用户", "不做登录"]
+  },
+  "requirements": [
+    {
+      "id": "REQ-1",
+      "text": "实现 index.html：包含添加表单、任务列表容器与计数区，并正确引用 styles.css 和 app.js。",
+      "priority": "must",
+      "acceptance": [
+        "在浏览器打开 index.html，能看到添加输入框和任务列表",
+        "页面能正常加载 styles.css 与 app.js，没有 404"
+      ]
+    },
+    {
+      "id": "REQ-2",
+      "text": "实现 app.js：新增、完成、删除待办，并写入 localStorage；刷新页面后数据仍在。",
+      "priority": "must",
+      "acceptance": [
+        "添加一条待办后列表出现该条目，刷新页面后仍存在",
+        "点击删除后该条目消失，刷新页面后不再出现"
+      ]
+    }
+  ],
+  "execution_plan": [
+    {
+      "task_id": "A1",
+      "role": "coder",
+      "phase": "实现",
+      "description": "实现 index.html 页面结构并引用样式与脚本",
+      "inputs": {"spec_id": "TEMPLATE-WEB-TODO", "spec_ref": "REQ-1"},
+      "outputs": ["index.html"],
+      "depends_on": [],
+      "subtasks": ["搭建添加表单", "搭建任务列表与计数区", "引用 styles.css / app.js"],
+      "acceptance": ["页面有 form 和列表容器", "资源引用正确"],
+      "spec_ref": "REQ-1",
+      "estimate": 3
+    },
+    {
+      "task_id": "A2",
+      "role": "coder",
+      "phase": "实现",
+      "description": "实现 app.js 的新增、完成、删除与 localStorage 持久化逻辑",
+      "inputs": {"spec_id": "TEMPLATE-WEB-TODO", "spec_ref": "REQ-2"},
+      "outputs": ["app.js"],
+      "depends_on": ["A1"],
+      "subtasks": ["实现新增", "实现完成/删除", "读写 localStorage"],
+      "acceptance": ["四项操作可用", "刷新后数据保留"],
+      "spec_ref": "REQ-2",
+      "estimate": 5
+    }
+  ],
+  "acceptance": [
+    "浏览器打开 index.html 后可以添加一条待办，刷新页面仍然存在",
+    "完成任务和删除任务都生效，刷新后状态保持"
+  ],
+  "constraints": [
+    "零依赖静态网页，不需要安装依赖或启动后端",
+    "不支持多用户与网络同步"
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "provider": "ark",
+  "model": "YOUR_MODEL_ID",
+  "timeout_s": 900
+}

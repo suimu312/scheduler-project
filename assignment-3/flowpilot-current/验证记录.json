@@ -1,0 +1,38 @@
+{
+  "release": "2026-12-25",
+  "taskPolicyTests": 7,
+  "executionTests": 57,
+  "gatewayTests": 30,
+  "startupChecks": {
+    "apiChecks": [
+      "/api/health",
+      "/assignment-1/api/status",
+      "/assignment-2/api/demo/bootstrap",
+      "/assignment-2/api/runs",
+      "/assignment-2/api/assignment-1/specs",
+      "/api/model/settings"
+    ],
+    "browserErrors": [],
+    "failedResources": [],
+    "onlineModelCalled": false,
+    "note": "Clean source copy startup and page smoke check; no full online generation"
+  },
+  "packagingDifferences": [
+    "FlowPilot-统一网站/model-config.json",
+    "FlowPilot-统一网站/model_selection.py",
+    "FlowPilot-统一网站/tools/verify-a1-progress.cjs",
+    "FlowPilot-统一网站/tools/verify-online.cjs",
+    "FlowPilot-统一网站/tools/verify-workbench-style.cjs"
+  ],
+  "credentialScan": "no local API credential copied",
+  "folderNames": "no directory containing codex in release",
+  "limitations": [
+    "No complete new online generation was run for publication.",
+    "Other-tool edits were not assumed; running workspace source is the baseline."
+  ],
+  "assignment2FullSuite": 242,
+  "assignment2FullSuiteResult": "passed on full rerun",
+  "testNotes": [
+    "First full run hit one Windows temporary-file replace PermissionError. Isolated pipeline tests (9) and the full suite rerun (242) passed."
+  ]
+}

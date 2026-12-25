@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<!-- Adapted from scheduler-project, assignment-2 @ 7d74dae, outputs/eval-demo/评测看板.html.
+     Only the four labeled demo scenarios use the original simulation. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三层评测体系 · 可视化看板</title>
+<style>
+  :root{
+    --bg1:#eef0ff; --bg2:#f7f2ff; --bg3:#eaf6ff;
+    --ink:#22243b; --ink-soft:#5b5e7e; --ink-faint:#8b8eaa;
+    --v1:#7c6cf0; --v2:#5b8def; --v3:#37c6c9; --v4:#f0829a;
+    --ok:#2fa98c; --warn:#e08b32; --bad:#e2566b;
+    --glass:rgba(255,255,255,.55); --glass-2:rgba(255,255,255,.38);
+    --stroke:rgba(255,255,255,.72); --shadow:0 12px 40px rgba(84,88,150,.14);
+    --shadow-sm:0 4px 16px rgba(84,88,150,.10);
+    --blur:18px; --r:20px; --r-sm:14px;
+    --serif:"Songti SC","STSong",Georgia,serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    color:var(--ink); min-height:100vh; padding:34px 22px 64px;
+    background:
+      radial-gradient(760px 620px at 8% -6%, rgba(124,108,240,.26), transparent 60%),
+      radial-gradient(720px 620px at 96% 4%, rgba(55,198,201,.22), transparent 60%),
+      radial-gradient(680px 640px at 78% 88%, rgba(240,130,154,.20), transparent 62%),
+      linear-gradient(135deg,var(--bg1),var(--bg2) 52%,var(--bg3));
+    background-attachment:fixed;
+  }
+  .wrap{max-width:1160px;margin:0 auto}
+  .blob{position:fixed;border-radius:50%;filter:blur(70px);opacity:.5;pointer-events:none;z-index:0}
+  .blob.a{width:420px;height:420px;left:-120px;top:80px;background:#8f7bff}
+  .blob.b{width:380px;height:380px;right:-100px;top:280px;background:#57c8d6}
+  .blob.c{width:340px;height:340px;left:42%;bottom:-140px;background:#f39ab0;opacity:.35}
+  .wrap{position:relative;z-index:1}
+
+  .top{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;margin-bottom:22px}
+  .eyebrow{font-size:12px;letter-spacing:.18em;color:var(--v1);font-weight:700;text-transform:uppercase}
+  h1{font-family:var(--serif);font-size:30px;margin:8px 0 6px;font-weight:600;letter-spacing:.02em}
+  .sub{color:var(--ink-soft);font-size:14px;margin:0;max-width:640px;line-height:1.7}
+  .scenarios{display:flex;gap:8px;flex-wrap:wrap;background:var(--glass-2);border:1px solid var(--stroke);
+    padding:6px;border-radius:999px;backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));box-shadow:var(--shadow-sm)}
+  .scenarios button{
+    border:0;background:transparent;color:var(--ink-soft);padding:9px 16px;border-radius:999px;
+    font-size:13px;cursor:pointer;transition:.2s;font-weight:600;white-space:nowrap;
+  }
+  .scenario s{text-decoration:none}
+  .scenarios button:hover{color:var(--v1)}
+  .scenarios button.on{background:linear-gradient(135deg,var(--v1),var(--v2));color:#fff;box-shadow:0 4px 14px rgba(124,108,240,.34)}
+  .source-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+  .source-bar>[data-s=project]{border:1px solid var(--stroke);background:var(--glass-2);color:var(--v1);
+    padding:10px 16px;border-radius:999px;font-size:13px;font-weight:700;cursor:default;white-space:nowrap;
+    backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));box-shadow:var(--shadow-sm)}
+  .demoToggle{position:relative}
+  .demoToggle>summary{list-style:none;cursor:pointer;background:var(--glass-2);border:1px solid var(--stroke);
+    padding:10px 16px;border-radius:999px;font-size:13px;font-weight:600;color:var(--ink-soft);
+    backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));box-shadow:var(--shadow-sm);white-space:nowrap}
+  .demoToggle>summary::-webkit-details-marker{display:none}
+  .demoToggle>summary:hover,.demoToggle[open]>summary{color:var(--v1)}
+  .demoToggle[open] .scenarios{position:absolute;right:0;top:calc(100% + 8px);z-index:20;box-shadow:var(--shadow)}
+  .demoToggle .scenarios button{padding:8px 13px;font-size:12.5px}
+  .scenario-note{font-size:12.5px;color:var(--ink-faint);margin-top:10px;max-width:760px;line-height:1.6}
+  .scenario-note .backProject{border:0;background:transparent;color:var(--v1);font-weight:700;cursor:pointer;
+    text-decoration:underline;padding:0 4px;font-size:12.5px}
+
+  .glass{background:var(--glass);border:1px solid var(--stroke);
+    -webkit-backdrop-filter:blur(var(--blur));backdrop-filter:blur(var(--blur));
+    border-radius:var(--r);box-shadow:var(--shadow)}
+  .hero{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;margin-top:20px}
+  .north{position:relative;overflow:hidden;padding:26px 28px}
+  .north::after{content:"";position:absolute;right:-40px;top:-50px;width:220px;height:220px;border-radius:50%;
+    background:radial-gradient(circle,rgba(124,108,240,.28),transparent 70%);pointer-events:none}
+  .eyebrow{font-size:11px;letter-spacing:.16em;color:var(--ink-faint);text-transform:uppercase;font-weight:700}
+  .north-score{display:flex;align-items:baseline;gap:14px;margin:14px 0 6px}
+  .north-score b{font-family:var(--serif);font-size:76px;line-height:1;font-weight:600;
+    background:linear-gradient(135deg,var(--v1),var(--v2) 60%,var(--v3));
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .north-score .den{font-size:18px;color:var(--ink-faint)}
+  .grade{padding:6px 15px;border-radius:999px;font-size:12.5px;font-weight:700;letter-spacing:.04em}
+  .g-excellent{background:rgba(47,169,140,.14);color:var(--ok);border:1px solid rgba(47,169,140,.28)}
+  .g-pass{background:rgba(91,141,239,.14);color:var(--v2);border:1px solid rgba(91,141,239,.28)}
+  .g-risk{background:rgba(224,139,50,.14);color:var(--warn);border:1px solid rgba(224,139,50,.28)}
+  .g-blocked{background:rgba(226,86,107,.14);color:var(--bad);border:1px solid rgba(226,86,107,.3)}
+  .gate{display:inline-flex;align-items:center;gap:7px;margin-top:12px;font-size:13px;color:var(--ink-soft)}
+  .gate .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px rgba(47,169,140,.14)}
+  .gate.off .dot{background:var(--bad);box-shadow:0 0 0 4px rgba(226,86,107,.14)}
+  .north-note{margin-top:14px;font-size:13px;color:var(--ink-soft);line-height:1.7}
+
+  .panel{background:var(--glass);backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));
+    border:1px solid var(--stroke);border-radius:var(--r);box-shadow:var(--shadow);padding:22px 24px}
+  .kicker{font-size:11px;letter-spacing:.18em;color:var(--v1);font-weight:800;text-transform:uppercase}
+  .panel h2{font-family:var(--serif);font-weight:500;font-size:19px;margin:6px 0 4px}
+  .panel .sub{font-size:12.5px;color:var(--ink-faint);margin-bottom:16px}
+
+  .scenario-bar{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:22px;align-items:center}
+  .scenario-bar .lab{font-size:12px;color:var(--ink-soft);margin-right:2px}
+  .scn{border:1px solid var(--stroke);background:var(--glass-2);color:var(--ink-soft);
+    padding:8px 15px;border-radius:999px;font-size:12.5px;cursor:pointer;transition:.18s;font-weight:600}
+  .scn:hover{transform:translateY(-2px)}
+  .scn.on{background:linear-gradient(135deg,var(--v1),var(--v2));color:#fff;border-color:transparent;
+    box-shadow:0 6px 18px rgba(124,108,240,.32)}
+  .legend{margin-left:auto;font-size:11.5px;color:var(--ink-faint)}
+
+  .layers{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:4px 0 22px}
+  .layer{position:relative;overflow:hidden}
+  .layer::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:linear-gradient(180deg,var(--v1),var(--v3))}
+  .layer.business::before{background:linear-gradient(180deg,var(--v2),var(--v3))}
+  .layer.experience::before{background:linear-gradient(180deg,var(--v4),var(--v1))}
+  .layer-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+  .layer-name{font-size:14px;font-weight:700}
+  .layer-q{font-size:11.5px;color:var(--ink-faint)}
+  .layer-score{font-family:var(--serif);font-size:34px;font-weight:600;line-height:1.1;margin:8px 0 2px;
+    background:linear-gradient(135deg,var(--v1),var(--v2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .layer.business .layer-score{background:linear-gradient(135deg,var(--v2),var(--v3));-webkit-background-clip:text;background-clip:text}
+  .layer.experience .layer-score{background:linear-gradient(135deg,var(--v4),var(--v1));-webkit-background-clip:text;background-clip:text}
+  .layer-weight{display:inline-block;font-size:10.5px;color:var(--ink-faint);background:rgba(124,108,240,.09);
+    padding:2px 9px;border-radius:999px;margin-bottom:12px}
+  .bar{height:7px;border-radius:99px;background:rgba(124,108,240,.10);overflow:hidden}
+  .bar > i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--v1),var(--v3));transition:width .5s cubic-bezier(.4,0,.2,1)}
+  .metrics{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+  .metric{display:flex;align-items:center;gap:8px;font-size:11.8px}
+  .metric .mname{flex:1;color:var(--ink-soft)}
+  .metric .mval{font-variant-numeric:tabular-nums;font-weight:700;color:var(--ink);min-width:38px;text-align:right}
+  .metric.na .mval{color:var(--ink-faint);font-weight:500}
+  .metric .mini{width:34px;height:4px;border-radius:9px;background:rgba(124,108,240,.10);overflow:hidden}
+  .metric .mini > i{display:block;height:100%;background:var(--v3)}
+  .metric.na .mini{background:rgba(139,142,170,.12)}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .tree ul{list-style:none;margin:0;padding:0}
+  .tree li{position:relative;padding-left:18px;margin:0}
+  .tree li::before{content:"";position:absolute;left:2px;top:12px;width:7px;height:7px;border-radius:50%;
+    background:var(--v1);box-shadow:0 0 0 3px rgba(124,108,240,.15)}
+  .tree .lvl2{margin:8px 0 6px;font-weight:700;font-size:13px;display:flex;justify-content:space-between}
+  .tree .lvl2 span{color:var(--v1);font-variant-numeric:tabular-nums}
+  .tree .lvl3{font-size:11.5px;color:var(--ink-soft);padding:3px 0 3px 10px;display:flex;justify-content:space-between;
+    border-left:1px dashed rgba(124,108,240,.28);margin-left:5px}
+  .tree .lvl3 em{font-style:normal;color:var(--ink-faint);font-variant-numeric:tabular-nums}
+
+  .severe-list{display:flex;flex-direction:column;gap:9px;margin-top:4px}
+  .sev{display:flex;gap:10px;align-items:flex-start;padding:11px 13px;border-radius:var(--r-sm);
+    background:rgba(226,86,107,.08);border:1px solid rgba(226,86,107,.2)}
+  .sev .tag{font-size:10px;font-weight:800;color:var(--bad);background:rgba(226,86,107,.14);
+    padding:3px 8px;border-radius:6px;white-space:nowrap;letter-spacing:.03em}
+  .sev .desc{font-size:12px;color:var(--ink-soft);line-height:1.5}
+  .sev-empty{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--ok);
+    background:rgba(47,169,140,.08);border:1px solid rgba(47,169,140,.2);padding:12px 14px;border-radius:var(--r-sm)}
+  .veto{margin-top:13px;padding:11px 13px;border-radius:var(--r-sm);font-size:12px;line-height:1.6}
+  .veto.on{background:rgba(226,86,107,.1);color:#a83247;border:1px solid rgba(226,86,107,.26)}
+  .veto.off{background:rgba(47,169,140,.08);color:#1f7a63;border:1px solid rgba(47,169,140,.22)}
+
+  .phases{display:flex;gap:0;margin:6px 0 14px;flex-wrap:wrap}
+  .phase{flex:1;min-width:180px;position:relative;padding:14px 14px 14px 16px;border-radius:var(--r-sm);
+    background:var(--glass-2);border:1px solid var(--stroke);margin-right:10px}
+  .phase:last-child{margin-right:0}
+  .phase.active{background:linear-gradient(150deg,rgba(124,108,240,.16),rgba(91,141,239,.1));
+    border-color:rgba(124,108,240,.34);box-shadow:inset 0 0 0 1px rgba(124,108,240,.12)}
+  .phase .pn{font-size:10.5px;color:var(--ink-faint);font-weight:700;letter-spacing:.1em}
+  .phase .pt{font-size:13px;font-weight:700;margin:5px 0 3px}
+  .phase .pf{font-size:11px;color:var(--ink-faint)}
+  .phase .pw{font-size:10px;color:var(--v1);margin-top:7px}
+  .arrow{align-self:center;color:var(--ink-faint);font-size:18px;margin:0 2px}
+  .conds{display:flex;flex-direction:column;gap:9px}
+  .cond{display:flex;align-items:center;gap:10px;font-size:12.5px}
+  .cond .chk{width:19px;height:19px;border-radius:6px;display:grid;place-items:center;font-size:12px;font-weight:800;flex:none}
+  .cond.ok .chk{background:rgba(47,169,140,.16);color:var(--ok)}
+  .cond.no .chk{background:rgba(226,86,107,.14);color:var(--bad)}
+  .cond .cl{flex:1;color:var(--ink-soft)}
+  .cond .cv{font-variant-numeric:tabular-nums;color:var(--ink);font-weight:700;font-size:12px}
+  .streak{margin-top:14px;padding-top:14px;border-top:1px solid rgba(124,108,240,.12);
+    display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  .streak .dots{display:flex;gap:6px}
+  .streak .dots i{width:22px;height:7px;border-radius:99px;background:rgba(124,108,240,.14)}
+  .streak .dots i.fill{background:linear-gradient(90deg,var(--v1),var(--v3))}
+  .streak .stxt{font-size:12px;color:var(--ink-soft)}
+  .trigger{margin-top:12px;font-size:11px;color:var(--ink-faint);background:var(--glass-2);
+    border:1px solid var(--stroke);padding:9px 12px;border-radius:10px;line-height:1.6}
+  .trigger b{color:var(--v1)}
+
+  /* 评测后处置 */
+  .rem-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 14px}
+  .rem-verdict{padding:7px 15px;border-radius:99px;font-size:12px;font-weight:700;color:#fff;
+    background:linear-gradient(120deg,var(--v1),var(--v2))}
+  .rem-verdict.bad{background:linear-gradient(120deg,#e2566b,#f0829a)}
+  .rem-verdict.ok{background:linear-gradient(120deg,#2fa98c,#37c6c9)}
+  .rem-triage{font-size:12px;color:var(--ink-soft)}
+  .rem-triage b{color:var(--v1)}
+  .ladder{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;margin:4px 0 14px}
+  .lad-step{flex:1;min-width:132px;border:1px solid var(--stroke);border-radius:var(--r-sm);
+    background:var(--glass-2);padding:10px 12px;position:relative;transition:.2s}
+  .lad-step.on{background:linear-gradient(135deg,rgba(124,108,240,.16),rgba(55,198,201,.12));
+    border-color:rgba(124,108,240,.45);box-shadow:var(--shadow-sm)}
+  .lad-step.past{opacity:.5}
+  .lad-step .lad-n{font-size:10px;color:var(--ink-faint);letter-spacing:.1em}
+  .lad-step .lad-t{font-size:13px;font-weight:700;margin:3px 0;color:var(--ink)}
+  .lad-step.on .lad-t{color:var(--v1)}
+  .lad-step .lad-d{font-size:10px;color:var(--ink-faint);line-height:1.5}
+  .lad-step .lad-b{font-size:10px;color:var(--v2);margin-top:5px}
+  .lad-arrow{align-self:center;color:var(--ink-faint);font-size:15px}
+  .rem-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .rem-box{border:1px solid var(--stroke);border-radius:var(--r-sm);background:var(--glass-2);padding:12px 14px}
+  .rem-box h4{font-size:12px;margin:0 0 8px;color:var(--v1);letter-spacing:.02em}
+  .route-row{display:flex;justify-content:space-between;gap:8px;font-size:11px;padding:4px 0;
+    border-bottom:1px dashed rgba(124,108,240,.12)}
+  .route-row:last-child{border-bottom:none}
+  .route-row code{font-size:10px;color:var(--ink)}
+  .route-row em{font-style:normal;font-size:10px;font-weight:700;padding:1px 8px;border-radius:99px;color:#fff}
+  .tag-rerun{background:var(--v2)}.tag-regenerate{background:var(--v1)}
+  .tag-human_review{background:var(--v4)}.tag-block{background:var(--bad)}.tag-accept{background:var(--ok)}
+  .rem-note{font-size:11px;color:var(--ink-soft);line-height:1.7}
+  .rem-note b{color:var(--v1)}
+  .impulse{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .impulse span{font-size:10px;padding:3px 9px;border-radius:99px;background:rgba(124,108,240,.1);color:var(--v1)}
+
+  .foot{text-align:center;font-size:11px;color:var(--ink-faint);margin-top:28px;line-height:1.8}
+  .foot code{background:rgba(124,108,240,.08);padding:2px 6px;border-radius:5px;color:var(--v1)}
+  /* 线上评测 7 步流程 */
+  .oe-flow{display:flex;gap:7px;align-items:stretch;flex-wrap:wrap;margin:6px 0 16px}
+  .oe-step{flex:1;min-width:118px;border:1px solid var(--stroke);border-radius:var(--r-sm);
+    background:var(--glass-2);padding:11px 10px;position:relative;transition:.2s}
+  .oe-step:hover{transform:translateY(-3px);box-shadow:var(--shadow-sm)}
+  .oe-step.hl{border-color:rgba(124,108,240,.5);background:rgba(124,108,240,.10)}
+  .oe-step .n{font-size:10px;font-weight:800;color:var(--v1);letter-spacing:.06em}
+  .oe-step .t{font-size:12px;font-weight:700;margin:4px 0 3px;color:var(--ink)}
+  .oe-step .d{font-size:10px;color:var(--ink-soft);line-height:1.5}
+  .oe-chevron{align-self:center;color:var(--v1);font-size:16px;opacity:.5}
+  .oe-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:12px}
+  .oe-box{border:1px solid var(--stroke);border-radius:var(--r-sm);background:var(--glass-2);padding:13px 15px}
+  .oe-box h4{font-size:12px;margin:0 0 10px;color:var(--v1);letter-spacing:.02em}
+  .oe-eval-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;padding:6px 0;border-bottom:1px solid rgba(140,144,180,.12)}
+  .oe-eval-row:last-child{border-bottom:none}
+  .oe-eval-row .kind{font-size:10px;font-weight:700;padding:2px 8px;border-radius:99px;color:#fff;white-space:nowrap}
+  .k-rule{background:linear-gradient(120deg,#5b8def,#37c6c9)}
+  .k-judge{background:linear-gradient(120deg,#7c6cf0,#9d8cff)}
+  .k-small{background:linear-gradient(120deg,#e0a03a,#f0829a)}
+  .oe-eval-row .meta{color:var(--ink-soft);font-size:10px;text-align:right}
+  .oe-attr{display:flex;flex-direction:column;gap:7px}
+  .oe-attr-row{font-size:11px}
+  .oe-attr-row .lbl{display:flex;justify-content:space-between;margin-bottom:3px}
+  .oe-attr-row .lbl b{color:var(--ink)}
+  .oe-gate{margin-top:12px;padding:10px 14px;border-radius:var(--r-sm);font-size:11px;line-height:1.6;
+    border:1px solid rgba(47,169,140,.35);background:rgba(47,169,140,.10);color:#1c7a63}
+  .oe-gate.hold{border-color:rgba(226,86,107,.4);background:rgba(226,86,107,.10);color:#b93b50}
+  .oe-gate b{font-weight:800}
+  @media(max-width:900px){
+    .hero,.grid2{grid-template-columns:1fr}.layers{grid-template-columns:1fr}
+    .phase{margin-right:0;margin-bottom:10px}.arrow{display:none}
+    .north-score b{font-size:60px}.oe-grid{grid-template-columns:1fr}
+    .oe-step{min-width:100%}.oe-chevron{display:none}
+  }
+</style>
+<link rel="stylesheet" href="quality-board.css">
+</head>
+<body>
+<div class="blob a"></div><div class="blob b"></div><div class="blob c"></div>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="eyebrow">Evaluation System · 立体多维评测</div>
+      <h1>三层评测体系 · 可视化看板</h1>
+      <p class="sub" id="source"></p>
+    </div>
+    <div class="source-bar">
+      <button data-s="project" hidden>当前项目 · 真实报告</button>
+      <details class="demoToggle" id="demoToggle">
+        <summary>评测演示场景（模拟数据，不影响项目报告）</summary>
+        <div class="scenarios" id="scn" aria-label="评测演示场景">
+          <button data-s="normal" >正常交付</button>
+          <button data-s="severe">注入严重错误</button>
+          <button data-s="rework">返工 / 人工干预</button>
+          <button data-s="offline">离线阶段</button>
+        </div>
+      </details>
+    </div>
+  </div>
+  <div class="scenario-note" id="scnNote"></div>
+
+  <div class="hero">
+    <div class="panel north">
+      <div class="eyebrow">North Star · 北极星指标</div>
+      <div class="layer-q" style="margin-top:6px">交付可信度 delivery_trust</div>
+      <div class="north-score"><b id="nsVal">—</b><span class="den">/ 1.00</span><span class="grade" id="nsGrade">—</span></div>
+      <div class="gate" id="gate"><span class="dot"></span><span id="gateTxt">闸门通过</span></div>
+      <div class="north-note" id="nsNote"></div>
+    </div>
+    <div class="panel">
+      <div class="kicker">Three Layers</div>
+      <h2>三层权重（随阶段变化）</h2>
+      <p class="sub"><span id="weightNote">各层权重由当前阶段决定。</span></p>
+      <div class="weights" id="weights"></div>
+    </div>
+  </div>
+
+  <div class="layers" id="layers"></div>
+
+  <section class="panel" id="projectExtra" hidden></section>
+  <div class="grid2">
+    <div class="panel">
+      <div class="kicker">Metric Tree</div>
+      <h2>北极星指标树</h2>
+      <p class="sub">北极星 → 二级（三层）→ 三级指标，可追溯到每个数字。</p>
+      <div class="tree" id="tree"></div>
+    </div>
+    <div class="panel">
+      <div class="kicker">Severe Errors · 一票否决</div>
+      <h2>严重错误（单独加权）</h2>
+      <p class="sub">高代价错误单独标记、单独扣分，绝不与普通小瑕疵平均分。</p>
+      <div class="severe-list" id="severe"></div>
+      <div class="veto" id="veto"></div>
+    </div>
+  </div>
+
+  <div class="panel demoOnly" style="margin-top:18px">
+    <div class="kicker">Dynamic Phases · 动态阶段</div>
+    <h2>阶段切换条件</h2>
+    <p class="sub">指标连续达标后，才能进入下一阶段。</p>
+    <div class="phases" id="phases"></div>
+    <div class="conds" id="conds"></div>
+    <div class="streak">
+      <div class="stxt" id="streakTxt"></div>
+      <div class="dots" id="streakDots"></div>
+    </div>
+    <div class="trigger" id="trigger"></div>
+  </div>
+
+  <div class="panel demoOnly" style="margin-top:18px">
+    <div class="kicker">After Evaluation · 评测后处置闭环</div>
+    <h2>分诊、处置与复评</h2>
+    <p class="sub">按错误类型选择处置方式，每轮复评都会记录变化。</p>
+    <div class="rem-head">
+      <span class="rem-verdict" id="remVerdict">—</span>
+      <span class="rem-triage" id="remTriage"></span>
+    </div>
+    <div class="ladder" id="ladder"></div>
+    <div class="rem-grid">
+      <div class="rem-box">
+        <h4>错误类型与处置方式</h4>
+        <div id="routeTable"></div>
+      </div>
+      <div class="rem-box">
+        <h4>本场景推演</h4>
+        <div class="rem-note" id="remNote"></div>
+        <div class="impulse" id="remImpulse"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel demoOnly" style="margin-top:20px">
+    <div class="sec-head"><span class="sec-n">05</span><div>
+      <h2>线上评测完整流程 <span style="font-size:12px;font-weight:400;color:var(--ink-faint)">Agent 评测系列 · 第一期</span></h2>
+      <p class="sub">Agent 评测夹在软件工程（CI/CD、单测、回归）与模型训练（benchmark、数据集）之间。三层评测解决「离线产物好不好」，这里补齐「线上评测怎么跑」的 7 步闭环——跟随上方场景切换实时联动。</p>
+    </div></div>
+    <div class="oe-flow" id="oeFlow"></div>
+    <div class="oe-grid">
+      <div class="oe-box">
+        <h4>评估器族：3 种评估方式组成评测包（EvalPack）</h4>
+        <div id="oeEvaluators"></div>
+      </div>
+      <div class="oe-box">
+        <h4>出错归因：bad case 定位到哪一环</h4>
+        <div class="oe-attr" id="oeAttr"></div>
+        <div class="oe-gate" id="oeGate"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot demoOnly">演示场景使用作业 2 评测看板内置的示例数据。切换场景不会改变项目报告。</div>
+</div>
+
+<script>
+/* 与 src/evaluation.py 同口径的确定性引擎（演示版） */
+const LAYERS = {
+  technical:  {name:"技术层 · 能不能", q:"产物本身干得怎么样", weights:{unit_test_pass_rate:.35,clean_env_verify:.25,content_validation:.25,interface_consistency:.15}},
+  business:   {name:"业务层 · 值不值", q:"对业务到底值不值", weights:{task_completion_rate:.35,artifact_completeness:.30,automation_rate:.20,rework_inverse:.15}},
+  experience: {name:"体验层 · 好不好用", q:"用户觉得好不好用", weights:{output_usability:.55,first_pass_rate:.45}},
+};
+const PHASES = {
+  "offline-template":  {label:"阶段一 · 离线模板链路", focus:"technical",  w:{technical:.60,business:.30,experience:.10},
+    conds:[{k:"layers.technical.score",op:">=",v:.90,label:"技术层得分 ≥ 0.90"},{k:"severe.count",op:"==",v:0,label:"严重错误数 = 0（闸门）"}], need:2, next:"model-connected",
+    trigger:"连续 2 次离线运行同时达标（数据驱动，非时间驱动）"},
+  "model-connected":   {label:"阶段二 · 接入真实模型", focus:"business", w:{technical:.35,business:.45,experience:.20},
+    conds:[{k:"layers.business.score",op:">=",v:.85,label:"业务层得分 ≥ 0.85"},{k:"derived.task_completion_rate",op:">=",v:1.0,label:"任务完成率 = 100%"},{k:"severe.count",op:"==",v:0,label:"严重错误数 = 0"}], need:2, next:"full-verification",
+    trigger:"连续 2 次 live 运行数据达标"},
+  "full-verification": {label:"阶段三 · 全流程复测", focus:"experience", w:{technical:.30,business:.35,experience:.35},
+    conds:[{k:"north.value",op:">=",v:.90,label:"北极星 ≥ 0.90"},{k:"severe.count",op:"==",v:0,label:"严重错误数 = 0"},{k:"derived.rework_rate",op:"<=",v:.10,label:"返工率 ≤ 10%"}], need:3, next:null,
+    trigger:"连续 3 次全流程运行稳定达标，进入常态化观测"},
+};
+const SCENARIOS = {
+  normal:{phase:"offline-template",streak:1,note:"离线流水线实跑的完整产物：单测 3/3、业务验收功能已完成、6/6 任务完成、零返工。三层全绿，闸门通过。"},
+  severe:{phase:"model-connected",streak:1,note:"注入高代价错误：业务验收失败（功能仅骨架）、干净环境复验失败、交付产物缺失。即使技术层其它项满分，严重错误一票否决。"},
+  rework:{phase:"model-connected",streak:1,note:"接模型阶段：任务全部完成、产物齐全、单测全绿——技术层满分。但出现 3 次重试 + 2 次人工干预：业务层自动化率/无返工率被拉低，体验层首轮通过率下降，北极星从 excellent 掉到 pass。这正是「只看技术指标会漏掉」的信号。"},
+  offline:{phase:"offline-template",streak:1,note:"仅看技术层的离线模板链路：接口一致性对本产物无检查项，标 N/A 不参与加权；体验层 NPS 对内部工具标 N/A 不伪造。"},
+};
+const METRIC_NAMES = {
+  unit_test_pass_rate:"单元测试通过率",clean_env_verify:"干净环境复验",content_validation:"生成内容校验",interface_consistency:"接口一致性",
+  task_completion_rate:"任务完成率",artifact_completeness:"产物齐全度",automation_rate:"自动化率",rework_inverse:"无返工率",
+  output_usability:"产出可用率",first_pass_rate:"首轮通过率",
+};
+/* 与 src/remediation.py 同口径的处置引擎（演示版） */
+const SEVERE_ROUTE = {
+  TEST_SUITE_FAILED:"rerun", UNIT_TEST_FAILED:"rerun", CLEAN_ENV_FAILED:"rerun", DELIVERY_FAILED:"rerun", RUN_INCOMPLETE:"rerun",
+  UNIT_TEST_CASE_FAILED:"regenerate", INTERFACE_MISMATCH:"regenerate", MODULE_TEST_MISMATCH:"regenerate",
+  FUNCTIONAL_INCOMPLETE:"regenerate", BUSINESS_INCOMPLETE:"regenerate", ARTIFACT_MISSING:"regenerate",
+  CORE_FILE_MISSING:"regenerate", INTEGRATION_FAILED:"regenerate", REVIEW_NO_GO:"human_review",
+};
+const ACTION_W = {rerun:1,regenerate:2,human_review:3,block:4};
+const LADDER = [
+  {k:"rerun",t:"原样重跑",d:"执行/环境/交付类偶发失败：不动产物，重跑测试→集成→交付再复评",b:"预算 2 次"},
+  {k:"regenerate",t:"回喂重生",d:"内容/产物质量类：错误原文回喂，重派智能体重新生成",b:"预算 1 次"},
+  {k:"human_review",t:"人工审核",d:"需求/规格类或主观低分：转人工门裁决，机器不自行放行",b:"人工门"},
+  {k:"block",t:"终止",d:"预算耗尽仍不达标：输出诊断包收口",b:"兜底"},
+];
+const ROUTE_SHOW = ["TEST_SUITE_FAILED","CLEAN_ENV_FAILED","BUSINESS_INCOMPLETE","ARTIFACT_MISSING","CORE_FILE_MISSING","INTERFACE_MISMATCH","REVIEW_NO_GO"];
+function triage(d){
+  const codes=d.m.severe.map(x=>x.tag);
+  if(codes.length){
+    const mapped=codes.map(c=>SEVERE_ROUTE[c]||"regenerate");
+    const action=mapped.reduce((a,b)=>ACTION_W[b]>ACTION_W[a]?b:a,"rerun");
+    return {action,reason:`命中 ${codes.length} 项严重错误，取最重处置`,codes,mapped};
+  }
+  if(d.gate&&(d.grade==="pass"||d.grade==="excellent"))
+    return {action:"accept",reason:`闸门通过、档位 ${d.grade}，直接放行`,codes:[],mapped:[]};
+  if(d.grade==="fail"||d.grade==="pass-with-risks"){
+    const entries=Object.keys(d.layers).filter(k=>d.layers[k]!==null).map(k=>[k,d.layers[k]]).sort((a,b)=>a[1]-b[1]);
+    const low=entries[0];
+    const action=low&&low[0]==="technical"?"rerun":"human_review";
+    return {action,reason:`无严重错误但档位 ${d.grade}，最低维度 ${low?low[0]:"—"}=${low?low[1]:"—"}`,codes:[],mapped:[]};
+  }
+  return {action:"human_review",reason:"数据不足，空值不当成功，转人工",codes:[],mapped:[]};
+}
+function renderRemediation(s,d){
+  const t=triage(d);
+  const v=document.getElementById("remVerdict");
+  v.textContent=(t.action==="accept"?"放行交付":"启动处置")+" → "+({rerun:"原样重跑",regenerate:"回喂重生",human_review:"人工审核",block:"终止",accept:"放行"}[t.action]);
+  v.className="rem-verdict"+(t.action==="accept"?" ok":t.action==="block"?" bad":"");
+  document.getElementById("remTriage").innerHTML=`<b>${t.action}</b> · ${t.reason}`;
+
+  const activeIdx=t.action==="accept"?-1:LADDER.findIndex(x=>x.k===t.action);
+  document.getElementById("ladder").innerHTML=LADDER.map((x,i)=>{
+    const cls=i===activeIdx?" on":(activeIdx>=0&&i<activeIdx?" past":"");
+    return (i?'<span class="lad-arrow">→</span>':'')+
+      `<div class="lad-step${cls}"><div class="lad-n">STEP ${i+1}</div><div class="lad-t">${x.t}</div><div class="lad-d">${x.d}</div><div class="lad-b">${x.b}</div></div>`;
+  }).join("");
+
+  document.getElementById("routeTable").innerHTML=ROUTE_SHOW.map(c=>
+    `<div class="route-row"><code>${c}</code><em class="tag-${SEVERE_ROUTE[c]}">${({rerun:"重跑",regenerate:"重生",human_review:"人工"}[SEVERE_ROUTE[c]])}</em></div>`
+  ).join("");
+
+  let note="";
+  if(t.action==="accept"){
+    note="本场景闸门通过、三层达标，处置闭环判定 <b>accepted</b>，0 轮直接交付——不做多余重跑。";
+  }else if(t.action==="human_review"){
+    note="命中需求/规格类错误（REVIEW_NO_GO）或主观低分，机器无权自行放行 → 转 <b>人工审核门</b> approve/reject；approve 才放行，reject 升级到终止。";
+  }else{
+    const seq=[]; for(let i=activeIdx;i<LADDER.length;i++) seq.push(LADDER[i].t);
+    note=`执行 <b>${LADDER[activeIdx].t}</b> 后重新评测：若严重错误数↓ / 档位↑ / 北极星 +0.02 任一改善，则同级再试；连续 1 轮无改善或预算耗尽，沿 <b>${seq.join(" → ")}</b> 升级。`;
+  }
+  document.getElementById("remNote").innerHTML=note;
+  document.getElementById("remImpulse").innerHTML=["严重错误数↓","档位↑","北极星 +0.02"].map(x=>`<span>${x}</span>`).join("");
+}
+
+function metricSet(s){
+  if(s==="normal"||s==="offline") return {
+    technical:{unit_test_pass_rate:1,clean_env_verify:1,content_validation:1,interface_consistency:null},
+    business:{task_completion_rate:1,artifact_completeness:1,automation_rate:1,rework_inverse:1},
+    experience:{output_usability:1,first_pass_rate:1},
+    severe:[],
+  };
+  if(s==="severe") return {
+    technical:{unit_test_pass_rate:1,clean_env_verify:0,content_validation:0.4,interface_consistency:null},
+    business:{task_completion_rate:0.6,artifact_completeness:0.66,automation_rate:1,rework_inverse:0.8},
+    experience:{output_usability:0,first_pass_rate:0.8},
+    severe:[
+      {tag:"BUSINESS_INCOMPLETE",desc:"业务验收判定「功能未完成」：3 个任务声明完成但功能仅为骨架（business 层）"},
+      {tag:"CLEAN_ENV_FAILED",desc:"干净环境复验未通过：冷启动目录里测试非 0 退出（technical 层）"},
+      {tag:"CORE_FILE_MISSING",desc:"核心产物缺失：final-project 找不到 app.js（business 层）"},
+      {tag:"TEST_SUITE_FAILED",desc:"测试套件整体失败：存在 FAIL/ERROR 用例，不能当普通小瑕疵平均（technical 层）"},
+    ],
+  };
+  // rework：技术层满分，但业务/体验层抓住返工与人工干预信号
+  return {
+    technical:{unit_test_pass_rate:1,clean_env_verify:1,content_validation:1,interface_consistency:1},
+    business:{task_completion_rate:1,artifact_completeness:1,automation_rate:0.67,rework_inverse:0.5},
+    experience:{output_usability:1,first_pass_rate:0.5},
+    severe:[],
+  };
+}
+const layerScore = (m, layer)=>{
+  const w = LAYERS[layer].weights;
+  let num=0,den=0;
+  Object.keys(w).forEach(k=>{const v=m[layer][k]; if(v!==null&&v!==undefined){num+=v*w[k];den+=w[k];}});
+  return den? +(num/den).toFixed(3):null;
+};
+const cmp=(a,op,b)=>({">=":a>=b,"<=":a<=b,"==":a===b,">":a>b,"<":a<b})[op];
+function compute(s){
+  const m=metricSet(s), cfg=PHASES[SCENARIOS[s].phase];
+  const layers={technical:layerScore(m,"technical"),business:layerScore(m,"business"),experience:layerScore(m,"experience")};
+  const w=cfg.w; let num=0,den=0;
+  Object.keys(w).forEach(k=>{if(layers[k]!==null){num+=layers[k]*w[k];den+=w[k];}});
+  const raw=den?+(num/den).toFixed(3):null;
+  const penalty=+(m.severe.length*0.15).toFixed(3);
+  const north=raw!==null?+Math.max(0,raw-penalty).toFixed(3):null;
+  const gate=m.severe.length===0;
+  let grade = !gate?"blocked": north>=0.9?"excellent":north>=0.8?"pass":north>=0.7?"pass-with-risks":"fail";
+  return {m,layers,w,north,raw,penalty,gate,grade,cfg,
+    derived:{task_completion_rate:m.business.task_completion_rate,
+      rework_rate:m.business.rework_inverse!==null?+(1-m.business.rework_inverse).toFixed(3):null}};
+}
+function gradeCls(g){return g==="excellent"?"g-excellent":g==="pass"?"g-pass":g==="pass-with-risks"?"g-risk":"g-blocked";}
+function gradeTxt(g){return {excellent:"excellent 优秀",pass:"pass 通过","pass-with-risks":"pass-with-risks 有风险",blocked:"blocked 一票否决",fail:"fail 未达标"}[g]||g;}
+
+/* 线上评测 7 步 + 评估器族 + 归因（与 src/evaluators.py / traces.py / attribution.py 同口径） */
+const OE_FLOW=[
+  {t:"采集 traces",d:"事件流还原行为轨迹 + 多轮 history"},
+  {t:"筛选采样",d:"小数据全量 · 大数据 5–10% · 高价值强留"},
+  {t:"评测包",d:"规则 / LLM-as-Judge / 小模型组合"},
+  {t:"收 bad case",d:"好 case 影响小，重点抓坏案例"},
+  {t:"出错归因",d:"工具/记忆/计划/反思/观察/内容/环境"},
+  {t:"沉淀回归",d:"坏案例+归因入回归集，指纹去重"},
+  {t:"回归门禁",d:"原判坏评估器转好才放行上线"},
+];
+const OE_EVALUATORS=[
+  {name:"rule-*（规则评估）",kind:"rule",meta:"4 项 · 测试/产物/工具/记忆 · 可挂 sandbox"},
+  {name:"judge-faithfulness / relevance",kind:"judge",meta:"LLM-as-Judge · 忠实度/相关性 · 主流"},
+  {name:"small-tool-gate（小模型快评）",kind:"small",meta:"轻量二值预判 · 便宜降本"},
+];
+// 各场景的归因分布（与 attribution.attribute_all 同口径：按 bad case 主因聚合）
+const OE_ATTR={
+  normal:{empty:true,gate:"回归集为空 → vacuous pass，verdict=ready（无需回归即可上线）",hold:false},
+  severe:{dist:{environment:2,content:1},gate:"11 条高价值 trace 全保留 → 归因后沉淀回归集 → 门禁 blocked（仍有 bad），禁止上线",hold:true},
+  rework:{dist:{environment:2,planning:1},gate:"技术满分也拦不住：业务/体验坏案例被归因并沉淀，回归门禁暂缓上线，等修复后复评",hold:true},
+  offline:{empty:true,gate:"离线阶段：高价值案例（模型调用/失败）强制保留，无 bad case，无需回归",hold:false},
+};
+const CAP_LABEL={environment:"环境/交付/测试",content:"内容质量/忠实度",planning:"计划/分解",tool:"工具调用",memory:"多轮记忆",reflection:"反思",observation:"观察轨迹",unknown:"归因不明"};
+function renderOnlineEval(s,d){
+  // 场景决定高亮哪几步：正常全程轻量，坏场景高亮 收坏case→归因→回归
+  const bad=d.m.severe.length>0||d.grade==="blocked"||d.grade==="fail";
+  document.getElementById("oeFlow").innerHTML=OE_FLOW.map((x,i)=>{
+    const hl=bad&&i>=3; // 坏场景高亮后半程（归因与回归闭环真正启动）
+    return (i?'<span class="oe-chevron">›</span>':'')+
+      `<div class="oe-step${hl?" hl":""}"><div class="n">STEP ${i+1}</div><div class="t">${x.t}</div><div class="d">${x.d}</div></div>`;
+  }).join("");
+  document.getElementById("oeEvaluators").innerHTML=OE_EVALUATORS.map(e=>{
+    const c=e.kind==="rule"?"k-rule":e.kind==="judge"?"k-judge":"k-small";
+    const tag=e.kind==="rule"?"规则":e.kind==="judge"?"LLM-as-Judge":"小模型";
+    return `<div class="oe-eval-row"><span class="kind ${c}">${tag}</span><span>${e.name}</span><span class="meta">${e.meta}</span></div>`;
+  }).join("");
+  const cfg=OE_ATTR[s]||OE_ATTR.normal;
+  const attrEl=document.getElementById("oeAttr");
+  if(cfg.empty){
+    attrEl.innerHTML=`<div class="oe-attr-row"><div class="lbl"><span>本场景无 bad case</span><b>0 条</b></div><div class="bar"><i style="width:0%"></i></div></div>`;
+  }else{
+    const total=Object.values(cfg.dist).reduce((a,b)=>a+b,0);
+    attrEl.innerHTML=Object.entries(cfg.dist).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{
+      const pct=Math.round(v/total*100);
+      return `<div class="oe-attr-row"><div class="lbl"><span>${CAP_LABEL[k]||k}</span><b>${v} 条 · ${pct}%</b></div><div class="bar"><i style="width:${pct}%"></i></div></div>`;
+    }).join("");
+  }
+  const gate=document.getElementById("oeGate");
+  gate.className="oe-gate"+(cfg.hold?" hold":"");
+  gate.innerHTML=`<b>回归门禁：${cfg.hold?"暂缓上线":"通过"}</b><br>${cfg.gate}`;
+}
+
+function render(s){
+  const d=compute(s);
+  document.getElementById("scnNote").innerHTML='⚠ 模拟演示场景 · 与当前项目报告无关'+
+    (window.frameElement?.projectReport?' <button data-s="project" class="backProject">返回当前项目 →</button>':'')+
+    '<br>'+SCENARIOS[s].note;
+  const ns=document.getElementById("nsVal"); ns.textContent=d.north!==null?d.north.toFixed(2):"—";
+  const ng=document.getElementById("nsGrade"); ng.className="grade "+gradeCls(d.grade); ng.textContent=gradeTxt(d.grade);
+  const gate=document.getElementById("gate"); gate.className="gate"+(d.gate?"":" off");
+  document.getElementById("gateTxt").textContent=d.gate?"闸门通过：无严重错误":"闸门未通过：存在 "+d.m.severe.length+" 个严重错误（一票否决）";
+  document.getElementById("nsNote").innerHTML=`交付可信度 = 三层按<b style="color:var(--v1)">阶段权重</b>加权 ${d.raw!==null?d.raw.toFixed(3):"—"} − 严重错误扣分 ${d.penalty} = <b>${d.north!==null?d.north.toFixed(3):"—"}</b>。${d.gate?"闸门通过，档位由分数决定。":"任一严重错误即使分数高也只能判 blocked——不平均分。"}`;
+
+  // 权重
+  document.getElementById("weights").innerHTML=Object.keys(LAYERS).map(k=>{
+    const pct=Math.round(d.w[k]*100); const c=k==="business"?"var(--v2)":k==="experience"?"var(--v4)":"var(--v1)";
+    return `<div style="margin-bottom:13px"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px"><span>${LAYERS[k].name.split(" ")[0]}</span><b style="color:var(--ink)">${pct}%</b></div><div class="bar"><i style="width:${pct}%;background:${c}"></i></div></div>`;
+  }).join("");
+
+  // 三层
+  document.getElementById("layers").innerHTML=Object.keys(LAYERS).map(k=>{
+    const score=d.layers[k]; const L=LAYERS[k];
+    const mets=Object.keys(L.weights).map(mk=>{
+      const v=d.m[k][mk], na=v===null||v===undefined;
+      return `<div class="metric${na?" na":""}"><span class="mname">${METRIC_NAMES[mk]}</span><span class="mini"><i style="width:${na?0:v*100}%"></i></span><span class="mval">${na?"N/A":v.toFixed(2)}</span></div>`;
+    }).join("");
+    return `<div class="panel layer ${k}"><div class="layer-top"><div><div class="layer-name">${L.name}</div><div class="layer-q">${L.q}</div></div></div><div class="layer-score">${score!==null?score.toFixed(2):"—"}</div><span class="layer-weight">阶段权重 ${Math.round(d.w[k]*100)}%</span><div class="bar"><i style="width:${score!==null?score*100:0}%"></i></div><div class="metrics">${mets}</div></div>`;
+  }).join("");
+
+  // 指标树
+  document.getElementById("tree").innerHTML=`<ul><li><div class="lvl2" style="color:var(--v1)">交付可信度（北极星）<span>${d.north!==null?d.north.toFixed(2):"—"}</span></div>`+
+    Object.keys(LAYERS).map(k=>{
+      const mets=Object.keys(LAYERS[k].weights).map(mk=>{
+        const v=d.m[k][mk];return `<div class="lvl3"><span>${METRIC_NAMES[mk]}</span><em>${v===null||v===undefined?"N/A":v.toFixed(2)}</em></div>`;
+      }).join("");
+      return `<ul><li><div class="lvl2">${LAYERS[k].name}<span>${d.layers[k]!==null?d.layers[k].toFixed(2):"—"}</span></div>${mets}</li></ul>`;
+    }).join("")+`</li></ul>`;
+
+  // 严重错误
+  const sv=document.getElementById("severe");
+  sv.innerHTML=d.m.severe.length? d.m.severe.map(x=>`<div class="sev"><span class="tag">${x.tag}</span><span class="desc">${x.desc}</span></div>`).join("")
+    : `<div class="sev-empty">✓ 无严重错误：闸门通过，档位由三层分数决定</div>`;
+  const veto=document.getElementById("veto");
+  veto.className="veto "+(d.gate?"off":"on");
+  veto.innerHTML=d.gate?"单独加权机制已就位：一旦出现测试失败 / 产物缺失 / 功能仅骨架等，会在此列出并触发一票否决。":`已触发一票否决：扣分 ${d.penalty}，档位强制为 <b>blocked</b>，与分数 ${d.raw!==null?d.raw.toFixed(2):"—"} 无关。评测是诊断层，不改 CLI 机械通过契约。`;
+
+  // 阶段
+  const pkeys=Object.keys(PHASES);
+  document.getElementById("phases").innerHTML=pkeys.map((pk,idx)=>{
+    const c=PHASES[pk], active=pk===SCENARIOS[s].phase;
+    const pw=Object.keys(c.w).map(k=>`${LAYERS[k].name.split(" ")[0]} ${Math.round(c.w[k]*100)}%`).join(" · ");
+    return `${idx?'<span class="arrow">→</span>':''}<div class="phase${active?" active":""}"><div class="pn">PHASE ${idx+1}</div><div class="pt">${c.label}</div><div class="pf">聚焦：${c.focus}</div><div class="pw">${pw}</div></div>`;
+  }).join("");
+
+  const ctx={layers:d.layers,severe:{count:d.m.severe.length},derived:d.derived,north:{value:d.north}};
+  const conds=d.cfg.conds.map(c=>{
+    const actual=c.k.split(".").reduce((o,p)=>o&&o[p],ctx);
+    const ok=cmp(actual,c.op,c.v);
+    return `<div class="cond ${ok?"ok":"no"}"><span class="chk">${ok?"✓":"✗"}</span><span class="cl">${c.label}</span><span class="cv">实际 ${actual!==null&&actual!==undefined?actual:"—"} · 要求 ${c.op} ${c.v}</span></div>`;
+  }).join("");
+  document.getElementById("conds").innerHTML=conds;
+  const allMet=d.cfg.conds.every(c=>cmp(c.k.split(".").reduce((o,p)=>o&&o[p],ctx),c.op,c.v));
+  const streak=SCENARIOS[s].streak, need=d.cfg.need;
+  const can=d.cfg.next&&allMet&&streak>=need;
+  document.getElementById("streakTxt").innerHTML=`本次条件${allMet?"全部达标":"未达标"} · 连续达标 <b>${streak}/${need}</b> 次 → ${can?`可切换到「${PHASES[d.cfg.next].label}」`:"保持当前阶段"}`;
+  document.getElementById("streakDots").innerHTML=Array.from({length:need},(_,i)=>`<i class="${i<streak?"fill":""}"></i>`).join("");
+  document.getElementById("trigger").innerHTML=`<b>触发机制：${d.cfg.trigger}</b><br>类型写死为「数据达标 + 连续次数（非时间驱动）」。历史存 evaluation-history.jsonl，靠数据累积判定——不是时间到了就切，也不靠拍脑袋。`;
+
+  renderRemediation(s,d);
+  renderOnlineEval(s,d);
+}
+
+</script>
+<script src="quality-board.js"></script>
+</body>
+</html>

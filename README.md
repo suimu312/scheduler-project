@@ -1,3 +1,5 @@
+> **2026-12-25 当前可视化**：请使用 [assignment-3/flowpilot-current/README.md](assignment-3/flowpilot-current/README.md) 中的启动与自有模型配置说明。
+
 # 多智能体任务分解与编排系统
 
 > **先读总规范：[docs/规范文档.md](./docs/规范文档.md)** —— 分工边界、目录约定、独立性要求、验收标准都在这里；跨组字段见 [docs/contract.md](./docs/contract.md)。

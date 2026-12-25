@@ -1,0 +1,13 @@
+**/__pycache__/
+**/*.pyc
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+**/runs/
+**/edited-files/
+**/outputs/workbench/
+**/outputs/ui-run/
+# These are website source files, despite the historical dist directory name.
+!demo-workbench/dist/
+!demo-workbench/dist/**

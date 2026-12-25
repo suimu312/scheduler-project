@@ -63,7 +63,7 @@ def phase_for(role: str, text: str = "") -> str:
 FILE_PATTERN = re.compile(r"[\w.\-/]+\.(?:py|md|js|ts|tsx|html|css|sql|ya?ml)\b")
 REQ_PATTERN = re.compile(r"\b(?:REQ|FR|US|SR|R)[-_]?\d+\b")
 
-MIN_TASKS, MAX_TASKS = 1, 15
+MIN_TASKS, DEFAULT_MAX_TASKS = 1, 15
 
 
 def _text(raw: Any) -> str:
@@ -86,6 +86,16 @@ def known_refs(spec: dict[str, Any]) -> dict[str, str]:
         text = _text(raw)
         refs[spec_ref_for(text, spec_id, index)] = text
     return refs
+
+
+def task_count_limit(spec: dict[str, Any]) -> int:
+    """Scale the count guard with requirements and the declared plan, not generated rows."""
+    declared = next((value for key in ("execution_plan", "tasks")
+                     if isinstance((value := spec.get(key)), list) and value), [])
+    declared_count = sum(isinstance(item, dict) for item in declared)
+    # Leave room for a final integration task while retaining the small-project default.
+    return max(DEFAULT_MAX_TASKS, 2 * len(known_refs(spec)),
+               declared_count + 1 if declared_count else 0)
 
 
 def _role_for(text: str) -> str:
@@ -272,7 +282,7 @@ DECOMPOSE_PROMPT = """把下面的设计规格拆成可以派给单个智能体�
 ]}}
 
 硬性约束：
-1. 任务号从 T1 开始连续编号，任务数 3~6 个（不超过需求条数的 2 倍，一条需求最多拆 2 个任务）。
+1. 任务号从 T1 开始连续编号，任务数 1~{max_tasks} 个，按业务职责合理拆分，不得遗漏需求。
 2. role 只能是 dev / qa / reviewer 三者之一。
 3. requirements 里每一条（REQ 编号）都至少要有一个任务覆盖，spec_ref 填那条需求的编号。
 4. 同一个文件只能由一个任务产出，不要出现多个任务都写 todo.py / README.md 的情况。
@@ -372,7 +382,7 @@ def _llm_tasks(spec: dict[str, Any], client: Any) -> tuple[Optional[list[TaskEnv
     """模型提候选 + 失败回喂修正。返回 (任务列表或 None, 说明)。"""
     if client is None or getattr(client, "mode", "offline") != "live":
         return None, "未接模型"
-    prompt = DECOMPOSE_PROMPT.format(spec=json.dumps(spec, ensure_ascii=False)[:9000])
+    prompt = DECOMPOSE_PROMPT.format(spec=json.dumps(spec, ensure_ascii=False)[:9000], max_tasks=task_count_limit(spec))
     previous = ""
     for attempt in range(1, 3):
         try:
@@ -409,11 +419,14 @@ def validate_tasks(tasks: list[TaskEnvelope], spec: dict[str, Any]) -> list[str]
         duplicated = sorted({task_id for task_id in ids if ids.count(task_id) > 1})
         errors.append("任务号不唯一：" + ", ".join(duplicated))
 
-    if not MIN_TASKS <= len(tasks) <= MAX_TASKS:
-        errors.append(f"任务数量 {len(tasks)} 超出范围 [{MIN_TASKS}, {MAX_TASKS}]")
+    count_limit = task_count_limit(spec)
+    if not MIN_TASKS <= len(tasks) <= count_limit:
+        errors.append(f"任务数量 {len(tasks)} 超出范围 [{MIN_TASKS}, {count_limit}]（按规格规模计算）")
 
     # 粒度：一条需求最多拆两个任务（实现 + 测试/文档），拆太碎会让集成和验收失控
-    granularity_cap = max(4, 2 * len(refs)) if refs else MAX_TASKS
+    declared = next((value for key in ("execution_plan", "tasks")
+                     if isinstance((value := spec.get(key)), list) and value), [])
+    granularity_cap = max(4, 2 * len(refs), sum(isinstance(item, dict) for item in declared) + 1) if refs else count_limit
     if len(tasks) > granularity_cap:
         errors.append(
             f"任务粒度过细：{len(tasks)} 个任务，超过上限 {granularity_cap}"
