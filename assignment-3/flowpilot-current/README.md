@@ -5,7 +5,7 @@
 ## 在自己的电脑打开
 
 1. 安装 Python **3.10 或更高版本**，确保 `py -3 --version` 或 `python --version` 可执行。应用服务仅用 Python 标准库，无需安装 pip 依赖。
-2. 下载本分支完整 ZIP 并解压，或克隆仓库后切换到本分支。不要只下载一个 HTML 文件。
+2. 当前版本已合并到 **main**。打开 [仓库 main 主分支](https://github.com/suimu312/scheduler-project/tree/main)，确认分支为 `main`，点击 **Code → Download ZIP** 并完整解压。已有克隆可切换到 main 后执行 `git pull --ff-only origin main`。不要只下载一个 HTML 文件。
 3. 进入 `assignment-3/flowpilot-current`，双击 **启动工作台.bat**，保留启动窗口。
 4. 浏览器自动打开网站；桌面工作台地址为 `http://127.0.0.1:8895/assignment-2/workbench.html`。端口被占用时启动器会寻找后续可用端口，以控制台实际地址为准。
 5. 新建项目，从作业1输入零散需求。正式试跑前配置自己的模型，在页面选择在线模式。离线模式是明确标记的规则演示，不代表 AI 业务生成。
@@ -15,6 +15,8 @@
 ```powershell
 python -X utf8 "FlowPilot-统一网站/server.py" --port 8895 --open
 ```
+
+可转发给组员的 [Word 运行指南](../../docs/FlowPilot组员本机运行指南.docx) 与本文使用相同的 main 下载入口。
 
 ## 接自己的模型
 
