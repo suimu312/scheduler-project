@@ -1,3 +1,5 @@
+> **2026-12-25 当前可视化**：请使用 [flowpilot-current/README.md](flowpilot-current/README.md) 中的启动与自有模型配置说明。
+
 # 作业3：统一网站与最终交付
 
 作业1代码归 `../assignment-1/`，作业2代码归 `../assignment-2/`；本目录保存统一入口、模型配置、分发工具、验收示例、版本与验证记录。

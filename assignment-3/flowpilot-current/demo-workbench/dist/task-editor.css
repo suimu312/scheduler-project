@@ -1,0 +1,91 @@
+#reviewSplit:not([hidden]) {display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:14px;color:#253563;margin:0 0 14px;cursor:pointer}
+#reviewSplit small,#taskEditor small {font-size:12px;font-weight:400;color:#647393}
+#reviewSplit input,#taskEditor input[type=checkbox] {width:16px;height:16px;accent-color:#495fff;margin:0}
+#reviseTasks,[data-revise-tasks].small {color:#354bd2;background:#eef1ff;border-color:#c8d0ff}
+.vr-body [data-revise-tasks] {margin-bottom:12px}
+#taskEditor {
+  width:min(1000px,96vw);height:min(820px,93dvh);max-height:96dvh;max-width:98vw;
+  margin:auto;padding:0;background:white;color:#182444;border:none;border-radius:18px;box-shadow:0 16px 64px #17214a32;
+  font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;
+}
+#taskEditor[open] {display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+#taskEditor :is(.te-body,.te-foot,.te-nav,#teFields,#teFields>*) {min-width:0}
+#taskEditor::backdrop {background:rgba(21,33,70,.38)}
+#taskEditor .dialog-head {display:flex;align-items:center;gap:14px;padding:15px 22px;border-bottom:1px solid #e5eaf4}
+#taskEditor h2 {font-size:19px;line-height:1.4;margin:0}
+#taskVersion {margin-right:auto;color:#5f6c89;font-size:13px}
+#taskEditor .icon-button {font-size:22px}
+.te-body {display:grid;grid-template-columns:30% minmax(0,1fr);min-height:0}
+.te-nav {display:flex;min-height:0;flex-direction:column;background:#f6f8ff;padding:16px 12px 0;border-right:1px solid #e2e7f2}
+.te-row,.te-actions {display:flex;gap:10px;align-items:center;justify-content:space-between}
+.te-nav .te-row {padding:0 6px 12px}
+.te-main,#teList {overflow:auto;min-width:0;overscroll-behavior:contain}
+#teList button {display:block;text-align:left;background:transparent;color:#25355a;width:100%;font:inherit;padding:11px 12px;border-radius:10px;border:1px solid transparent;margin-bottom:4px;cursor:pointer}
+#teList button:hover {background:#eceffd}
+#teList [aria-pressed=true] {background:white;color:#344ecf;border-color:#8e9fff;box-shadow:0 2px 6px #2d459510}
+#teList span {display:flex;align-items:center;gap:8px;font-weight:600}
+#teList small {margin-left:auto}
+#teList span+span {display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#526284;font-weight:400;margin-top:4px}
+.te-main {padding:16px 23px}
+#teSpec {color:#4558ca;border:1px solid #dce3fb;padding:9px 13px;border-radius:9px;background:#f8faff;margin-bottom:16px}
+#teSpec summary {cursor:pointer;font-weight:600}
+#teRequirements {margin-top:12px}
+#teRequirements details {margin-top:6px;white-space:pre-line;overflow-wrap:anywhere}
+#teRequirements p {color:#384869;border-top:1px solid #e1e7fb;padding:10px 0 0;margin:10px 0 0;overflow-wrap:anywhere}
+#teRequirements b {color:#485fd6}
+#teFields {display:grid;gap:13px}
+#teFields label,#teFields legend {font-weight:600}
+#teFields small {margin-left:6px}
+#teFields .te-row {font-size:16px}
+#teFields .te-remove {cursor:pointer;font:inherit;font-size:13px;border:none;color:#b73746;background:white;padding:4px 0}
+#teFields .te-remove:hover {text-decoration:underline}
+#teConfirm {
+  width:min(440px,92vw);margin:auto;padding:24px;border:1px solid #e2e7f2;border-radius:15px;
+  color:#182444;background:white;box-shadow:0 16px 64px #17214a32;
+}
+#teConfirm::backdrop {background:rgba(21,33,70,.32)}
+#teConfirm h2 {font-size:18px;margin:0}
+#teConfirmText {color:#485573;font-size:14px;line-height:1.75;white-space:pre-line;overflow-wrap:anywhere;margin:12px 0 22px}
+#teConfirmAccept {background:#bc3043;color:white;border-color:#bc3043}
+#teConfirmAccept:hover {background:#a52637}
+#teUndo,#teRestore {color:#354bd2;margin-right:auto}
+#teUndo[hidden],#teRestore[hidden] {display:none}
+#teFields :is(textarea,select,input:not([type=checkbox])) {
+  display:block;border:1px solid #d6dff1;border-radius:8px;background:white;box-sizing:border-box;
+  width:100%;padding:8px 10px;margin-top:6px;font-family:inherit;
+  font-weight:400;font-size:14px;line-height:1.55;color:#19284b;resize:vertical;
+}
+#teFields :is(textarea,input,select):focus-visible {outline:2px solid #879aff;outline-offset:1px}
+.te-cols {display:grid;grid-template-columns:1.35fr 1fr;gap:14px}
+.te-cols label {min-width:0}
+.te-ref {color:#435477;background:#f5f7fb;padding:10px 12px;border-radius:8px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+#teFields fieldset {border:0;display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:0;min-width:0}
+#teFields legend {margin-bottom:6px;padding:0}
+#teFields fieldset label {display:inline-flex;align-items:center;gap:6px;color:#485573;font-size:13px;cursor:pointer;background:#f6f8fc;padding:6px 10px;border-radius:7px}
+#teFields fieldset label:has(:checked) {background:#edf0ff;color:#3048c9}
+.te-foot {padding:13px 22px 16px;border-top:1px solid #e0e6f1}
+.te-actions {justify-content:flex-end}
+#teFeedback {white-space:pre-line;font-size:13px;color:#526282;overflow-wrap:anywhere;max-height:17dvh;overflow:auto;margin-bottom:10px}
+#teFeedback.te-pass strong {color:#0a785e}
+#teFeedback.te-pass {white-space:normal;line-height:1.65;max-height:29dvh}
+.te-plan {display:flex;align-items:center;gap:9px;padding:7px 0;overflow:auto}
+.te-plan>div {display:grid;align-self:stretch;align-content:start;gap:3px;flex:1;min-width:68px;text-align:center}
+.te-plan i {font-style:normal;color:#91a0be}
+.te-plan span {display:block;background:#f1f4fa;color:#415779;font-size:12px;line-height:20px;overflow-wrap:anywhere;border:1px solid #e2e8f4;border-radius:6px}
+.te-plan .te-changed {background:#eef0ff;color:#304bdb;font-weight:600;border-color:#a5b4fc}
+#teFeedback.te-error,#teFeedback b {color:#ac303a}
+@media(max-width:740px) {
+  #taskEditor[open] {height:96dvh;border-radius:12px}
+  .te-body {grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr)}
+  .te-nav {padding:6px 8px 0}
+  .te-nav .te-row {padding-bottom:4px}
+  #teList {display:flex;gap:4px}
+  #teList button {flex:none;width:148px;padding:6px}
+  #teList small {display:none}
+  #taskEditor .dialog-head,.te-foot,.te-main {padding:10px 12px}
+  .te-actions {gap:5px;justify-content:flex-end;flex-wrap:wrap}
+  .te-actions .button {font-size:12px;padding-inline:8px}
+  #reviewSplit small,.page-heading.in-progress #reviseTasks svg {display:none}
+  body main .page-heading.in-progress .heading-actions:has(#reviseTasks:not([hidden])) {gap:5px;flex-wrap:wrap}
+  body main .page-heading.in-progress .heading-actions:has(#reviseTasks:not([hidden])) .button {padding-inline:7px;font-size:13px}
+}

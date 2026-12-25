@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FlowPilot · 研发工作台</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="workbench.css">
+  <script defer src="workbench.js"></script>
+</head>
+<body>
+  <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="wing" x1="0" y1="1" x2="1" y2="0">
+        <stop stop-color="#3745e1"/><stop offset=".65" stop-color="#627fff"/><stop offset="1" stop-color="#88bfff"/>
+      </linearGradient>
+      <linearGradient id="tip" x1="0" y1="0" x2="1" y2=".65">
+        <stop stop-color="#79e0f6"/><stop offset="1" stop-color="#557aff"/>
+      </linearGradient>
+      <symbol id="plane" viewBox="0 0 76 68">
+        <path d="M7 26 70 4 25 40 7 32Q.5 29 7 26" fill="url(#tip)"/>
+        <path d="M24 39 70 4 33 56 27 60Z" fill="#3346c7"/>
+        <path d="M27 60 34 43 44 48Z" fill="#86acff"/>
+        <path d="M32 43 70 4 54 61Q53 65 49 62Z" fill="url(#wing)"/>
+        <path d="M24 39 70 4 32 43Z" fill="#2537ac" opacity=".32"/>
+      </symbol>
+    </defs>
+  </svg>
+  <button id="mask" class="mask" aria-label="关闭侧栏" hidden></button>
+  <aside id="side">
+    <div class="brand"><svg aria-hidden="true"><use href="#plane"/></svg>FlowPilot<button data-act="collapse" class="iconbtn" aria-label="收起侧栏" data-icon="panel"></button></div>
+    <div class="side-controls">
+      <button class="new" data-page="home"><span data-icon="plus"></span>新建研发流程</button>
+      <button data-act="search"><span data-icon="search"></span>搜索项目<kbd>Ctrl K</kbd></button>
+    </div>
+    <nav aria-label="工作台导航">
+      <h2>研发工作台</h2>
+      <button data-page="discuss"><span data-icon="messages"></span>需求讨论</button>
+      <button data-page="execute"><span data-icon="flow"></span>编排执行</button>
+      <button data-page="quality"><span data-icon="chart"></span>质量评测</button>
+      <button data-page="delivery"><span data-icon="box"></span>成果交付</button>
+      <h2>工程资产</h2>
+      <button data-page="docs"><span data-icon="file"></span>规格文档</button>
+      <button data-page="history"><span data-icon="history"></span>运行记录</button>
+      <h2 class="recent-heading">最近项目<span class="recent-head-actions"><button data-act="manage-recent" title="编辑或删除最近项目" aria-label="编辑或删除最近项目" data-icon="edit"></button><button data-page="history" title="查看全部项目" aria-label="查看全部项目" data-icon="right"></button></span></h2>
+      <div id="recent"></div>
+    </nav>
+    <div class="identity"><span class="avatar">10</span><div><b>第十组</b><small>软件工程项目实践</small></div>
+      <button data-act="settings" class="iconbtn" aria-label="模型与设置" title="模型与设置" data-icon="settings"></button></div>
+  </aside>
+  <main>
+    <header class="top">
+      <button class="iconbtn" id="expand" data-icon="panel" data-act="collapse" aria-label="展开侧栏"></button>
+      <button id="projectName" data-act="search" hidden></button>
+      <span id="crumb" data-icon="right" hidden></span><h1 id="screenTitle">新建研发流程</h1>
+      <div class="spacer"></div>
+      <span id="connection"><i></i><span>连接中</span></span>
+      <button data-act="help" class="iconbtn" data-icon="help" aria-label="工作台帮助"></button>
+    </header>
+    <section id="home">
+      <div class="welcome">
+        <div class="flight" aria-hidden="true">
+          <svg viewBox="0 0 190 84">
+            <path d="M3 70C33 77 71 65 65 49C58 32 34 56 57 65C75 72 97 56 107 42" fill="none" stroke="#a5b9ff" stroke-width="1.9" stroke-linecap="round" stroke-dasharray="4 6"/>
+            <use href="#plane" x="79" y="3" width="75" height="68" transform="rotate(-3 114 35)"/>
+            <path d="M66 3Q66 13 75 13Q66 14 66 23Q65 14 56 13Q65 13 66 3" fill="#9caeff"/>
+            <path d="M155 43Q155 52 164 52Q155 53 155 62Q154 53 145 52Q154 52 155 43" fill="#7594ff"/>
+            <circle cx="176" cy="28" r="3" fill="#aecbff"/>
+          </svg>
+        </div>
+        <h2>今天想开发什么软件？</h2>
+        <p class="subtitle">从需求讨论到成果交付，让多个智能体协作完成开发。</p>
+        <form id="composer">
+          <textarea id="prompt" maxlength="18000" rows="3" aria-label="软件需求" placeholder="描述想法和功能，或导入需求文件…"></textarea>
+          <div class="controls">
+            <button type="button" id="attach" title="导入需求文本或设计规格" aria-label="导入文件"><span data-icon="clip"></span><span>导入文件</span></button>
+            <input id="file" type="file" accept=".txt,.md,.json" hidden>
+            <button type="button" data-act="settings" title="讨论参数" aria-label="讨论参数"><span data-icon="sliders"></span><span>讨论参数</span></button>
+            <div class="spacer"></div>
+            <label class="mode"><span data-icon="cpu"></span><select id="mode" aria-label="运行模式"><option value="offline">离线模式</option><option value="live">在线模型</option></select><span data-icon="down"></span></label>
+            <button type="submit" id="send" title="开始需求讨论" aria-label="开始需求讨论" data-icon="up"></button>
+          </div>
+        </form>
+        <p id="promptNote" role="status" hidden></p>
+        <section class="examples" aria-label="示例需求">
+          <button data-example="lab"><span data-icon="flask"></span>实验室设备借用</button>
+          <button data-example="todo"><span data-icon="list"></span>待办清单</button>
+          <button data-example="words"><span data-icon="text"></span>文本统计工具</button>
+        </section>
+        <button id="demo" data-act="demo"><span data-icon="play"></span>查看完整演示项目<span data-icon="right"></span></button>
+      </div>
+    </section>
+    <section id="context" hidden><span class="projectTag" data-icon="folder"></span><strong id="contextTitle"></strong><span class="spacer"></span>
+      <button id="handoff" class="primary" data-act="handoff" hidden>确认规格，进入开发<span data-icon="arrow"></span></button>
+    </section>
+    <div id="frames" hidden></div>
+    <section id="panel" hidden></section>
+  </main>
+  <dialog id="dialog"><div class="dialog-head"><h2 id="dialogTitle"></h2><button data-act="close" class="iconbtn" data-icon="x" aria-label="关闭"></button></div><div id="dialogBody"></div></dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

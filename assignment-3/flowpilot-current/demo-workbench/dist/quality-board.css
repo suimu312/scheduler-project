@@ -1,0 +1,48 @@
+[hidden],.project .demoOnly{display:none!important}
+:root{--ink-faint:#727896}
+body{overflow-wrap:anywhere;padding:26px 28px 45px}
+h1{font-size:clamp(23px,2.45vw,30px)}
+.top{gap:12px;align-items:center;margin-bottom:16px}
+#source{font-size:13px;max-width:420px}
+#scn{gap:2px;max-width:100%}
+#scn button{padding:9px 13px}
+#scnNote{display:flex;align-items:center;gap:10px;color:#575f80;flex-wrap:wrap;max-width:none;font-size:13px}
+#scnNote strong{padding:3px 10px;background:#fff9;border-radius:12px}
+#scnNote .hold{color:#9b5716;background:#fff3da}
+#scnNote button,.reportLinks button{background:none;border:0;font:inherit;color:#4456bc;cursor:pointer;font-weight:600}
+#scnNote button:hover,.reportLinks button:hover{text-decoration:underline}
+.hero{margin-top:17px;margin-bottom:16px}
+.north-score{flex-wrap:wrap}
+.weight{display:grid;grid-template-columns:1fr auto;gap:6px;font-size:13px;margin-bottom:11px}
+.weight .bar{grid-column:1/-1}
+.weight.technical .bar i{background:var(--v1)}
+.weight.business .bar i{background:var(--v2)}
+.weight.experience .bar i{background:var(--v4)}
+.panel{min-width:0}
+.layer .layer-name{font-size:16px}
+.layer .layer-q{font-size:12px}
+.layer .metric{font-size:13px}
+#projectExtra{margin:0 0 20px}
+.outcomes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;margin:10px 0 15px;font-size:13px;line-height:1.8;color:var(--ink-soft)}
+.outcomes h3{font-size:16px;margin-bottom:6px;color:var(--ink)}
+.outcomes ul{padding-left:15px}
+.reportLinks{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;border-top:1px solid var(--stroke);padding-top:14px}
+#openDelivery{margin-left:auto}
+#tree details{font-size:13px;line-height:1.85;color:var(--ink-soft)}
+#tree summary{cursor:pointer}
+.score-explanation,.score-scope,.score-formula,.online-evaluation{font-size:13px;line-height:1.8;color:var(--ink-soft)}
+.score-scope{margin:12px 0 0;border-top:1px solid var(--stroke);padding-top:10px}
+.score-formula{padding:14px 0;border-bottom:1px solid var(--stroke)}
+.score-formula summary,.online-evaluation summary{cursor:pointer;color:var(--ink);font-weight:600}
+.online-evaluation{margin:20px 0;padding:18px;background:#f5f8ff;border:1px solid #dce5f5;border-radius:12px}
+.online-evaluation h3{margin:0;color:var(--ink)}
+.evaluation-scroll{overflow-x:auto}
+.evaluation-scroll table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}
+.evaluation-scroll :is(th,td){padding:10px;border-bottom:1px solid #dde5f0;white-space:nowrap}
+.evaluator-result{padding:12px 0;border-top:1px solid #dde5f0;overflow-wrap:anywhere}
+@media(max-width:1050px){
+  #scn button{font-size:12px;padding:8px 10px}
+  .panel{padding:18px}
+  body{padding:20px}
+  .north-score b{font-size:54px}
+}

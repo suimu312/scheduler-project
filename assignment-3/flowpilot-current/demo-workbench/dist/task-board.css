@@ -1,0 +1,114 @@
+/* Desktop task workspace */
+.group-prototype header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.group-prototype header small{margin-right:auto;font-size:12px;color:#825319}
+.group-prototype header a{color:#455ddb;text-decoration:none}
+.group-prototype header a svg{width:15px;height:15px;vertical-align:middle;margin-right:5px}
+.group-prototype header .badge{margin-right:0}
+.group-prototype iframe{width:100%;height:76vh;border:0;margin-top:10px}
+body.desk-delivery .group-prototype iframe{margin-top:0}
+body.desk-delivery .group-prototype header .badge{margin-right:0}
+@media(min-width:960px){
+  .run-bar:has(#editSpec:not([hidden])){flex-direction:row;align-items:center;gap:16px}
+  .run-bar .run-identity{width:auto;flex:1}
+  .run-bar .run-settings{width:auto}
+}
+#pipeline.pipeline{display:flex;align-items:flex-start;margin:16px 0;padding:20px 4px 17px}
+#pipeline.pipeline .stage-name{font-size:13px}
+#pipeline .stage small{margin-top:3px;font-size:11px;line-height:1.4;color:#7889a3}
+#pipeline .stage.done small{color:#288566}
+#pipeline .stage.failed small{color:#c34940}
+#pipeline .stage.risk small,#pipeline .stage.risk .stage-name{color:#ad680d}
+#pipeline .stage.risk .stage-icon{color:#b97013;background:#fff4dd}
+#pipeline .stage.risk .stage-icon svg{width:15px;height:15px}
+#pipeline.pipeline .stage[aria-expanded=true] .stage-name{font-weight:650;color:var(--blue)}
+#pipeline.pipeline .stage[aria-expanded=true] .stage-icon{box-shadow:0 0 0 4px #e4ebff}
+#graphView.graph-layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,23%,340px)}
+#graphView .graph-label{font-size:13px}
+#graphView .graph-controls button:is(#editPlanBtn,#addTaskBtn,#validatePlanBtn,#runEditedBtn,#graphEditTask){width:auto;white-space:nowrap;padding-inline:10px}
+#graphView .graph-controls{width:auto}
+#editorTitle{overflow-wrap:anywhere}
+#graphView .graph-scroll{min-height:410px;max-height:650px}
+#graphView .task-node{border-radius:10px}
+#graphView .inspector{max-height:620px}
+#graphView .graph-area{container-type:inline-size}
+@container(max-width:980px){
+  #graphView .task-node{padding-inline:8px}
+  #graphView .task-node strong{font-size:12px}
+  #graphView .role-icon{width:21px;height:22px}
+  #graphView .node-main{gap:5px}
+  #graphView .node-file{font-size:10px}
+  #graphView .wave-header{gap:4px}
+}
+#graphView.diagram-only{grid-template-columns:minmax(0,1fr)}
+#graphView.diagram-only #inspector{display:none}
+#graphView #expandGraph{width:auto;padding-inline:10px;font-size:12px;color:#54688f}
+#graphView #expandGraph[aria-pressed=true]{background:#eef2ff;color:var(--blue)}
+.case-overview{margin:14px 0 18px;border-top:1px solid var(--line);padding-top:12px}
+.case-title,.case-overview>[data-case]{display:flex;align-items:center;justify-content:space-between;width:100%;gap:10px}
+.case-title{font-size:13px;font-weight:600;margin-bottom:6px}
+.case-title small{font-size:12px;color:#78879f;font-weight:400}
+.case-overview>[data-case]{text-align:left;background:white;color:#455978;font-size:12px;padding:4px 0;min-height:30px;overflow-wrap:anywhere}
+.case-overview>[data-case]:hover{color:var(--blue);background:#f6f8ff}
+.case-overview .badge{font-size:11px;flex:none}
+.case-links{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px}
+.case-links button{color:#405acb;background:#f1f5ff;font-size:12px;border-radius:6px;padding:7px 0}
+.case-links button:hover{background:#e2eaff}
+.task-matrix{grid-column:1/-1;padding:20px 22px 24px;border-top:1px solid var(--line);scroll-margin-top:14px;min-width:0}
+.matrix-head,.matrix-head h3,.matrix-tabs,.matrix-tabs button,.matrix-source,.matrix-source button{display:flex;align-items:center}
+.matrix-head{flex-wrap:wrap;gap:18px}
+.matrix-head h3{gap:7px;margin:0;font-size:16px}
+.matrix-head h3 svg{color:#4f65dc;width:18px;height:18px}
+.matrix-head>span{font-size:13px;color:#71839d;margin-left:auto}
+.matrix-head>span strong{color:#17866b}
+.matrix-tabs{gap:5px;flex-wrap:wrap}
+.matrix-tabs button{background:none;color:#627492;gap:7px;font-size:13px;font-weight:500;padding:7px 10px;border-radius:7px}
+.matrix-tabs button[aria-pressed=true],.matrix-tabs button:hover{color:var(--blue);background:#eef2ff;font-weight:600}
+.matrix-tabs b{font-size:11px;font-weight:600}
+.matrix-source{color:#687c9a;margin:13px 0;gap:13px;flex-wrap:wrap;font-size:12px;overflow-wrap:anywhere}
+.matrix-source button{gap:5px;background:none;color:var(--blue);font-size:12px;padding:0}
+.matrix-row{display:grid;align-items:center;grid-template-columns:minmax(112px,14%) minmax(150px,22%) 1fr 76px;gap:14px;padding:12px 14px;color:#5a6b86;border-bottom:1px solid #edf0f6;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.matrix-row strong{font-weight:550;color:#243859}
+.matrix-row .badge{justify-self:start;font-size:11px}
+.matrix-label{background:#f5f7fc;font-size:12px;border-radius:7px 7px 0 0;color:#6b7f9c;padding-block:10px}
+.task-matrix summary{display:block;position:relative;cursor:pointer;list-style:none}
+.task-matrix summary::after{content:"";position:absolute;width:6px;height:6px;top:calc(50% - 4px);right:17px;border:solid #92a1b9;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.task-matrix details[open] summary::after{transform:rotate(225deg)}
+.task-matrix details[open],.task-matrix summary:hover{background:#f8faff}
+.task-matrix pre{white-space:pre-wrap;font:12px/1.6 Consolas,monospace;color:#425c87;margin:0;padding:12px 16px;max-height:220px;overflow:auto;overflow-wrap:anywhere}
+
+.matrix-close{flex:none;width:26px;height:26px}
+.matrix-close svg{width:15px;height:15px}
+.matrix-preview{padding:0;background:none;color:#415bd6;font-size:13px;text-align:left;overflow-wrap:anywhere}
+.matrix-preview:hover{text-decoration:underline}
+#taskBreakdown .matrix-row{grid-template-columns:minmax(90px,12%) minmax(142px,19%) 1fr minmax(110px,15%)}
+#taskBreakdown .matrix-row .badge{white-space:normal;max-width:calc(100% - 14px);line-height:1.5;height:auto;padding-block:2px}
+:is(#taskBreakdown,#testMatrix) .matrix-row.source-actions{grid-template-columns:minmax(90px,12%) minmax(142px,19%) 1fr minmax(88px,9%) 80px;padding-block:8px}
+:is(#taskBreakdown,#testMatrix) .source-actions .edit-output{line-height:1.5}
+.case-overview [data-case] .badge{max-width:46%;white-space:normal;height:auto;line-height:1.45;overflow-wrap:anywhere}
+.task-matrix .matrix-head>span{white-space:nowrap}
+.task-matrix [data-row]:not(details):hover{background:#f8faff}
+
+.file-actions{display:flex;align-items:center;gap:8px;min-width:0}
+.file-actions :is(.file-button,.artifact-card){flex:1;min-width:0}
+.file-actions :is(.file-button span[title],.artifact-card strong){overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+.file-actions .artifact-card>span{min-width:0}
+.file-actions .file-action{flex:none}
+.edit-output,.matrix-source .edit-output{background:#edf2ff;color:#3854c6;font-size:12px;border-radius:6px;padding:5px 11px;flex:none;white-space:nowrap}
+.edit-output:hover,.matrix-source .edit-output:hover{background:#dfe8ff}
+.matrix-row .edit-output{justify-self:start}
+#editFileAction:empty{display:none}
+#editFileAction{margin-right:auto}
+#editFileAction button{height:100%;padding-inline:18px;font-size:13px}
+#editorMessage{overflow-wrap:anywhere}
+#editorDialog:has(#saveResume[hidden]) #saveFile{background:#4761ed;color:white}
+.matrix-inline-detail{padding:14px 18px;background:#f7f9fd;border-top:1px solid #e5ebf5}
+.matrix-inline-detail>strong{font-size:12px;color:#52688c}
+.matrix-inline-detail pre{max-height:420px!important;padding:10px 0!important;white-space:pre-wrap;overflow-wrap:anywhere}
+.online-status{padding:16px;margin-bottom:16px;border:1px solid #dce6fb;border-radius:9px;background:#f0f5ff;color:#314f80}
+.online-status.completed{background:#eef9f3;border-color:#ccebd9;color:#236c46}
+.online-status p{margin:7px 0 12px}
+@media(max-width:700px){
+ :is(#taskBreakdown,#testMatrix) .matrix-row.source-actions{grid-template-columns:70px minmax(100px,1fr) minmax(110px,1fr) 70px 58px;gap:8px}
+ .task-matrix{overflow-x:auto}
+ .task-matrix .matrix-row{min-width:500px}
+}
