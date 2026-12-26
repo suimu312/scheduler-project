@@ -347,6 +347,14 @@ def _save_button(dom):
     return fallback[0] if fallback else (buttons[-1] if buttons else None)
 
 
+def browser_steps(raw):
+    steps = [list(step) for step in raw]
+    last = max((i for i, step in enumerate(steps) if step[0] == "click"), default=-1)
+    if last >= 0 and not any(step[0] == "fill_required" for step in steps):
+        steps.insert(last, ["fill_required"])
+    return steps
+
+
 def repair_flow(body, report):
     """按浏览器逐步记录的真实 DOM 校准 // FLOW_TEST，避免模型自造的选择器写错。"""
     flow = workflow(body, -1)
@@ -357,6 +365,11 @@ def repair_flow(body, report):
         return body
     steps = [list(s) for s in flow["steps"]]
     si, op = int(err["flow_step"]), err["flow_op"]
+    # Browser indexes include the synthetic fill_required action.
+    if si >= len(steps) or (si >= 0 and steps[si][0] != op):
+        steps = browser_steps(steps)
+    if not 0 <= si < len(steps) or steps[si][0] != op:
+        return body
     snapshots = err.get("snapshots") or []
     dom_at = snapshots[si] if 0 <= si < len(snapshots) else []
     dom = err.get("dom") or (report.get("dom") or {}).get(str(err.get("page", flow["page"]))) or []
@@ -372,7 +385,7 @@ def repair_flow(body, report):
             # 表单尚未展开：在 fill 前补一个“新增/打开”前置点击，而不是丢弃原有步骤。
             if si == 0 or steps[si - 1][0] != "click":
                 opener = _open_button(dom_at) or _open_button(dom)
-                if opener and _css_for(opener) not in {s[1] for s in steps[:si]}:
+                if opener and _css_for(opener) not in {s[1] for s in steps[:si] if len(s) > 1}:
                     steps.insert(si, ["click", _css_for(opener)])
         elif not fields:
             opener = _open_button(dom_at) or _open_button(dom)
@@ -456,11 +469,7 @@ steps仅允许click、fill、select(按value)、check，第二项CSS选择器，
             test = workflow(parts[index], index)
             if not test:
                 raise ValueError("缺少可执行的写入验收")
-            steps = [list(s) for s in test["steps"]]
-            last_click = max((k for k, s in enumerate(steps) if s[0] == "click"), default=-1)
-            if last_click >= 0 and not any(s[0] == "fill_required" for s in steps):
-                steps.insert(last_click, ["fill_required"])
-                test["steps"] = steps
+            test["steps"] = browser_steps(test["steps"])
             script = "// FLOW_TEST " + dump(test) + "\n" + script
         return script
 

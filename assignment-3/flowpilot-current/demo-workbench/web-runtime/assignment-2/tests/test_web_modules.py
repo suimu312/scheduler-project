@@ -190,6 +190,17 @@ class DataFlowTest(unittest.TestCase):
         self.assertFalse(bad["passed"])
         self.assertEqual(bad["mode"], "final-outcome")
 
+    def test_repair_after_automatic_required_fields(self):
+        steps = [["fill", "input", "@sample"], ["click", "#wrong"]]
+        body = "// FLOW_TEST " + json.dumps({"page": 0, "steps": steps})
+        report = {"errors": [{"flow_step": 2, "flow_op": "click", "dom": [
+            {"tag": "button", "action": "save", "type": "submit", "text": "保存"}
+        ]}]}
+        fixed = web_modules.workflow(web_modules.repair_flow(body, report), 0)["steps"]
+        self.assertEqual(fixed[1], ["fill_required"])
+        self.assertEqual(fixed[2], ["click", '[data-action="save"]'])
+        self.assertEqual(web_modules.browser_steps(fixed), fixed)
+
     def test_repair_flow_uses_step_snapshots_and_open_button(self):
         flow = {"page": 0, "steps": [["click", "[data-action='wrong']"],
                                      ["fill", "[name='nope']", "@sample"],
