@@ -155,8 +155,17 @@ class LlmClient:
             except Exception:  # 记账失败不能影响主流程
                 pass
 
-    def _post(self, req: urllib.request.Request) -> Dict[str, Any]:
-        with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
+    def _post(self, req: urllib.request.Request, direct: bool = False) -> Dict[str, Any]:
+        if direct:
+            # 代理失败会调用 req.set_proxy() 改写 req.host；直连必须重建 Request，避免连到代理上
+            req = urllib.request.Request(
+                req.full_url, data=req.data, headers=dict(req.header_items()), method=req.get_method()
+            )
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        else:
+            opener = None
+        with (opener.open(req, timeout=self.timeout_s) if opener
+              else urllib.request.urlopen(req, timeout=self.timeout_s)) as resp:
             if not json.loads(req.data).get("stream"):
                 return json.loads(resp.read().decode("utf-8"))
             text, usage, finish = [], {}, None
@@ -186,15 +195,19 @@ class LlmClient:
         box: Dict[str, Any] = {}
 
         def work() -> None:
+            direct = False
             try:
                 for delay in (3, 9, 25, 0):
                     try:
-                        box["data"] = self._post(req)
+                        box["data"] = self._post(req, direct=direct)
                         break
                     except (urllib.error.URLError, ConnectionError, TimeoutError) as exc:
                         if not delay or (isinstance(exc, urllib.error.HTTPError)
                                          and exc.code not in (408, 500, 502, 503, 504)):
                             raise
+                        if not isinstance(exc, urllib.error.HTTPError):
+                            # 本机代理可能重置到模型服务的 TLS 连接，后续重试绕过代理直连
+                            direct = True
                         self._notify(tag, False, f"连接不稳定，{delay} 秒后重试")
                         time.sleep(delay)
             except BaseException as exc:  # noqa: BLE001 - 原样回传给调用线程

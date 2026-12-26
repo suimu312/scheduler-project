@@ -166,7 +166,7 @@ class Run:
             return False, "越界路径"
         if target.suffix.lower() not in {".py", ".md", ".txt", ".json", ".js", ".ts", ".html", ".css"}:
             return False, "不允许修改这种文件类型"
-        if len(content) > 200_000:
+        if len(content) > 1_000_000:
             return False, "内容太长"
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")

@@ -162,16 +162,20 @@ class LLMClient:
         }
 
         def post(body: dict[str, Any]) -> dict[str, Any]:
+            direct = False
             for delay in (3, 9, 25, 0):
                 try:
-                    return request_once(body)
+                    return request_once(body, direct=direct)
                 except (urllib.error.URLError, ConnectionError, TimeoutError) as exc:
                     if not delay or (isinstance(exc, urllib.error.HTTPError)
                                      and exc.code not in (408, 500, 502, 503, 504)):
                         raise
+                    if not isinstance(exc, urllib.error.HTTPError):
+                        # 本机代理可能重置到模型服务的 TLS 连接，后续重试绕过代理直连
+                        direct = True
                     time.sleep(delay)
 
-        def request_once(body: dict[str, Any]) -> dict[str, Any]:
+        def request_once(body: dict[str, Any], direct: bool = False) -> dict[str, Any]:
             streaming = self.model.startswith("qwen") and "dashscope" in self.base_url
             if streaming:
                 body = dict(body, stream=True, stream_options={"include_usage": True}, enable_thinking=False)
@@ -183,7 +187,9 @@ class LLMClient:
             )
             # Streaming socket timeout measures silence, not the total generation time.
             idle_timeout = min(self.timeout, 90) if streaming else self.timeout
-            with urllib.request.urlopen(req, timeout=idle_timeout) as resp:
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({})) if direct else None
+            with (opener.open(req, timeout=idle_timeout) if opener
+                  else urllib.request.urlopen(req, timeout=idle_timeout)) as resp:
                 if not streaming:
                     return json.loads(resp.read().decode("utf-8"))
                 chunks, usage, finish = [], {}, None

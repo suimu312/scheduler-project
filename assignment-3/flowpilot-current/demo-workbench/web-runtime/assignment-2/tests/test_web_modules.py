@@ -305,6 +305,25 @@ class DataFlowTest(unittest.TestCase):
             self.assertIn("task-form", result["ids"])
             self.assertNotIn("ref: <Node>", result["ids"])
 
+    def test_app_js_allows_multi_page_size_but_still_caps_runaway_output(self):
+        from agents import registry
+        self.assertIsNone(registry._validate_content("app.js", "x" * 250_000))
+        self.assertEqual(registry._validate_content("app.js", "x" * 1_000_001), "内容超长")
+
+    def test_contract_and_api_guide_compact_multi_page_layout(self):
+        from unittest.mock import patch
+        prompts = []
+        plan = {"title": "紧凑示例", "pages": [{"name": "首页", "refs": ["R1"]}],
+                "state": {"items": []}, "writePage": None, "minimumCounts": {}}
+        def fake_ask(client, prompt, json_mode=False):
+            prompts.append(prompt)
+            return plan
+        spec = {"requirements": [{"id": "R1", "text": "查看列表"}], "acceptance": [], "source_requirements": []}
+        with patch.object(web_modules, "ask", side_effect=fake_ask):
+            web_modules.contract(object(), spec)
+        self.assertTrue(any("3至6个栏目" in p for p in prompts))
+        self.assertIn("代码保持紧凑", web_modules.API)
+
 
 if __name__ == "__main__":
     unittest.main()

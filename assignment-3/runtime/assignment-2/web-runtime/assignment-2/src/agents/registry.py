@@ -626,7 +626,9 @@ def _validate_content(
     """返回 None 表示通过，否则返回失败原因。"""
     if not content.strip():
         return "内容为空"
-    if len(content) > 200_000:
+    # 早期按小型 Python 文件设的 200_000 上限容不下多栏目拼接后的 app.js；
+    # 这里只兜底异常重复/失控输出，真实质量由浏览器验收把关。
+    if len(content) > 1_000_000:
         return "内容超长"
     name = filename.lower()
     if name == "index.html" and workspace:

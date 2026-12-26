@@ -1,5 +1,5 @@
 {
   "provider": "ark",
-  "model": "YOUR_MODEL_ID",
-  "timeout_s": 900
+  "model": "qwen-plus",
+  "timeout_s": 600
 }
