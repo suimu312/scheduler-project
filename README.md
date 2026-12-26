@@ -1,4 +1,4 @@
-> **2026-12-25 当前可视化（已合并到 main）**：请从 main 下载完整仓库，并使用 [assignment-3/flowpilot-current/README.md](assignment-3/flowpilot-current/README.md) 中的启动与自有模型配置说明。
+> **2026.12.26.1 当前可视化（main）**：请从 main 下载完整仓库，并使用 [assignment-3/flowpilot-current/README.md](assignment-3/flowpilot-current/README.md) 中的启动与自有模型配置说明。
 
 # 多智能体任务分解与编排系统
 

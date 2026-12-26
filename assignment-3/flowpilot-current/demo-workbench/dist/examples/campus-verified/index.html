@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="校园活动筹备工具：在本机管理活动、任务、物资预约借还、预算及历史记录。">
+  <title>校园活动筹备工具</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">跳转到主要内容</a>
+
+  <div class="app-shell">
+    <aside class="sidebar glass-panel" aria-label="主导航">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">校</span>
+        <div>
+          <strong>校园活动筹备</strong>
+          <p class="text-muted">筹备 · 验收 · 借还 · 归档</p>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="业务模块">
+        <button class="nav-item is-active" type="button" data-view="dashboard" aria-controls="view-dashboard" aria-current="page">筹备总览</button>
+        <button class="nav-item" type="button" data-view="activities" aria-controls="view-activities">活动管理</button>
+        <button class="nav-item" type="button" data-view="tasks" aria-controls="view-tasks">任务与验收</button>
+        <button class="nav-item" type="button" data-view="calendar" aria-controls="view-calendar">筹备日历</button>
+        <button class="nav-item" type="button" data-view="materials" aria-controls="view-materials">物资与借还</button>
+        <button class="nav-item" type="button" data-view="budgets" aria-controls="view-budgets">预算与支出</button>
+        <button class="nav-item" type="button" data-view="people" aria-controls="view-people">参与人员</button>
+        <button class="nav-item" type="button" data-view="history" aria-controls="view-history">历史与操作记录</button>
+        <button class="nav-item" type="button" data-view="data" aria-controls="view-data">备份与设置</button>
+      </nav>
+
+      <section class="identity-panel" aria-labelledby="identity-heading">
+        <h2 id="identity-heading">演示身份</h2>
+        <label for="identity-select">当前操作者</label>
+        <select id="identity-select" name="identity" data-action="switch-identity"></select>
+        <p class="text-muted" id="identity-description">身份切换用于演示业务入口，不是真实登录权限。</p>
+        <button type="button" class="button button-secondary" data-action="open-role-home">进入我的工作入口</button>
+      </section>
+
+      <p class="text-muted local-notice">数据保存在当前浏览器。请定期导出备份。</p>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar glass-panel">
+        <div>
+          <p class="eyebrow">校园协作工作台</p>
+          <h1 id="page-title">筹备总览</h1>
+        </div>
+        <div class="toolbar">
+          <span id="save-status" class="text-muted" role="status" aria-live="polite">正在读取本机数据</span>
+          <button id="theme-toggle" class="button button-secondary" type="button" data-action="toggle-theme" aria-label="切换浅色或深色主题" aria-pressed="false">切换主题</button>
+          <button class="button button-primary" type="button" data-action="create-activity">新建活动</button>
+        </div>
+      </header>
+
+      <noscript>
+        <div class="notice notice-danger" role="alert">请启用 JavaScript，并确保同目录存在 app.js 和 styles.css，才能使用活动管理及本机保存功能。</div>
+      </noscript>
+      <div id="app-error" class="notice notice-danger" role="alert" hidden></div>
+
+      <main id="main-content" tabindex="-1">
+        <details class="search-panel glass-panel" aria-labelledby="search-heading">
+          <summary><h2 id="search-heading">⌕ 搜索活动、任务与物资预约</h2></summary>
+          <form id="search-form" class="filter-grid" role="search">
+            <div class="field">
+              <label for="search-query">名称或关键词</label>
+              <input id="search-query" name="query" type="search" placeholder="搜索活动、任务或物资预约" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="search-owner">负责人</label>
+              <select id="search-owner" name="ownerId"><option value="">全部负责人</option></select>
+            </div>
+            <div class="field">
+              <label for="search-status">状态</label>
+              <select id="search-status" name="status">
+                <option value="">全部状态</option>
+                <optgroup label="活动">
+                  <option value="activity:draft">草稿</option>
+                  <option value="activity:preparing">筹备中</option>
+                  <option value="activity:ongoing">进行中</option>
+                  <option value="activity:ended">已结束</option>
+                  <option value="activity:cancelled">已取消</option>
+                </optgroup>
+                <optgroup label="任务">
+                  <option value="task:todo">待开始</option>
+                  <option value="task:blocked">依赖阻塞</option>
+                  <option value="task:in_progress">进行中</option>
+                  <option value="task:submitted">待验收</option>
+                  <option value="task:returned">已退回</option>
+                  <option value="task:accepted">已验收</option>
+                </optgroup>
+                <optgroup label="物资预约">
+                  <option value="reservation:reserved">已预约</option>
+                  <option value="reservation:borrowed">借出未还清</option>
+                  <option value="reservation:returned">已归还</option>
+                  <option value="reservation:released">已释放</option>
+                </optgroup>
+              </select>
+            </div>
+            <div class="field">
+              <label for="search-from">开始日期</label>
+              <input id="search-from" name="dateFrom" type="date">
+            </div>
+            <div class="field">
+              <label for="search-to">结束日期</label>
+              <input id="search-to" name="dateTo" type="date">
+            </div>
+            <div class="field">
+              <label for="search-type">信息类型</label>
+              <select id="search-type" name="entityType">
+                <option value="all">全部类型</option>
+                <option value="activity">活动</option>
+                <option value="task">任务</option>
+                <option value="reservation">物资预约</option>
+              </select>
+            </div>
+            <div class="filter-actions">
+              <button class="button button-primary" type="submit">搜索</button>
+              <button class="button button-secondary" type="reset">重置筛选</button>
+            </div>
+          </form>
+          <p class="text-muted">活动按举办时间、任务按截止时间、预约按使用时间筛选；日期范围包含起止当天。</p>
+          <div id="search-results-panel" hidden>
+            <div class="section-heading">
+              <h3>搜索结果 <span id="search-result-count" class="badge">0</span></h3>
+              <label for="search-page-size">每页
+                <select id="search-page-size" data-pagination-size="search">
+                  <option value="10">10 条</option>
+                  <option value="25">25 条</option>
+                  <option value="50">50 条</option>
+                </select>
+              </label>
+            </div>
+            <p id="search-summary" role="status" aria-live="polite"></p>
+            <div id="search-results" class="result-list"></div>
+            <nav id="search-pagination" class="pagination" aria-label="搜索结果分页"></nav>
+          </div>
+        </details>
+
+        <section id="view-dashboard" class="view" data-view-panel="dashboard" aria-labelledby="dashboard-heading">
+          <h2 id="dashboard-heading" class="section-title">筹备概况</h2>
+          <div id="dashboard-stats" class="stats-grid" aria-label="筹备统计"></div>
+          <div class="dashboard-grid">
+            <section class="glass-panel">
+              <div class="section-heading">
+                <h3>近期活动</h3>
+                <button type="button" class="button button-text" data-view="activities">查看全部活动</button>
+              </div>
+              <div id="recent-activities" class="card-list"></div>
+            </section>
+            <section class="glass-panel">
+              <div class="section-heading">
+                <h3>即将开始</h3>
+                <button type="button" class="button button-text" data-view="calendar">打开日历</button>
+              </div>
+              <p class="text-muted">按活动开始时间排序。</p>
+              <div id="upcoming-activities" class="card-list"></div>
+            </section>
+            <section class="glass-panel">
+              <div class="section-heading">
+                <h3>未完成筹备事项</h3>
+                <button type="button" class="button button-text" data-view="tasks" data-task-filter="unfinished">查看未完成任务</button>
+              </div>
+              <div id="unfinished-tasks" class="card-list"></div>
+            </section>
+            <section id="risk-panel" class="glass-panel" aria-labelledby="risk-heading">
+              <div class="section-heading">
+                <h3 id="risk-heading">集中风险</h3>
+                <span id="risk-count" class="badge badge-danger">0</span>
+              </div>
+              <p class="text-muted">集中检查任务逾期、依赖阻塞、预约冲突、物资未还和预算超支。</p>
+              <label for="risk-type">风险类型</label>
+              <select id="risk-type" data-action="filter-risks">
+                <option value="">全部风险</option>
+                <option value="overdue">任务逾期</option>
+                <option value="blocked">依赖阻塞</option>
+                <option value="reservation-conflict">预约冲突</option>
+                <option value="unreturned">物资未还</option>
+                <option value="over-budget">预算超支</option>
+                <option value="near-budget">预算接近用完</option>
+              </select>
+              <div id="risk-list" class="risk-list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section id="view-activities" class="view" data-view-panel="activities" aria-labelledby="activities-heading" hidden>
+          <div class="section-heading">
+            <h2 id="activities-heading">活动管理</h2>
+            <button type="button" class="button button-primary" data-action="create-activity">新建活动</button>
+          </div>
+          <div class="toolbar glass-panel">
+            <label for="activity-status-filter">活动状态</label>
+            <select id="activity-status-filter" data-action="filter-activities">
+              <option value="">全部活动</option>
+              <option value="draft">草稿</option>
+              <option value="preparing">筹备中</option>
+              <option value="ongoing">进行中</option>
+              <option value="ended">已结束</option>
+              <option value="cancelled">已取消</option>
+            </select>
+            <label for="activity-sort">排序</label>
+            <select id="activity-sort" data-action="sort-activities">
+              <option value="startAsc">开始时间由近到远</option>
+              <option value="startDesc">开始时间由远到近</option>
+              <option value="updatedDesc">最近修改优先</option>
+              <option value="nameAsc">名称</option>
+            </select>
+            <label for="activity-page-size">每页
+              <select id="activity-page-size" data-pagination-size="activities">
+                <option value="10">10 条</option>
+                <option value="25">25 条</option>
+                <option value="50">50 条</option>
+              </select>
+            </label>
+          </div>
+          <p id="activity-list-summary" role="status" aria-live="polite"></p>
+          <div id="activity-list" class="activity-grid"></div>
+          <nav id="activity-pagination" class="pagination" aria-label="活动分页"></nav>
+        </section>
+
+        <section id="view-tasks" class="view" data-view-panel="tasks" aria-labelledby="tasks-heading" hidden>
+          <div class="section-heading">
+            <h2 id="tasks-heading">任务与负责人验收</h2>
+            <button type="button" class="button button-primary" data-action="create-task">新建任务</button>
+          </div>
+          <div class="toolbar glass-panel">
+            <label for="task-activity-filter">所属活动</label>
+            <select id="task-activity-filter" data-action="filter-tasks"><option value="">全部活动</option></select>
+            <label for="task-scope-filter">任务范围</label>
+            <select id="task-scope-filter" data-action="filter-tasks">
+              <option value="all">全部任务</option>
+              <option value="mine">我负责或协作的任务</option>
+              <option value="unfinished">未完成任务</option>
+              <option value="overdue">逾期任务</option>
+              <option value="blocked">阻塞任务</option>
+              <option value="submitted">待我验收</option>
+            </select>
+            <label for="task-sort">排序</label>
+            <select id="task-sort" data-action="sort-tasks">
+              <option value="dueAsc">截止时间由近到远</option>
+              <option value="priorityDesc">优先级</option>
+              <option value="updatedDesc">最近修改优先</option>
+            </select>
+            <label for="task-page-size">每页
+              <select id="task-page-size" data-pagination-size="tasks">
+                <option value="10">10 条</option>
+                <option value="25">25 条</option>
+                <option value="50">50 条</option>
+              </select>
+            </label>
+          </div>
+          <div class="table-container glass-panel">
+            <table>
+              <caption>任务清单；点击任务名称查看依赖、完成标准和验收记录。</caption>
+              <thead><tr><th scope="col">任务 / 活动</th><th scope="col">负责人 / 协作者</th><th scope="col">截止时间</th><th scope="col">优先级</th><th scope="col">状态与阻塞</th><th scope="col">操作</th></tr></thead>
+              <tbody id="task-table-body"></tbody>
+            </table>
+          </div>
+          <p id="task-list-summary" role="status" aria-live="polite"></p>
+          <nav id="task-pagination" class="pagination" aria-label="任务分页"></nav>
+        </section>
+
+        <section id="view-calendar" class="view" data-view-panel="calendar" aria-labelledby="calendar-heading" hidden>
+          <div class="section-heading">
+            <h2 id="calendar-heading">筹备日历</h2>
+            <div class="toolbar">
+              <button type="button" class="button button-secondary" data-action="calendar-prev" aria-label="上一个月">上一月</button>
+              <button type="button" class="button button-secondary" data-action="calendar-today">今天</button>
+              <button type="button" class="button button-secondary" data-action="calendar-next" aria-label="下一个月">下一月</button>
+            </div>
+          </div>
+          <div class="glass-panel">
+            <div class="toolbar">
+              <h3 id="calendar-month-label" aria-live="polite"></h3>
+              <label for="calendar-month">跳转月份</label>
+              <input id="calendar-month" type="month" data-action="calendar-month">
+              <label for="calendar-activity-filter">所属活动</label>
+              <select id="calendar-activity-filter" data-action="filter-calendar"><option value="">全部活动</option></select>
+            </div>
+            <fieldset class="calendar-legend">
+              <legend>显示事项类型</legend>
+              <label><input type="checkbox" name="calendarType" value="activity" checked> <span class="badge badge-activity">活动时间</span></label>
+              <label><input type="checkbox" name="calendarType" value="task" checked> <span class="badge badge-task">任务截止</span></label>
+              <label><input type="checkbox" name="calendarType" value="reservation" checked> <span class="badge badge-reservation">物资预约</span></label>
+            </fieldset>
+            <p id="calendar-help" class="text-muted">点击事项打开对应详情。活动及预约显示开始和结束时间，任务显示截止时间；跨日事项可在对应日期查看。</p>
+            <div id="calendar-grid" class="calendar-grid" role="region" aria-label="月历" aria-describedby="calendar-help"></div>
+          </div>
+          <section class="glass-panel" aria-labelledby="calendar-agenda-heading">
+            <h3 id="calendar-agenda-heading">所选日期事项</h3>
+            <p id="calendar-selected-date" class="text-muted"></p>
+            <div id="calendar-agenda" class="card-list"></div>
+          </section>
+        </section>
+
+        <section id="view-materials" class="view" data-view-panel="materials" aria-labelledby="materials-heading" hidden>
+          <div class="section-heading">
+            <h2 id="materials-heading">物资库存与活动借还</h2>
+            <div class="toolbar">
+              <button type="button" class="button button-secondary" data-action="create-material">新增物资</button>
+              <button type="button" class="button button-primary" data-action="create-reservation">预约物资</button>
+            </div>
+          </div>
+          <section class="glass-panel">
+            <h3>物资库存</h3>
+            <p class="text-muted">可预约容量需结合使用时段校验；损坏数量不计入可预约数量。</p>
+            <div class="table-container">
+              <table>
+                <caption>库存及存放位置</caption>
+                <thead><tr><th scope="col">物资</th><th scope="col">总数量</th><th scope="col">完好数量</th><th scope="col">当前在库可用</th><th scope="col">损坏数量 / 情况</th><th scope="col">存放位置</th><th scope="col">操作</th></tr></thead>
+                <tbody id="material-table-body"></tbody>
+              </table>
+            </div>
+          </section>
+          <section class="glass-panel">
+            <div class="section-heading">
+              <h3>预约及借还责任</h3>
+              <label for="reservation-activity-filter">所属活动</label>
+              <select id="reservation-activity-filter" data-action="filter-reservations"><option value="">全部活动</option></select>
+              <label for="reservation-status-filter">预约状态</label>
+              <select id="reservation-status-filter" data-action="filter-reservations">
+                <option value="">全部状态</option>
+                <option value="reserved">已预约</option>
+                <option value="borrowed">借出未还清</option>
+                <option value="returned">已归还</option>
+                <option value="released">已释放</option>
+              </select>
+            </div>
+            <div class="table-container">
+              <table>
+                <caption>预约时间、借出及分批归还情况</caption>
+                <thead><tr><th scope="col">物资 / 活动</th><th scope="col">使用时段</th><th scope="col">预约数量</th><th scope="col">已借 / 已还 / 未还</th><th scope="col">责任人</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
+                <tbody id="reservation-table-body"></tbody>
+              </table>
+            </div>
+            <nav id="reservation-pagination" class="pagination" aria-label="预约分页"></nav>
+          </section>
+        </section>
+
+        <section id="view-budgets" class="view" data-view-panel="budgets" aria-labelledby="budgets-heading" hidden>
+          <div class="section-heading">
+            <h2 id="budgets-heading">预算与支出</h2>
+            <button type="button" class="button button-primary" data-action="create-expense">登记支出</button>
+          </div>
+          <div id="budget-policy-notice" class="notice" role="status"></div>
+          <div id="budget-overview" class="activity-grid"></div>
+          <section class="glass-panel">
+            <div class="section-heading">
+              <h3>分类支出明细</h3>
+              <label for="expense-activity-filter">所属活动</label>
+              <select id="expense-activity-filter" data-action="filter-expenses"><option value="">全部活动</option></select>
+            </div>
+            <div class="table-container">
+              <table>
+                <caption>金额单位为人民币元，保留两位小数</caption>
+                <thead><tr><th scope="col">活动</th><th scope="col">类别</th><th scope="col">支出项目</th><th scope="col">预计支出</th><th scope="col">实际支出</th><th scope="col">登记人 / 日期</th><th scope="col">操作</th></tr></thead>
+                <tbody id="expense-table-body"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <section id="view-people" class="view" data-view-panel="people" aria-labelledby="people-heading" hidden>
+          <div class="section-heading">
+            <h2 id="people-heading">参与人员</h2>
+            <button type="button" class="button button-primary" data-action="create-person">新增人员</button>
+          </div>
+          <p class="text-muted">人员可跨活动担任负责人或协作者。存在关联记录的人员需保留记录，可停用以停止新增分配。</p>
+          <div id="people-list" class="activity-grid"></div>
+        </section>
+
+        <section id="view-history" class="view" data-view-panel="history" aria-labelledby="history-heading" hidden>
+          <h2 id="history-heading">历史资料与操作记录</h2>
+          <section class="glass-panel">
+            <h3>已结束及已取消活动</h3>
+            <div id="archived-activities" class="card-list"></div>
+          </section>
+          <section class="glass-panel">
+            <form id="audit-filter-form" class="toolbar">
+              <div class="field">
+                <label for="audit-activity-filter">按活动筛选</label>
+                <select id="audit-activity-filter" name="activityId"><option value="">全部活动及公共记录</option></select>
+              </div>
+              <div class="field">
+                <label for="audit-action-filter">操作类型</label>
+                <select id="audit-action-filter" name="action">
+                  <option value="">全部操作</option>
+                  <option value="activity-update">活动信息修改</option>
+                  <option value="activity-status">活动状态变更</option>
+                  <option value="task-force-start">任务强行开始</option>
+                  <option value="task-return">任务退回</option>
+                  <option value="task-accept">任务验收</option>
+                  <option value="material-return">物资归还</option>
+                  <option value="material-damage">物资损坏</option>
+                  <option value="data-import">数据恢复</option>
+                </select>
+              </div>
+              <button type="submit" class="button button-primary">筛选记录</button>
+              <button type="reset" class="button button-secondary">重置</button>
+            </form>
+            <div class="table-container">
+              <table>
+                <caption>重要修改的时间、操作者与修改内容</caption>
+                <thead><tr><th scope="col">时间</th><th scope="col">操作者</th><th scope="col">活动</th><th scope="col">操作</th><th scope="col">修改内容及原因</th></tr></thead>
+                <tbody id="audit-table-body"></tbody>
+              </table>
+            </div>
+            <nav id="audit-pagination" class="pagination" aria-label="操作记录分页"></nav>
+          </section>
+        </section>
+
+        <section id="view-data" class="view" data-view-panel="data" aria-labelledby="data-heading" hidden>
+          <h2 id="data-heading">备份、恢复与设置</h2>
+          <section class="glass-panel" aria-labelledby="usage-heading">
+            <h3 id="usage-heading">本机使用方式</h3>
+            <p>将 index.html、styles.css 和 app.js 放在同一文件夹，双击 index.html，在电脑浏览器中使用。所有业务在本页完成，无需安装外部依赖或启动后端。</p>
+            <p>修改保存到当前浏览器的本机存储。更换浏览器、移动文件或清理浏览器数据可能导致原数据不可见；请先导出备份。</p>
+          </section>
+          <section class="glass-panel">
+            <h3>导出全部数据</h3>
+            <p>备份应包含活动、人员、任务依赖与验收记录、物资、预约借还、支出、操作记录及设置。</p>
+            <div id="data-counts" class="stats-grid"></div>
+            <button type="button" class="button button-primary" data-action="export-data">导出 JSON 备份</button>
+          </section>
+          <section class="glass-panel">
+            <h3>导入恢复</h3>
+            <p id="import-help">先选择备份文件进行格式、字段及关联检查。检查通过后预览记录数量，确认导入方式才会写入；不合法的文件不会改变当前数据。</p>
+            <label for="import-file">选择 JSON 备份</label>
+            <input id="import-file" type="file" accept=".json,application/json" aria-describedby="import-help" data-action="preview-import">
+            <p id="import-validation-status" role="status" aria-live="polite"></p>
+            <div id="import-preview" hidden>
+              <h4>导入预览</h4>
+              <div id="import-record-counts" class="stats-grid"></div>
+              <div id="import-conflicts" class="notice"></div>
+              <fieldset>
+                <legend>选择导入方式</legend>
+                <label><input type="radio" name="importMode" value="merge" checked> 合并：保留现有数据，按记录 ID 合并；同 ID 内容以备份为准，写入前重新校验关联。</label>
+                <label><input type="radio" name="importMode" value="replace"> 替换：用备份完整替换当前业务数据；当前数据应先导出保存。</label>
+              </fieldset>
+              <label><input id="import-confirm" type="checkbox"> 我已核对记录数量、冲突提示及所选导入方式。</label>
+              <div class="toolbar">
+                <button id="import-apply" type="button" class="button button-primary" data-action="apply-import" disabled>确认导入</button>
+                <button type="button" class="button button-secondary" data-action="cancel-import">取消导入</button>
+              </div>
+            </div>
+          </section>
+          <section class="glass-panel">
+            <h3>预算预警规则确认</h3>
+            <form id="budget-policy-form">
+              <div class="field">
+                <label for="budget-warning-percent">接近用完阈值（%）</label>
+                <input id="budget-warning-percent" name="warningPercent" type="number" min="1" max="100" step="1" required>
+              </div>
+              <div class="field">
+                <label for="budget-warning-basis">预警计算口径</label>
+                <select id="budget-warning-basis" name="warningBasis" required>
+                  <option value="actual">实际支出合计 ÷ 活动预算</option>
+                  <option value="estimated">预计支出合计 ÷ 活动预算</option>
+                </select>
+              </div>
+              <p class="text-muted">达到阈值时提示接近用完。实际支出超过预算时始终标示超支，超支判断不受预警口径影响。</p>
+              <label><input name="confirmed" type="checkbox" required> 确认阈值及计算口径。</label>
+              <button type="submit" class="button button-primary">保存并确认规则</button>
+            </form>
+          </section>
+          <section class="glass-panel">
+            <h3>验收范围与待确认事项</h3>
+            <p>交付范围为电脑浏览器单页网页。预算预警规则、手机使用范围及缺失设计 token 需完成确认和验证后，才能判定完整验收通过。</p>
+            <div id="acceptance-status" class="notice" role="status"></div>
+          </section>
+        </section>
+      </main>
+      <footer class="page-footer text-muted">校园活动筹备工具 · 本机数据 · 演示身份不构成真实访问控制</footer>
+    </div>
+  </div>
+
+  <dialog id="activity-dialog" class="dialog glass-panel" aria-labelledby="activity-dialog-title">
+    <form id="activity-form">
+      <header class="dialog-header">
+        <h2 id="activity-dialog-title">活动信息</h2>
+        <button type="button" class="button button-text" data-close-dialog aria-label="关闭活动表单">关闭</button>
+      </header>
+      <input name="id" type="hidden">
+      <div class="form-grid">
+        <div class="field"><label for="activity-name">活动名称</label><input id="activity-name" name="name" required maxlength="120"></div>
+        <div class="field"><label for="activity-owner">活动负责人</label><select id="activity-owner" name="ownerId" required></select></div>
+        <div class="field"><label for="activity-start">开始时间</label><input id="activity-start" name="startAt" type="datetime-local" required></div>
+        <div class="field"><label for="activity-end">结束时间</label><input id="activity-end" name="endAt" type="datetime-local" required></div>
+        <div class="field"><label for="activity-location">地点</label><input id="activity-location" name="location" required maxlength="200"></div>
+        <div class="field"><label for="activity-attendees">预计人数</label><input id="activity-attendees" name="expectedAttendees" type="number" min="0" step="1" required></div>
+        <div class="field"><label for="activity-budget">预算（元）</label><input id="activity-budget" name="budget" type="text" inputmode="decimal" pattern="[0-9]+(\.[0-9]{1,2})?" required aria-describedby="money-help"></div>
+        <div class="field"><label for="activity-description">活动说明</label><textarea id="activity-description" name="description" rows="4" maxlength="5000"></textarea></div>
+      </div>
+      <p id="money-help" class="text-muted">金额最多两位小数，以分精确保存。</p>
+      <p id="activity-form-error" class="form-error" role="alert"></p>
+      <footer class="dialog-actions">
+        <button type="button" class="button button-secondary" data-close-dialog>取消</button>
+        <button type="submit" name="intent" value="draft" class="button button-secondary">保存草稿</button>
+        <button type="submit" name="intent" value="save" class="button button-primary">保存</button>
+        <button type="submit" name="intent" value="publish" class="button button-primary">发布活动</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="detail-dialog" class="dialog dialog-lg glass-panel" aria-labelledby="detail-title">
+    <header class="dialog-header">
+      <h2 id="detail-title">详情</h2>
+      <button type="button" class="button button-text" data-close-dialog aria-label="关闭详情">关闭</button>
+    </header>
+    <div id="detail-content"></div>
+    <footer id="detail-actions" class="dialog-actions"></footer>
+  </dialog>
+
+  <dialog id="task-dialog" class="dialog glass-panel" aria-labelledby="task-dialog-title">
+    <form id="task-form">
+      <header class="dialog-header">
+        <h2 id="task-dialog-title">任务信息</h2>
+        <button type="button" class="button button-text" data-close-dialog aria-label="关闭任务表单">关闭</button>
+      </header>
+      <input name="id" type="hidden">
+      <div class="form-grid">
+        <div class="field"><label for="task-name">任务名称</label><input id="task-name" name="name" required maxlength="160"></div>
+        <div class="field"><label for="task-activity">所属活动</label><select id="task-activity" name="activityId" required></select></div>
+        <div class="field"><label for="task-owner">主要负责人</label><select id="task-owner" name="ownerId" required></select></div>
+        <div class="field"><label for="task-collaborators">协作者（可多选）</label><select id="task-collaborators" name="collaboratorIds" multiple size="5" aria-describedby="multi-select-help"></select></div>
+        <div class="field"><label for="task-due">截止时间</label><input id="task-due" name="dueAt" type="datetime-local" required></div>
+        <div class="field"><label for="task-priority">优先级</label><select id="task-priority" name="priority" required><option value="normal">普通</option><option value="high">高</option><option value="urgent">紧急</option></select></div>
+        <div class="field"><label for="task-dependencies">前置任务（可多选）</label><select id="task-dependencies" name="dependencyIds" multiple size="6" aria-describedby="dependency-help multi-select-help"></select></div>
+        <div class="field"><label for="task-criteria">完成标准</label><textarea id="task-criteria" name="acceptanceCriteria" rows="4" required maxlength="5000"></textarea></div>
+      </div>
+      <p id="multi-select-help" class="text-muted">按住 Ctrl 或 Command 点击可选择多个选项。</p>
+      <p id="dependency-help" class="text-muted">保存时检查自依赖与循环依赖。前置任务未验收通过时显示阻塞，强行开始必须填写原因并记录操作者。</p>
+      <p id="task-form-error" class="form-error" role="alert"></p>
+      <footer class="dialog-actions"><button type="button" class="button button-secondary" data-close-dialog>取消</button><button type="submit" class="button button-primary">保存任务</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="task-action-dialog" class="dialog glass-panel" aria-labelledby="task-action-title">
+    <form id="task-action-form">
+      <header class="dialog-header"><h2 id="task-action-title">任务操作</h2><button type="button" class="button button-text" data-close-dialog>关闭</button></header>
+      <input name="taskId" type="hidden">
+      <input name="action" type="hidden">
+      <div id="task-action-context" class="notice"></div>
+      <div class="field"><label id="task-action-reason-label" for="task-action-reason">操作说明</label><textarea id="task-action-reason" name="reason" rows="4" maxlength="5000"></textarea></div>
+      <p id="task-action-error" class="form-error" role="alert"></p>
+      <footer class="dialog-actions"><button type="button" class="button button-secondary" data-close-dialog>取消</button><button id="task-action-submit" type="submit" class="button button-primary">确认操作</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="material-dialog" class="dialog glass-panel" aria-labelledby="material-dialog-title">
+    <form id="material-form">
+      <header class="dialog-header"><h2 id="material-dialog-title">物资信息</h2><button type="button" class="button button-text" data-close-dialog>关闭</button></header>
+      <input name="id" type="hidden">
+      <div class="form-grid">
+        <div class="field"><label for="material-name">物资名称</label><input id="material-name" name="name" required maxlength="120"></div>
+        <div class="field"><label for="material-total">总数量</label><input id="material-total" name="totalQuantity" type="number" min="0" step="1" required></div>
+        <div class="field"><label for="material-location">存放位置</label><input id="material-location" name="location" required maxlength="200"></div>
+        <div class="field"><label for="material-damaged">损坏数量</label><input id="material-damaged" name="damagedQuantity" type="number" min="0" step="1" required></div>
+        <div class="field"><label for="material-damage-notes">损坏情况说明</label><textarea id="material-damage-notes" name="damageNotes" rows="3" maxlength="2000"></textarea></div>
+      </div>
+      <p class="text-muted">可用数量根据库存、损坏与未归还数量计算；已有借还及预约关联时不得破坏记录。</p>
+      <p id="material-form-error" class="form-error" role="alert"></p>
+      <footer class="dialog-actions"><button type="button" class="button button-secondary" data-close-dialog>取消</button><button type="submit" class="button button-primary">保存物资</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="reservation-dialog" class="dialog glass-panel" aria-labelledby="reservation-dialog-title">
+    <form id="reservation-form">
+      <header class="dialog-header"><h2 id="reservation-dialog-title">活动物资预约</h2><button type="button" class="button button-text" data-close-dialog>关闭</button></header>
+      <input name="id" type="hidden">
+      <div class="form-grid">
+        <div class="field"><label for="reservation-activity">所属活动</label><select id="reservation-activity" name="activityId" required></select></div>
+        <div class="field"><label for="reservation-material">物资</label><select id="reservation-material" name="materialId" required></select></div>
+        <div class="field"><label for="reservation-start">使用开始</label><input id="reservation-start" name="startAt" type="datetime-local" required></div>
+        <div class="field"><label for="reservation-end">使用结束</label><input id="reservation-end" name="endAt" type="datetime-local" required></div>
+        <div class="field"><label for="reservation-quantity">预约数量</label><input id="reservation-quantity" name="quantity" type="number" min="1" step="1" required></div>
+        <div class="field"><label for="reservation-person">借还责任人</label><select id="reservation-person" name="responsiblePersonId" required></select></div>
+      </div>
+      <div id="reservation-capacity" class="notice" role="status" aria-live="polite"></div>
+      <p id="reservation-form-error" class="form-error" role="alert"></p>
+      <footer class="dialog-actions"><button type="button" class="button button-secondary" data-close-dialog>取消</button><button type="submit" class="button button-primary">校验并保存预约</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="loan-dialog" class="dialog glass-panel" aria-labelledby="loan-dialog-title">
+    <form id="loan-form">
+      <header class="dialog-header"><h2 id="loan-dialog-title">借出与分批归还</h2><button type="button" class="button button-text" data-close-dialog>关闭</button></header>
+      <input name="reservationId" type="hidden">
+      <input name="action" type="hidden">
+      <div id="loan-context" class="notice"></div>
+      <div class="field"><label for="loan-quantity">本次数量</label><input id="loan-quantity" name="quantity" type="number" min="1" step="1" required></div>
+      <div id="return-damage-fields">
+        <div class="field"><label for="return-damaged">本次归还中损坏数量</label><input id="return-damaged" name="damagedQuantity" type="number" min="0" step="1" value="0"></div>
+        <div class="field"><label for="return-damage-description">损坏情况</label><textarea id="return-damage-description" name="damageNotes" rows="3" maxlength="2000"></textarea></div>
+      </div>
+      <p id="loan-form-error" class="form-error" role="alert"></p>
+      <footer class="dialog-actions"><button type="button" class="button button-secondary" data-close-dialog>取消</button><button type="submit" class="button button-primary">确认登记</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="expense-dialog" class="dialog glass-panel" aria-labelledby="expense-dialog-title">
+    <form id="expense-form">
+      <header class="dialog-header"><h2 id="expense-dialog-title">登记活动支出</h2><button type="button" class="button button-text" data-close-dialog>关闭</button></header>
+      <input name="id" type="hidden">
+      <div class="form-grid">
+        <div class="field"><label for="expense-activity">所属活动</label><select id="expense-activity" name="activityId" required></select></div>
+        <div class="field"><label for="expense-category">类别</label><select id="expense-category" name="category" required><option value="宣传">宣传</option><option value="场地">场地</option><option value="物资">物资</option><option value="餐饮">餐饮</option><option value="其他">其他</option></select></div>
+        <div class="field"><label for="expense-name">支出项目</label><input id="expense-name" name="name" required maxlength="160"></div>
+        <div class="field"><label for="expense-estimated">预计支出（元）</label><input id="expense-estimated" name="estimated" type="text" inputmode="decimal" pattern="[0-9]+(\.[0-9]{1,2})?" required></div>
+        <div class="field"><label for="expense-actual">实际支出（元）</label><input id="expense-actual" name="actual" type="text" inputmode="decimal" pattern="[0-9]+(\.[0-9]{1,2})?" required></div>
+        <div class="field"><label for="expense-date">登记日期</label><input id="expense-date" name="date" type="date" required></div>
+        <div class="field"><label for="expense-notes">说明</label><textarea id="expense-notes" name="notes" rows="3" maxlength="2000"></textarea></div>
+      </div>
+      <p id="expense-form-error" class="form-error" role="alert"></p>
+      <footer class="dialog-actions"><button type="button" class="button button-secondary" data-close-dialog>取消</button><button type="submit" class="button button-primary">保存支出</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="person-dialog" class="dialog glass-panel" aria-labelledby="person-dialog-title">
+    <form id="person-form">
+      <header class="dialog-header"><h2 id="person-dialog-title">人员信息</h2><button type="button" class="button button-text" data-close-dialog>关闭</button></header>
+      <input name="id" type="hidden">
+      <div class="field"><label for="person-name">姓名</label><input id="person-name" name="name" required maxlength="80"></div>
+      <div class="field"><label for="person-role">演示角色</label><select id="person-role" name="role" required><option value="member">普通成员</option><option value="organizer">活动负责人</option><option value="material-admin">物资管理员</option></select></div>
+      <div class="field"><label for="person-contact">联系方式或备注</label><input id="person-contact" name="contact" maxlength="200"></div>
+      <p id="person-form-error" class="form-error" role="alert"></p>
+      <footer class="dialog-actions"><button type="button" class="button button-secondary" data-close-dialog>取消</button><button type="submit" class="button button-primary">保存人员</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-dialog" class="dialog glass-panel" aria-labelledby="confirm-title">
+    <form id="confirm-form">
+      <header class="dialog-header"><h2 id="confirm-title">确认操作</h2><button type="button" class="button button-text" data-close-dialog>关闭</button></header>
+      <div id="confirm-message"></div>
+      <div id="confirm-related-records" class="notice" hidden></div>
+      <p id="confirm-error" class="form-error" role="alert"></p>
+      <footer class="dialog-actions"><button type="button" class="button button-secondary" data-close-dialog>返回</button><button id="confirm-submit" type="submit" class="button button-danger">确认</button></footer>
+    </form>
+  </dialog>
+
+  <template id="empty-state-template">
+    <div class="empty-state"><h3 data-empty-title></h3><p class="text-muted" data-empty-description></p></div>
+  </template>
+  <template id="activity-card-template">
+    <article class="activity-card glass-panel">
+      <div class="section-heading"><h3><button type="button" class="button button-text" data-open-activity></button></h3><span class="badge" data-activity-status></span></div>
+      <dl><dt>时间</dt><dd data-activity-time></dd><dt>地点</dt><dd data-activity-location></dd><dt>负责人</dt><dd data-activity-owner></dd><dt>预计人数</dt><dd data-activity-attendees></dd></dl>
+      <p data-activity-description></p>
+      <div data-activity-progress></div>
+      <div data-activity-budget></div>
+      <div class="toolbar" data-activity-actions></div>
+    </article>
+  </template>
+  <template id="search-result-template">
+    <article class="result-card">
+      <div class="section-heading"><span class="badge" data-result-type></span><span class="badge" data-result-status></span></div>
+      <h4><button type="button" class="button button-text" data-open-result></button></h4>
+      <p data-result-activity></p><p data-result-time></p><p class="text-muted" data-result-owner></p>
+    </article>
+  </template>
+  <template id="calendar-event-template">
+    <button type="button" class="calendar-event"><span class="badge" data-event-type></span><time data-event-time></time><span data-event-name></span></button>
+  </template>
+  <template id="risk-item-template">
+    <article class="risk-item"><span class="badge badge-danger" data-risk-type></span><h4 data-risk-title></h4><p data-risk-description></p><button type="button" class="button button-text" data-open-risk>查看并处理</button></article>
+  </template>
+  <div id="toast-region" class="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>

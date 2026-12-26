@@ -1,0 +1,64 @@
+{
+  "version": "2026.12.26.1",
+  "runtime_tests": 82,
+  "gateway_tests": 30,
+  "assignment2_tests": 247,
+  "targeted_regression_tests": 8,
+  "clean_archive_check": {
+    "release": "2026.12.26.1",
+    "cleanSource": true,
+    "hiddenNodePath": false,
+    "onlineModelCalled": false,
+    "entries": [
+      {
+        "entry": "assignment-3\\flowpilot-current\\launch.py",
+        "provider": "ark",
+        "release": "2026.12.26.1"
+      },
+      {
+        "entry": "assignment-3\\tools\\launch.py",
+        "provider": "ark",
+        "release": "2026.12.26.1"
+      },
+      {
+        "entry": "assignment-3\\FlowPilot-统一网站\\server.py",
+        "provider": "ark",
+        "release": "2026.12.26.1"
+      }
+    ],
+    "checks": [
+      "entry starts: assignment-3\\flowpilot-current\\launch.py",
+      "entry reports expected release: 8920",
+      "entry uses same source root: 8920",
+      "model display matches actual settings: 8920",
+      "workbench shows version and provider",
+      "nine business views load",
+      "theme switches",
+      "new activity survives reload",
+      "edited activity survives reload",
+      "backup exports valid JSON",
+      "invalid import retains existing data",
+      "invalid import cannot be applied",
+      "valid backup import and reload retain records",
+      "no overflow at 1440",
+      "no overflow at 1280",
+      "no overflow at 390",
+      "no browser script errors",
+      "entry starts: assignment-3\\tools\\launch.py",
+      "entry reports expected release: 8921",
+      "entry uses same source root: 8921",
+      "model display matches actual settings: 8921",
+      "entry starts: assignment-3\\FlowPilot-统一网站\\server.py",
+      "entry reports expected release: 8922",
+      "entry uses same source root: 8922",
+      "model display matches actual settings: 8922"
+    ],
+    "errors": []
+  },
+  "source_manifest_files": 346,
+  "online_generation_trial": "Not run for this release. No claim of full arbitrary-business acceptance.",
+  "scope": "Clean source installation and specified browser workflows; adversarial regressions must fail.",
+  "original_local_version": "Not assumed defect-free; historical runs and local credentials were not modified.",
+  "teammate_updates_preserved": "7cca672 malformed JSON import browser checks merged",
+  "runtime_retest_after_merge": 82
+}

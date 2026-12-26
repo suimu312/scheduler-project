@@ -917,7 +917,7 @@ def _generate_content(filename, env, mode, workspace=None):
         try:
             response = _execution_client("live", role=env.role).call(
                 _build_prompt(filename, env, workspace) + (
-                    "栏目动态渲染在main中，样式覆盖header/nav/nav button.active/main/.grid/.card/"
+                    "栏目动态渲染在main中，保留.flow-shell左侧栏和.flow-workspace右内容结构；样式覆盖header/nav/nav button.active/main/.grid/.card/"
                     ".actions/.primary/.muted/#notice、表单和表格。避免任何横向溢出，手机端可横滑表格。"
                     if filename == "styles.css" else ""),
                 system="你是严谨的程序员，只输出文件内容本身，不要输出解释或代码块标记。",

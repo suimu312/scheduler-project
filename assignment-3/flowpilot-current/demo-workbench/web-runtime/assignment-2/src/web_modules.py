@@ -24,7 +24,11 @@ input, select, textarea, button { max-width: 100%; }
 
 
 def ensure_responsive_guard(css: str) -> str:
-    return css if "FlowPilot responsive guard" in css else css + "\n" + RESPONSIVE_GUARD
+    if "FlowPilot responsive guard" not in css:
+        css += "\n" + RESPONSIVE_GUARD
+    if "FlowPilot stable shell" not in css:
+        css += "\n" + Path(__file__).with_name('shell-layout.css').read_text(encoding='utf-8')
+    return css
 
 
 def dump(value):
@@ -158,8 +162,11 @@ def shell(plan):
     return f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title><link rel="stylesheet" href="styles.css"></head>
-<body class="glass-app"><header><h1>{title}</h1><div id="identity"></div></header>
-<nav>{nav}</nav><main id="view"></main><div id="notice" role="status"></div>
+<body class="glass-app"><div class="flow-shell">
+<aside class="flow-sidebar"><div class="flow-brand">{title}</div><nav aria-label="业务导航">{nav}</nav><div id="identity"></div></aside>
+<div class="flow-workspace"><header class="flow-topbar"><h1>{title}</h1><button type="button" id="theme-toggle">切换主题</button></header>
+<main id="view"></main></div><div id="notice" role="status"></div></div>
+{'<!-- FLOWPILOT_WRITE_REQUIRED -->' if plan.get('writePage') is not None else ''}
 <script src="app.js"></script></body></html>"""
 
 
@@ -215,6 +222,13 @@ if(Array.isArray(db.roles)&&db.roles.every(v=>typeof v==='string')){
  for(const v of db.roles)select.add(new Option(v,v,false,v===db.role));
  select.onchange=()=>{db.role=select.value;save()};
 }
+const themeKey=key+':theme';
+document.documentElement.dataset.theme=localStorage.getItem(themeKey)||'light';
+const themeButton=document.getElementById('theme-toggle');
+if(themeButton)themeButton.onclick=()=>{
+ const value=document.documentElement.dataset.theme==='dark'?'light':'dark';
+ document.documentElement.dataset.theme=value;localStorage.setItem(themeKey,value);
+};
 go(0);
 })();
 """
@@ -539,6 +553,13 @@ steps仅允许click、fill、select(按value)、check，第二项CSS选择器，
 
 
 def verify(folder, out):
+    folder, out = Path(folder), Path(out)
+    script = (folder/'app.js').read_text(encoding='utf-8')
+    spec = json.loads((out/'input-spec.json').read_text(encoding='utf-8')) if (out/'input-spec.json').exists() else {}
+    if _needs_write(spec) and not re.search(r'^// FLOW_TEST .+$', script, re.M):
+        result = {'passed': False, 'checks': [], 'errors': [{'message': '缺少核心新增、保存、刷新回归流程，不能以静态检查通过业务验收'}]}
+        (out/'browser-report.json').write_text(dump(result), encoding='utf-8')
+        return result
     result = probe(folder, (folder/"app.js").read_bytes().decode("utf-8"))
     (out/"browser-report.json").write_text(dump(result), encoding="utf-8")
     return result
