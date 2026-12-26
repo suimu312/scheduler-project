@@ -78,6 +78,21 @@ async function run(){
       domByPage[i]=await dom();
       const view=p.locator('main').first();
       if(!(await view.count()) || !(await view.innerText()).trim()) fail('empty main');
+      const uploads=p.locator('main input[type="file"]:not([disabled])');
+      for(let f=0;f<await uploads.count();f++){
+        const input=uploads.nth(f);
+        const accept=await input.getAttribute('accept')||'';
+        if(!/json/i.test(accept)) continue;
+        const feedback=()=>p.evaluate(()=>JSON.stringify([document.body.innerText, Object.entries(localStorage)]));
+        const before=await feedback(), prior=dialogs;
+        await input.setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{bad')});
+        await p.waitForTimeout(450);
+        const responded=before!==await feedback() || prior!==dialogs;
+        checks.push({page:i,workflow:'invalid-json-upload',passed:responded});
+        if(!responded) fail('选择损坏的 JSON 文件后未显示错误。直接绑定 input[type=file] 的 change 事件，读取并校验后显示具体错误。');
+        await reset();
+        await load(i);
+      }
       const count=await actions.count();
       checks.push({page:i,buttons:count});
       const seen=new Set();
