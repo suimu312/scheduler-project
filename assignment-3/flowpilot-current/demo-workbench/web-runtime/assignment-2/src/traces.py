@@ -91,6 +91,9 @@ def collect_traces(output_dir: Path | str) -> list[dict[str, Any]]:
             item = _read_json(path)
             if isinstance(item, dict) and item.get("task_id"):
                 task_results[str(item["task_id"])] = item
+    plan = _read_json(out / "orchestration-plan.json") or {}
+    tasks = {t["task_id"]: t for t in plan.get("tasks", []) if isinstance(t, dict) and "task_id" in t}
+    stages = [_read_json(path) or {} for path in sorted((out/"stages").glob("*.json"))]
     eval_report = _read_json(out / "evaluation-report.json") or {}
     test_report = _read_json(out / "test-report.json") or {}
     remed = _read_json(out / "remediation-report.json") or {}
@@ -134,7 +137,21 @@ def collect_traces(output_dir: Path | str) -> list[dict[str, Any]]:
             result_hint = {k: v for k, v in task_results[task_id].items()
                            if k in ("status", "source", "model", "model_called", "functional_status",
                                     "attempts", "feedback", "summary")}
+        # Give judges independent evidence from the plan, actual files and stage receipts.
+        task = tasks.get(task_id, {})
+        files = task.get("outputs", [])
+        facts = [f"测试报告通过={not test_failed}，失败项={failed_checks}" if test_failed is not None else "测试结果缺失"]
+        if task_id:
+            facts.extend(f"{name} 在交付目录存在={(out/'deliverables'/name).is_file()}"
+                         for name in files if isinstance(name, str) and Path(name).name == name)
+            if result_hint:
+                facts.append("任务结果文件：" + json.dumps(result_hint, ensure_ascii=False)[:500])
+        else:
+            facts.extend(str(st.get("name"))+" "+str(st.get("status"))+" "+str(st.get("summary"))[:155]
+                         for st in stages if st.get("index", 99) <= 10)
         signals = {
+            "facts": facts,
+            "question": f"根据真实执行记录，{key} 的执行进展、产出或异常是什么？只评价该阶段或任务的执行摘要。",
             "severe_codes": severe_codes,
             "grade": grade,
             "north_star": north,
@@ -276,6 +293,7 @@ def to_eval_cases(sample: dict[str, Any]) -> list[dict[str, Any]]:
         cases.append({
             "case_id": trace["trace_id"],
             "trace_id": trace["trace_id"],
+            "question": sig.get("question"),
             "history": trace.get("history") or [],
             "answer": result_text,
             "keywords": sig.get("keywords") or [],

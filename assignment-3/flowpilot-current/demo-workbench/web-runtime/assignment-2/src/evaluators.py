@@ -318,7 +318,8 @@ class LLMJudgeEvaluator:
             "dimension": EVALUATOR_TYPES[self.type],
             "guidance": "按该 case 的最终结果判定；history 中已被重试修复的途中失败不算最终失败；"
                         "缺少判断依据时 passed 用 null，不要凭空猜测。",
-            "case": {k: v for k, v in case.items() if k != "case_id"},
+            "case": {k: v for k, v in case.items() if k not in ("case_id", "history")},
+            "execution_log": str(case.get("history") or [])[:1600],
         }, ensure_ascii=False, default=str)[:6000]
         try:
             resp = client.call(prompt, system=_JUDGE_SYSTEM, json_mode=True, temperature=0.0)
