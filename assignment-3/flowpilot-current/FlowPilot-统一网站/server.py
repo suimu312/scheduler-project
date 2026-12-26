@@ -434,7 +434,11 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.command == "GET" and url.path == "/api/health":
             self._json(200, {"ok": all(w.process.poll() is None for w in self.server.workers.values()),
-                             "apps": list(self.server.workers)})
+                             "apps": list(self.server.workers),
+                             "release": json.loads((WORKSPACE / 'release.json').read_text(encoding='utf-8')) if (WORKSPACE / 'release.json').exists() else {"version": "unversioned"},
+                             "source_root": str(WORKSPACE),
+                             "provider": model_settings().get('provider'),
+                             "model": model_settings().get('model')})
             return
         name = url.path.split("/", 2)[1] if url.path.startswith("/") else ""
         if name not in self.server.workers:

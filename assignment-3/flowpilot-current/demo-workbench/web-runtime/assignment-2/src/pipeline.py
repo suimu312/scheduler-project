@@ -77,6 +77,7 @@ def _write_reports(
     output_dir: Path, runner: StageRunner, ledger: Any = None,
 ) -> dict[str, Any]:
     """统一收口：阶段总览 + 节点验证汇总 + 用量汇总一起落盘，任一出口都不漏。"""
+    from release_guard import evidence_status
     report = runner.report()
     if len(report["stages"]) == len(STAGES):
         def read(name):
@@ -92,6 +93,7 @@ def _write_reports(
             "test": read("test").get("passed") is True,
             "integration": read("integration").get("passed") is True,
         }
+        checks["evidence_current"] = evidence_status(output_dir)["passed"]
         report["release_checks"] = checks
         report["passed"] = report["passed"] and all(checks.values())
     else:
@@ -129,7 +131,7 @@ def _load_decisions(path: str | None) -> dict[str, str] | None:
 def _s1(ctx: dict[str, Any]) -> dict[str, Any]:
     spec = load_spec(ctx["spec_path"])
     ctx["spec"] = spec
-    if ctx["exec_mode"] == "live" and spec.get("product_kind") == "web":
+    if ctx["exec_mode"] == "live" and (__import__("acceptance").detect_kind(spec) == "web"):
         (ctx["output_dir"] / "browser-required").touch()
     # 统一入口：把本轮规格落到产物目录，执行器/业务验收/页面/交付都读同一份。
     # 没有这一步时，流水线模式跑出来的产物会被执行器当成"无规格"而退化成骨架。
@@ -577,8 +579,19 @@ def _s11(ctx: dict[str, Any]) -> dict[str, Any]:
     if mode == "live":
         judges = [r for r in results if r["kind"] in ("llm_judge", "small_model")]
         if (not any(str(r["mode"]).startswith("live:") and r["passed"] is not None for r in judges)
-                or any(r["mode"] == "offline-degraded" for r in judges)):
+                or any(r["mode"] == "offline-degraded" or r.get("passed") is None for r in judges)):
             gate.update(passed=False, summary="在线评估证据缺失或模型调用降级，禁止上线")
+    if any(r.get("passed") is False for r in results):
+        gate.update(passed=False, summary="在线评估存在明确失败项，禁止上线")
+    from release_guard import asset_hashes
+    artifact_hashes = asset_hashes(out / 'final-project')
+    if (out / 'browser-required').exists():
+        test = json.loads((out / 'test-report.json').read_text(encoding='utf-8')) if (out / 'test-report.json').exists() else {}
+        browser = json.loads((out / 'browser-report.json').read_text(encoding='utf-8')) if (out / 'browser-report.json').exists() else {}
+        if (not artifact_hashes or test.get('passed') is not True
+                or test.get('artifact_hashes') != artifact_hashes
+                or browser.get('passed') is not True or browser.get('hashes') != artifact_hashes):
+            gate.update(passed=False, summary='验收证据缺失、失败或文件已修改，必须重新测试')
     emit("回归门禁", gate["summary"])
 
     report = {
@@ -595,7 +608,8 @@ def _s11(ctx: dict[str, Any]) -> dict[str, Any]:
         "attribution": attr,
         "regression": build,
         "regression_gate": gate,
-        "verdict": "hold" if not gate.get("passed", False) else "ready",
+        "artifact_hashes": artifact_hashes,
+        "verdict": "ready" if gate.get("passed") is True and not any(r.get("passed") is False for r in results) else "hold",
         "summary": (
             f"线上评测：{sample['total']} 条 trace → 采样 {sample['sampled']} → "
             f"评估 {summary['total']} 次（bad {summary['bad']}）→ "

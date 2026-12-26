@@ -71,6 +71,11 @@ def _result(
     evidence: Optional[dict[str, Any]] = None, mode: str = "offline",
 ) -> dict[str, Any]:
     """统一结果结构。bad 只在明确判定为 False 时为 True，缺信号不算 bad。"""
+    if isinstance(passed, str):
+        normalized = passed.strip().lower()
+        passed = True if normalized == "true" else False if normalized == "false" else None
+    elif passed is not None and not isinstance(passed, bool):
+        passed = None
     return {
         "case_id": case.get("case_id") or case.get("id") or "unknown",
         "evaluator": evaluator.name,

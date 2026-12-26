@@ -176,6 +176,9 @@ def test_project(project_dir: Path, output_dir: Path) -> dict[str, Any]:
             + (f"；{business.get('status')}：{business.get('evidence', '')}" if not business.get("passed") else "")
         ),
     }
+    if is_web:
+        from release_guard import asset_hashes
+        report["artifact_hashes"] = asset_hashes(project_dir)
     target = output_dir / "test-report.json"
     target.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     return report

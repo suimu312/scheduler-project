@@ -76,6 +76,20 @@ async function run(){
       await load(i);
       await recordIds();
       domByPage[i]=await dom();
+      const contrast = await p.evaluate(()=>{
+        const rgb=s=>{const m=s.match(/[\d.]+/g);return m?m.map(Number):[0,0,0,0]};
+        const blend=(a,b)=>{const alpha=a[3]??1;return a.slice(0,3).map((v,i)=>v*alpha+b[i]*(1-alpha))};
+        const lum=c=>{const a=c.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4});return .2126*a[0]+.7152*a[1]+.0722*a[2]};
+        return [...document.querySelectorAll('main h1,main h2,main h3,main label,main button,main th,main td')].filter(el=>el.getClientRects().length&&!el.disabled&&el.textContent.trim()).slice(0,120).flatMap(el=>{
+          const chain=[];for(let n=el;n;n=n.parentElement)chain.push(n);
+          let bg=[255,255,255];for(const n of chain.reverse())bg=blend(rgb(getComputedStyle(n).backgroundColor),bg);
+          const style=getComputedStyle(el),fg=blend(rgb(style.color),bg);
+          const a=lum(fg),b=lum(bg),ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+          return ratio<3?[{text:el.textContent.trim().slice(0,35),ratio:Number(ratio.toFixed(2))}]:[];
+        }).slice(0,5);
+      });
+      for(const issue of contrast)fail('主要文字对比度不足 '+issue.text+' ('+issue.ratio+':1)');
+
       const view=p.locator('main').first();
       if(!(await view.count()) || !(await view.innerText()).trim()) fail('empty main');
       const uploads=p.locator('main input[type="file"]:not([disabled])');
@@ -117,6 +131,7 @@ async function run(){
     // Exercise the model's primary write path with real form controls, never eval a test.
     const source=files.get(origin+'/app.js').toString();
     const mark=source.match(/^\/\/ FLOW_TEST (.+)$/m);
+    if(!mark && files.get(origin+'/index.html').toString().includes('FLOWPILOT_WRITE_REQUIRED')) fail('缺少核心写入与刷新验收流程');
     if(mark){
       let flowStepFailed=false;
       try{
@@ -177,7 +192,7 @@ async function run(){
         const saved=await storage();
         if(saved===initial || !saved.includes(token)) throw Error('保存未写入新记录 '+(await p.locator('body').innerText()).slice(-120));
         await load(pageIndex);
-        if(!(await storage()).includes(token) || !(await p.locator('body').innerText()).includes(token)) throw Error('刷新后列表看不到新增记录');
+        if(!(await storage()).includes(token) || !(await p.locator('main').innerText()).includes(token)) throw Error('刷新后列表看不到新增记录');
         checks.push({page:pageIndex,workflow:'create-save-reload',passed:true});
       } catch(e){if(!flowStepFailed) fail('核心表单流程 '+e.message)}
     }

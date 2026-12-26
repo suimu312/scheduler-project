@@ -108,7 +108,8 @@ def preview_url(folder: Path) -> str:
 def web_passed(folder: Path) -> bool:
     integration = engine._read_json(folder / "integration-report.json")
     test = engine._read_json(folder / "test-report.json")
-    return (integration.get("passed") is True and not integration.get("interface_failures")
+    from release_guard import evidence_status
+    return (evidence_status(folder)["passed"] and integration.get("passed") is True and not integration.get("interface_failures")
             and test.get("passed") is True
             and not any(c.get("passed") is False for c in test.get("review", {}).get("checklist", []))
             and engine._read_json(folder / "delivery-report.json").get("passed") is True
@@ -638,6 +639,15 @@ class Handler(engine.Handler):
             if mode not in ("offline", "live") or control not in ("test", "step"):
                 self._json({"error": "运行模式或审查方式不正确"}, 400)
                 return
+            if mode == 'live':
+                try:
+                    dependency = subprocess.run(['node', '-e', "require('playwright-core')"], cwd=HERE,
+                                                capture_output=True, timeout=10)
+                    if dependency.returncode:
+                        raise RuntimeError('playwright-core 未安装')
+                except (OSError, RuntimeError, subprocess.TimeoutExpired):
+                    self._json({'error': '在线网页验收需要 Node.js 20+ 与 Edge。请在 flowpilot-current 目录运行 npm ci --ignore-scripts 后再开始；尚未调用模型。'}, 409)
+                    return
             base = (WEB_REFERENCE if data.get("reference") else WEB_DEMO) / "input-spec.json"
             if data.get("tasks") or data.get("dry_run"):
                 self._json({"error": "请先导入网页规格，再在任务分解阶段编辑网页计划"}, 400)
