@@ -12,6 +12,20 @@ from decompose_extended import decompose_extended
 
 
 class WebModulesTest(unittest.TestCase):
+    def test_repair_is_explicit_and_spec_scoped(self):
+        from unittest.mock import patch
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp).resolve()/"web-012345abcdef"
+            run.mkdir()
+            (run/"input-spec.json").write_text('{"goal":"reading"}')
+            workspace = run.parent/"new"/"workspace"
+            with patch.dict(os.environ, FLOWPILOT_REPAIR_RUN=run.name):
+                self.assertEqual(web_modules.repair_source(workspace, {"goal":"reading"}), run/"deliverables")
+                self.assertIsNone(web_modules.repair_source(workspace, {"goal":"sports"}))
+            with patch.dict(os.environ, FLOWPILOT_REPAIR_RUN=""):
+                self.assertIsNone(web_modules.repair_source(workspace, {"goal":"reading"}))
+
     def test_function_body(self):
         fn = "function(root, db,save,go,toast,esc,uid,today){root.textContent='ok'}"
         self.assertEqual(web_modules.function_body(fn), "root.textContent='ok'")

@@ -895,6 +895,9 @@ def _generate_content(filename, env, mode, workspace=None):
         import web_modules
         client = _execution_client("live", role=env.role)
         try:
+            previous = web_modules.repair_source(workspace, selected)
+            if previous and filename in ("architecture.md", "styles.css"):
+                return (previous/filename).read_bytes().decode("utf-8"), False, None, None
             if filename == "architecture.md":
                 return web_modules.contract(client, selected), True, client.model, None
             if filename in ("index.html", "app.js", "test_web.py"):
@@ -907,7 +910,9 @@ def _generate_content(filename, env, mode, workspace=None):
                 error = _validate_content(filename, script, workspace, env)
                 if error:
                     raise ValueError(error)
-                return script, True, client.model, None
+                called = not previous or not json.loads(
+                    (workspace.parent/"browser-generation-0.json").read_bytes())["passed"]
+                return script, called, client.model if called else None, None
         except Exception as exc:
             raise LiveGenerationError(f"{filename}: {exc}", called=filename in ("architecture.md", "app.js"),
                                       model=client.model) from exc

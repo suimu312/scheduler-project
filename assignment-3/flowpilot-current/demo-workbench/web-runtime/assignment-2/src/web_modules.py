@@ -457,6 +457,20 @@ def repair_flow(body, report):
     return re.sub(r"^// FLOW_TEST .*$", "// FLOW_TEST " + dump(flow), body.strip(), count=1, flags=re.M)
 
 
+def repair_source(workspace, spec):
+    """Optional local repair, restricted to the exact same input and sibling runs."""
+    source = os.getenv("FLOWPILOT_REPAIR_RUN", "")
+    if not re.fullmatch(r"web-[0-9a-f]{12}", source):
+        return None
+    parent = workspace.resolve().parent.parent
+    old = (parent/source).resolve()
+    if old.parent != parent or old == workspace.resolve().parent:
+        return None
+    if json.loads((old/"input-spec.json").read_bytes()) != spec:
+        return None
+    return old/"deliverables"
+
+
 def bundle(client, spec, plan, workspace):
     refs = known_refs(spec)
     def generate(index, old="", reason=""):
@@ -494,8 +508,19 @@ steps仅允许click、fill、select(按value)、check，第二项CSS选择器，
                 return old
             reason = check.stderr[:450] or "未渲染root"
         raise ValueError(reason)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        parts = list(pool.map(generate, range(len(plan["pages"]))))
+    previous = repair_source(workspace, spec)
+    if previous:
+        script = (previous/"app.js").read_text(encoding="utf-8")
+        header = "function(root,db,save,go,toast,esc,uid,today){\n"
+        section = script.split("const pages=[" + header, 1)[1].rsplit("\n}];\n", 1)[0]
+        parts = section.split("\n},\n" + header)
+        if len(parts) != len(plan["pages"]):
+            raise ValueError("无法辨认旧版模块边界")
+        (workspace.parent/"repair-source.json").write_text(dump({"run":previous.parent.name,
+            "strategy":"recheck-all-and-repair-failing-pages"}),encoding="utf-8")
+    else:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            parts = list(pool.map(generate, range(len(plan["pages"]))))
     def assemble():
         functions = ["function(root,db,save,go,toast,esc,uid,today){\n"+part+"\n}" for part in parts]
         script = "(()=>{'use strict';const seed="+dump(plan["state"])+";\nconst pages=["+",\n".join(functions)+"];\n"+RUNTIME
