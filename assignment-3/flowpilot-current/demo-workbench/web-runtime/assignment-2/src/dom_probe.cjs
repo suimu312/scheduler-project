@@ -1,14 +1,12 @@
 // Isolated browser context: inspect initialized DOM without changing saved runs.
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
-let playwright;
-try { playwright = require('playwright'); }
-catch {
-  playwright = require(path.join(process.env.USERPROFILE || process.env.HOME,
-    '.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));
-}
+const playwright = require('playwright-core');
 (async () => {
-  const browser = await playwright.chromium.launch({channel: process.env.FLOWPILOT_BROWSER || 'msedge', headless:true});
+  const browser = await playwright.chromium.launch({
+    channel: process.env.FLOW_BROWSER || process.env.FLOWPILOT_BROWSER || 'msedge',
+    headless:true, args:['--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']
+  });
   try {
     const page = await browser.newPage();
     const errors = [];

@@ -6,7 +6,7 @@ const flowOnly = process.env.FLOW_ONLY === '1';
 const files = new Map(['index.html','styles.css','app.js'].map(name =>
   [origin+'/'+name, fs.readFileSync(path.join(dir,name))]));
 async function run(){
-  const browser = await chromium.launch({headless:true,channel:process.env.FLOW_BROWSER || 'msedge',args:['--disable-background-networking']});
+  const browser = await chromium.launch({headless:true,channel:process.env.FLOW_BROWSER || 'msedge',args:['--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});
   const checks=[], errors=[], ids=new Set();
   const hashes=Object.fromEntries([...files].map(([url,data])=>[url.split('/').pop(),
     require('node:crypto').createHash('sha256').update(data).digest('hex')]));
