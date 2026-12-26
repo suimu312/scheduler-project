@@ -126,6 +126,21 @@ def test_project(project_dir: Path, output_dir: Path) -> dict[str, Any]:
         check["name"] = "clean-env-verify"
         checks.append(check)
 
+    if is_web and (output_dir / "browser-required").exists():
+        import web_modules
+        try:
+            result = web_modules.verify(project_dir, output_dir)
+        except Exception as exc:
+            result = {"passed": False, "errors": [str(exc)[:500]]}
+            (output_dir / "browser-report.json").write_text(json.dumps(result), encoding="utf-8")
+        checks.append({"name": "browser-interactions", "passed": result["passed"],
+                       "exit_code": 0 if result["passed"] else 1,
+                       "stdout": json.dumps(result.get("checks", []), ensure_ascii=False),
+                       "stderr": json.dumps(result["errors"], ensure_ascii=False)})
+        if not result["passed"]:
+            business.update(passed=False, status="浏览器验收未通过", exit_code=1,
+                            evidence=str(result["errors"])[:500])
+
     passed = all(check["exit_code"] == 0 for check in checks)
     failed_names = [check["name"] for check in checks if check["exit_code"] != 0]
     report = {

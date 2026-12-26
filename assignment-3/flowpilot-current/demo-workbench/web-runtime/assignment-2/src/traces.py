@@ -80,7 +80,17 @@ def collect_traces(output_dir: Path | str) -> list[dict[str, Any]]:
     """
     out = Path(output_dir)
     events = _read_jsonl(out / "events.jsonl")
-    task_results = _read_json(out / "task-results" / "__index__.json")
+    # 执行器按 task_id 逐个落盘 task-results/<id>.json，并不存在 __index__.json。
+    # 逐文件读回，才能让线上评测看到任务的最终状态而不是只凭事件日志猜测。
+    task_results: dict[str, dict[str, Any]] = {}
+    results_dir = out / "task-results"
+    if results_dir.is_dir():
+        for path in sorted(results_dir.glob("*.json")):
+            if path.name.startswith("__"):
+                continue
+            item = _read_json(path)
+            if isinstance(item, dict) and item.get("task_id"):
+                task_results[str(item["task_id"])] = item
     eval_report = _read_json(out / "evaluation-report.json") or {}
     test_report = _read_json(out / "test-report.json") or {}
     remed = _read_json(out / "remediation-report.json") or {}
@@ -120,9 +130,10 @@ def collect_traces(output_dir: Path | str) -> list[dict[str, Any]]:
             })
         task_id = key.split(":", 1)[1] if key.startswith("task:") else None
         result_hint: dict[str, Any] = {}
-        if task_results and isinstance(task_results.get(task_id), dict):
+        if task_id and isinstance(task_results.get(task_id), dict):
             result_hint = {k: v for k, v in task_results[task_id].items()
-                           if k in ("status", "source", "model", "model_called", "functional_status")}
+                           if k in ("status", "source", "model", "model_called", "functional_status",
+                                    "attempts", "feedback", "summary")}
         signals = {
             "severe_codes": severe_codes,
             "grade": grade,
@@ -277,6 +288,9 @@ def to_eval_cases(sample: dict[str, Any]) -> list[dict[str, Any]]:
             "expected_files": sig.get("expected_files") or [],
             "present_files": sig.get("present_files") or [],
             "severe_codes": sig.get("severe_codes") or [],
+            "final_status": sig.get("status"),
+            "task_attempts": sig.get("attempts"),
+            "task_feedback": str(sig.get("feedback") or "")[:300],
             "source": "online-trace",
             "tags": item.get("tags") or [],
         })

@@ -472,7 +472,14 @@ def validate_tasks(tasks: list[TaskEnvelope], spec: dict[str, Any]) -> list[str]
         elif task.spec_ref not in refs:
             errors.append(f"{task.task_id} 的 spec_ref={task.spec_ref} 无法追溯到规格需求条目")
 
-    uncovered = [ref for ref in refs if ref not in {task.spec_ref for task in tasks}]
+    covered = {task.spec_ref for task in tasks}
+    for task in tasks:
+        extra = task.inputs.get("requirement_refs", [])
+        if not isinstance(extra, list) or any(not isinstance(r, str) or r not in refs for r in extra):
+            errors.append(f"{task.task_id} 引用了不存在的需求")
+        else:
+            covered.update(extra)
+    uncovered = [ref for ref in refs if ref not in covered]
     if uncovered:
         errors.append("以下需求没有被任何任务覆盖：" + ", ".join(uncovered))
 
@@ -486,7 +493,9 @@ def coverage_matrix(tasks: list[TaskEnvelope], spec: dict[str, Any]) -> dict[str
     orphan: list[str] = []
     for task in tasks:
         if task.spec_ref in mapping:
-            mapping[task.spec_ref].append(task.task_id)
+            for ref in dict.fromkeys([task.spec_ref, *task.inputs.get("requirement_refs", [])]):
+                if ref in mapping:
+                    mapping[ref].append(task.task_id)
         else:
             orphan.append(f"{task.task_id}:{task.spec_ref}" if task.spec_ref else task.task_id)
     roles: dict[str, int] = {}

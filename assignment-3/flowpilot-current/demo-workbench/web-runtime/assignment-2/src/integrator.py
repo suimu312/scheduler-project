@@ -54,7 +54,18 @@ def _check_interfaces(final_project: Path) -> list[dict[str, Any]]:
     html_ids = set(re.findall(r'\bid=["\']([^"\']+)["\']', html))
     runtime_ids: set[str] = set()
     probe_error = ""
-    if dom_ids - html_ids:
+    # Match observed dynamic IDs only to the exact bundle exercised by the browser.
+    evidence = final_project.parent / "browser-report.json"
+    if evidence.exists():
+        import hashlib
+        report = json.loads(evidence.read_text(encoding="utf-8"))
+        if report.get("passed") and all(
+            (final_project / name).is_file() and
+            hashlib.sha256((final_project / name).read_bytes()).hexdigest() == report.get("hashes", {}).get(name)
+            for name in ("index.html", "styles.css", "app.js")
+        ):
+            runtime_ids.update(report.get("ids", []))
+    if dom_ids - html_ids - runtime_ids:
         node = shutil.which("node")
         if node:
             try:
@@ -67,7 +78,7 @@ def _check_interfaces(final_project: Path) -> list[dict[str, Any]]:
                     probe_error = "浏览器 DOM 复核不可用，缺失接口未放行"
                 else:
                     data = json.loads(probe.stdout)
-                    runtime_ids = set(data["ids"])
+                    runtime_ids.update(data["ids"])
                     if data.get("errors"):
                         checks.append({"name": "browser-runtime", "passed": False,
                                        "detail": "; ".join(data["errors"])})

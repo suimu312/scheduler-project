@@ -78,6 +78,24 @@ def _write_reports(
 ) -> dict[str, Any]:
     """统一收口：阶段总览 + 节点验证汇总 + 用量汇总一起落盘，任一出口都不漏。"""
     report = runner.report()
+    if len(report["stages"]) == len(STAGES):
+        def read(name):
+            path = output_dir / (name + "-report.json")
+            return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        checks = {
+            "stages": all(row["status"] == "done" for row in report["stages"]),
+            "evaluation": read("evaluation").get("north_star", {}).get("gate_passed") is True,
+            "remediation": read("remediation").get("verdict") == "accepted",
+            "online": read("online-eval").get("regression_gate", {}).get("passed") is True,
+            "delivery": read("delivery").get("passed") is True,
+            "browser": not (output_dir / "browser-required").exists() or read("browser").get("passed") is True,
+            "test": read("test").get("passed") is True,
+            "integration": read("integration").get("passed") is True,
+        }
+        report["release_checks"] = checks
+        report["passed"] = report["passed"] and all(checks.values())
+    else:
+        report["passed"] = False
     # 收尾统一刷新回执哈希到最终态：events/evidence 会在后续阶段合法变化。
     finalize_receipts(report["stages"], output_dir)
     if ledger is not None:
@@ -111,6 +129,8 @@ def _load_decisions(path: str | None) -> dict[str, str] | None:
 def _s1(ctx: dict[str, Any]) -> dict[str, Any]:
     spec = load_spec(ctx["spec_path"])
     ctx["spec"] = spec
+    if ctx["exec_mode"] == "live" and spec.get("product_kind") == "web":
+        (ctx["output_dir"] / "browser-required").touch()
     # 统一入口：把本轮规格落到产物目录，执行器/业务验收/页面/交付都读同一份。
     # 没有这一步时，流水线模式跑出来的产物会被执行器当成"无规格"而退化成骨架。
     (ctx["output_dir"] / "input-spec.json").write_text(
@@ -494,7 +514,7 @@ def _s10(ctx: dict[str, Any]) -> dict[str, Any]:
         "verification": make_receipt(
             "s10.remediation / run_remediation", ctx["output_dir"],
             inputs=["evaluation-report.json"], outputs=["remediation-report.json"],
-            passed=True,  # 诊断层：回执证明处置闭环跑完；verdict 见 detail
+            passed=rr["verdict"] == "accepted",
             evidence=["remediation-report.json"],
             detail=f"处置 {rr['verdict']}，{rr['cycles']} 轮，最终档位 {rr['final_evaluation']['grade']}",
         ),
@@ -554,6 +574,11 @@ def _s11(ctx: dict[str, Any]) -> dict[str, Any]:
     #    offline 演示里把「当前结果」当作修复后结果——若仍有 bad 就是未修复，禁止上线。
     regression_file = out / "regression" / "cases.jsonl"
     gate = check_regression(regression_file, pack, results)
+    if mode == "live":
+        judges = [r for r in results if r["kind"] in ("llm_judge", "small_model")]
+        if (not any(str(r["mode"]).startswith("live:") and r["passed"] is not None for r in judges)
+                or any(r["mode"] == "offline-degraded" for r in judges)):
+            gate.update(passed=False, summary="在线评估证据缺失或模型调用降级，禁止上线")
     emit("回归门禁", gate["summary"])
 
     report = {
@@ -570,7 +595,7 @@ def _s11(ctx: dict[str, Any]) -> dict[str, Any]:
         "attribution": attr,
         "regression": build,
         "regression_gate": gate,
-        "verdict": "hold" if not gate.get("passed", True) else "ready",
+        "verdict": "hold" if not gate.get("passed", False) else "ready",
         "summary": (
             f"线上评测：{sample['total']} 条 trace → 采样 {sample['sampled']} → "
             f"评估 {summary['total']} 次（bad {summary['bad']}）→ "
@@ -593,7 +618,7 @@ def _s11(ctx: dict[str, Any]) -> dict[str, Any]:
             "s11.attribution / check_regression", out,
             inputs=["events.jsonl", "trace-sample.json"],
             outputs=["online-eval-report.json", "attribution-report.json", "regression/cases.jsonl"],
-            passed=bool(gate.get("passed", True)),  # 回归门禁是真正的上线结论
+            passed=gate.get("passed") is True,  # 回归门禁是真正的上线结论
             evidence=["online-eval-report.json", "regression/cases.jsonl"],
             detail=f"上线判定 {report['verdict']}；{gate['summary']}",
         ),
@@ -635,7 +660,7 @@ def _render_online_eval_md(report: dict[str, Any]) -> str:
         "## 回归门禁",
         "",
         f"- 结论：{report['regression_gate']['summary']}",
-        f"- 上线判定：{'通过' if report['regression_gate'].get('passed', True) else '暂缓'}",
+        f"- 上线判定：{'通过' if report['regression_gate'].get('passed') is True else '暂缓'}",
     ]
     return "\n".join(lines) + "\n"
 
@@ -784,7 +809,7 @@ def _run_pipeline_body(
     print(f"[完成] 事件流：{output_dir / 'events.jsonl'}（{ctx['event_log'].count()} 条）")
     delivery = ctx.get("delivery", {})
     passed = bool(delivery.get("passed")) and report_final["passed"]
-    print(f"[结果] {'全部通过' if passed else '存在失败阶段'}")
+    print(f"[结果] {'全部通过' if passed else '禁止上线，请检查阶段报告和回归门禁'}")
     return 0 if passed else 1
 
 

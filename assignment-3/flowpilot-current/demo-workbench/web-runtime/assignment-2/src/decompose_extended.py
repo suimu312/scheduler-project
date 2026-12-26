@@ -90,7 +90,7 @@ def _tasks_from_plan(spec: dict[str, Any]) -> list[TaskEnvelope]:
     return tasks
 
 
-def _web_tasks(spec: dict[str, Any]) -> list[TaskEnvelope]:
+def _web_tasks(spec: dict[str, Any], live=False) -> list[TaskEnvelope]:
     """Bind the source requirements to browser artifacts without rewriting the design."""
     refs = known_refs(spec)
     remaining = list(refs)
@@ -116,16 +116,24 @@ def _web_tasks(spec: dict[str, Any]) -> list[TaskEnvelope]:
                     [analysis], "存储|保存|刷新")]
     html = add("coder", "index.html", "按本轮需求实现电脑端单页界面，引用同目录 styles.css 和 app.js",
                base, "展示|显示|列表")
+    if live and not base:
+        tasks[-1].outputs.insert(0, "architecture.md")
     css = add("coder", "styles.css", "实现电脑端页面布局、控件样式和操作反馈", [html], "页面|界面|操作")
     js = add("coder", "app.js", "在同一页面内实现规格要求的业务操作、数据处理和状态更新", [html], "勾选|完成")
     site = [html, css, js]
     tests = [add("test-engineer", "test_web.py", "验证网页入口、资源引用及规格中的业务交互", site, "删除|刷新")]
     if len(refs) >= 3:
         docs = add("reviewer", "README.md", "编写网页启动方式、操作流程和验收说明", site, "使用|启动")
-        while len(remaining) > 1:
-            tests.append(add("test-engineer", f"test_req_{len(tasks)+1}.py",
-                             "补充网页验收测试，覆盖 " + refs[remaining[0]], site, ".*"))
         add("delivery", "DELIVERY.md", "核对网页文件、测试和交付说明", tests + [docs], "交付|验收")
+    # A browser application has one shared state and one executable bundle.
+    for task in tasks:
+        if live:
+            task.inputs["browser_modules"] = True
+        if task.role == "coder" or task.role == "test-engineer":
+            task.inputs["requirement_refs"] = list(refs)
+            task.acceptance = list(refs.values())
+        if task.outputs == ["app.js"]:
+            task.depends_on = [html, css]
     return tasks
 
 
@@ -146,7 +154,7 @@ def decompose_extended(
         tasks = _tasks_from_plan(spec)
         source = "execution_plan"
     elif spec.get("requirements") and detect_kind(spec) == "web":
-        tasks = _web_tasks(spec)
+        tasks = _web_tasks(spec, live=mode == "live")
         source = "web-design"
     elif mode == "live" and client is not None:
         tasks, note = _llm_tasks(spec, client)

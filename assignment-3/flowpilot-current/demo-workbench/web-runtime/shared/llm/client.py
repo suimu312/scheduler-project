@@ -14,6 +14,7 @@ import json
 import os
 import urllib.error
 import urllib.request
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
@@ -161,6 +162,19 @@ class LLMClient:
         }
 
         def post(body: dict[str, Any]) -> dict[str, Any]:
+            for delay in (3, 9, 25, 0):
+                try:
+                    return request_once(body)
+                except (urllib.error.URLError, ConnectionError, TimeoutError) as exc:
+                    if not delay or (isinstance(exc, urllib.error.HTTPError)
+                                     and exc.code not in (408, 500, 502, 503, 504)):
+                        raise
+                    time.sleep(delay)
+
+        def request_once(body: dict[str, Any]) -> dict[str, Any]:
+            streaming = self.model.startswith("qwen") and "dashscope" in self.base_url
+            if streaming:
+                body = dict(body, stream=True, stream_options={"include_usage": True}, enable_thinking=False)
             req = urllib.request.Request(
                 f"{self.base_url}/chat/completions",
                 data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
@@ -168,7 +182,26 @@ class LLMClient:
                 method="POST",
             )
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                return json.loads(resp.read().decode("utf-8"))
+                if not streaming:
+                    return json.loads(resp.read().decode("utf-8"))
+                chunks, usage, finish = [], {}, None
+                for line in resp:
+                    if not line.startswith(b"data:"):
+                        continue
+                    raw = line[5:].strip()
+                    if raw == b"[DONE]":
+                        break
+                    part = json.loads(raw)
+                    usage = part.get("usage") or usage
+                    for choice in part.get("choices", []):
+                        chunks.append(choice["delta"].get("content") or "")
+                        finish = choice.get("finish_reason") or finish
+                if not finish:
+                    raise ConnectionError("模型流提前结束")
+                if finish != "stop":
+                    raise ValueError(f"模型输出不完整，结束原因 {finish}")
+                return {"model": self.model, "usage": usage,
+                        "choices": [{"message": {"content": "".join(chunks)}}]}
 
         try:
             body = post(payload)

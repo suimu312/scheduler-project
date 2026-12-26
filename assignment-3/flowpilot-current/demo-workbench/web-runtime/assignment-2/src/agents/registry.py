@@ -697,7 +697,7 @@ def _validate_content(
 _STDLIB = set(getattr(sys, "stdlib_module_names", ())) | {"__future__"}
 
 
-def _spec_context(workspace: Optional[Path] = None, limit: int = 12) -> str:
+def _spec_context(workspace: Optional[Path] = None, limit: int | None = None) -> str:
     """把本轮设计规格的标题/目标/需求塞进提示词，避免模型凭空想象业务（比如把 CLI 工具写成微服务）。"""
     if not workspace:
         return ""
@@ -891,11 +891,35 @@ def _generate_content(filename, env, mode, workspace=None):
     if mode != "live":
         return _content_for(filename, env, workspace), False, None, None
 
+    if is_web and not selected.get("execution_plan") and env.inputs.get("browser_modules"):
+        import web_modules
+        client = _execution_client("live", role=env.role)
+        try:
+            if filename == "architecture.md":
+                return web_modules.contract(client, selected), True, client.model, None
+            if filename in ("index.html", "app.js", "test_web.py"):
+                plan = json.loads((workspace / "architecture.md").read_text(encoding="utf-8"))
+                if filename == "index.html":
+                    return web_modules.shell(plan), False, None, None
+                if filename == "test_web.py":
+                    return web_modules.asset_tests(plan), False, None, None
+                script = web_modules.bundle(client, selected, plan, workspace)
+                error = _validate_content(filename, script, workspace, env)
+                if error:
+                    raise ValueError(error)
+                return script, True, client.model, None
+        except Exception as exc:
+            raise LiveGenerationError(f"{filename}: {exc}", called=filename in ("architecture.md", "app.js"),
+                                      model=client.model) from exc
+
     response = None
     for attempt in range(2):
         try:
             response = _execution_client("live", role=env.role).call(
-                _build_prompt(filename, env, workspace),
+                _build_prompt(filename, env, workspace) + (
+                    "栏目动态渲染在main中，样式覆盖header/nav/nav button.active/main/.grid/.card/"
+                    ".actions/.primary/.muted/#notice、表单和表格。避免任何横向溢出，手机端可横滑表格。"
+                    if filename == "styles.css" else ""),
                 system="你是严谨的程序员，只输出文件内容本身，不要输出解释或代码块标记。",
                 temperature=0.2)
             break
@@ -917,6 +941,9 @@ def _generate_content(filename, env, mode, workspace=None):
         if fixed is not None:
             if base_css and not fixed.startswith(base_css):
                 fixed = base_css + "\n/* Generated business layout extension */\n" + fixed
+            if filename.lower() == "styles.css":
+                import web_modules
+                fixed = web_modules.ensure_responsive_guard(fixed)
             return fixed, True, response.model, None
         if workspace:
             candidate = Path(workspace).parent / "generation-candidates" / env.task_id / Path(filename).name
@@ -924,6 +951,9 @@ def _generate_content(filename, env, mode, workspace=None):
             candidate.write_text(content, encoding="utf-8", newline="")
         raise LiveGenerationError(f"{filename} 生成内容未通过校验：{error}；候选保留供审核，未替换为模板",
                                   called=True, model=response.model)
+    if filename.lower() == "styles.css" and is_web:
+        import web_modules
+        content = web_modules.ensure_responsive_guard(content)
     return content, True, response.model, None
 
 

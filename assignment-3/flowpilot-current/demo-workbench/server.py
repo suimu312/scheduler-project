@@ -112,7 +112,10 @@ def web_passed(folder: Path) -> bool:
             and test.get("passed") is True
             and not any(c.get("passed") is False for c in test.get("review", {}).get("checklist", []))
             and engine._read_json(folder / "delivery-report.json").get("passed") is True
-            and engine._read_json(folder / "stages/06-test.json").get("decision") in ("approve", "skip", "continue")
+            and engine._read_json(folder / "stages/06-test.json").get("decision") == "approve"
+            and engine._read_json(folder / "evaluation-report.json").get("north_star", {}).get("gate_passed") is True
+            and engine._read_json(folder / "remediation-report.json").get("verdict") == "accepted"
+            and engine._read_json(folder / "online-eval-report.json").get("regression_gate", {}).get("passed") is True
             and engine._read_json(folder / "pipeline-report.json").get("passed") is True
             and web_deliverable(folder))
 

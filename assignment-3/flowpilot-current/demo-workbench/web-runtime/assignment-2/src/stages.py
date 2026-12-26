@@ -197,9 +197,7 @@ class StageRunner:
         return {
             "generated_at": now_iso(),
             "stage_count": len(states),
-            "passed": all(
-                item["status"] in ("done", "skipped") for item in states
-            ),
+            "passed": all(item["status"] == "done" for item in states),
             "stages": states,
             "summary": (
                 f"{len(states)} 个独立阶段，"

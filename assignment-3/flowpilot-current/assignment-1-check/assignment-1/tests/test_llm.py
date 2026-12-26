@@ -60,6 +60,17 @@ class TimeoutTest(unittest.TestCase):
         self.assertEqual(client.ledger()["calls"], 1)
 
 
+    def test_reset_retries_without_changing_prompt(self):
+        client = llm.LlmClient(_cfg(timeout_s=2))
+        with mock.patch.object(llm.urllib.request, "urlopen",
+                               side_effect=[ConnectionResetError(), _Resp(_reply("{}"))]) as post, \
+             mock.patch.object(llm.time, "sleep") as sleep:
+            self.assertEqual(client.chat_json("s", "u"), {})
+            self.assertEqual(post.call_count, 2)
+            sleep.assert_called_once_with(3)
+            self.assertEqual(post.call_args_list[0].args[0].data, post.call_args_list[1].args[0].data)
+
+
 class LedgerTest(unittest.TestCase):
     def test_success_records_usage(self):
         client = llm.LlmClient(_cfg())

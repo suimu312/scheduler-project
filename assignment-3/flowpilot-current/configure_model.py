@@ -24,9 +24,11 @@ def main():
         key = getpass.getpass('API Key（不显示输入）：').strip()
         if not key or any(c in key for c in '\r\n\x00') or any(c in base for c in '\r\n\x00'):
             raise ValueError('密钥或接口地址无效')
+        # 千问等返回结构化 JSON 的模型默认 2600 token 容易截断，按接口能力提高上限。
+        max_tokens = '32768' if (model.startswith('qwen') and 'dashscope' in base) else '8192'
         body = (f'LLM_API_KEY={key}\nLLM_BASE_URL={base}\nLLM_MODEL={model}\n'
                 f'LLM_EXEC_API_KEY={key}\nLLM_EXEC_BASE_URL={base}\nLLM_EXEC_MODEL={model}\n'
-                'LLM_TIMEOUT_S=930\n')
+                f'LLM_MAX_TOKENS={max_tokens}\nLLM_TIMEOUT_S=930\n')
         for target in (ROOT / 'assignment-1-check/assignment-1/.env', ROOT / 'demo-workbench/.env'):
             target.write_text(body, encoding='utf-8')
     (ROOT / 'FlowPilot-统一网站/model-config.json').write_text(

@@ -117,19 +117,34 @@ class LlmClient:
     def chat_json(self, system: str, user: str, tag: str = "") -> Dict[str, Any]:
         """发一轮，返回解析后的 dict；解析失败自动重问一次（json_retries）。"""
         last: Exception | None = None
+        temperature: float | None = None
         for attempt in range(self.json_retries + 1):
-            text = self.chat_text(system, user, tag=tag, attempt=attempt)
             try:
+                text = self.chat_text(system, user, tag=tag, attempt=attempt,
+                                      temperature=temperature)
                 return _extract_json(text)
             except LlmError as exc:
+                # Transport retries already share one wall-clock deadline.
+                # Never treat an expired request as a malformed model response.
+                if isinstance(exc.__cause__, (TimeoutError, ConnectionError, urllib.error.URLError)):
+                    raise
                 last = exc
                 if attempt < self.json_retries:
-                    user = (
-                        user
-                        + "\n\n上一轮你的输出不是合法 JSON，解析错误如下：\n"
-                        + str(exc)
-                        + "\n请只输出一个 JSON 对象，不要解释、不要 Markdown 围栏。"
-                    )
+                    if "长度上限" in str(exc):
+                        # 输出过长通常是反复展开已有条目；降温度并要求精简重试。
+                        temperature = max(0.2, self.temperature * 0.5)
+                        user = (
+                            user
+                            + "\n\n上一轮输出达到长度上限，请精简表述、不要重复展开已有条目，"
+                            "直接输出一个完整紧凑的 JSON 对象。"
+                        )
+                    else:
+                        user = (
+                            user
+                            + "\n\n上一轮你的输出不是合法 JSON，解析错误如下：\n"
+                            + str(exc)
+                            + "\n请只输出一个 JSON 对象，不要解释、不要 Markdown 围栏。"
+                        )
         raise LlmError(f"模型连续 {self.json_retries + 1} 次没有给出合法 JSON：{last}")
 
     def _notify(self, tag: str, ok: bool, detail: str) -> None:
@@ -142,7 +157,24 @@ class LlmClient:
 
     def _post(self, req: urllib.request.Request) -> Dict[str, Any]:
         with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+            if not json.loads(req.data).get("stream"):
+                return json.loads(resp.read().decode("utf-8"))
+            text, usage, finish = [], {}, None
+            for line in resp:
+                if not line.startswith(b"data:"):
+                    continue
+                raw = line[5:].strip()
+                if raw == b"[DONE]":
+                    break
+                part = json.loads(raw)
+                usage = part.get("usage") or usage
+                for choice in part.get("choices", []):
+                    text.append(choice["delta"].get("content") or "")
+                    finish = choice.get("finish_reason") or finish
+            if not finish:
+                raise ConnectionError("模型流提前结束")
+            return {"choices": [{"message": {"content": "".join(text)}}],
+                    "usage": usage, "finish_reason": finish}
 
     def _post_with_deadline(self, req: urllib.request.Request, tag: str) -> Dict[str, Any]:
         """把请求放进守护线程里跑，到点就返回，不再被挂住的连接拖住。
@@ -155,7 +187,16 @@ class LlmClient:
 
         def work() -> None:
             try:
-                box["data"] = self._post(req)
+                for delay in (3, 9, 25, 0):
+                    try:
+                        box["data"] = self._post(req)
+                        break
+                    except (urllib.error.URLError, ConnectionError, TimeoutError) as exc:
+                        if not delay or (isinstance(exc, urllib.error.HTTPError)
+                                         and exc.code not in (408, 500, 502, 503, 504)):
+                            raise
+                        self._notify(tag, False, f"连接不稳定，{delay} 秒后重试")
+                        time.sleep(delay)
             except BaseException as exc:  # noqa: BLE001 - 原样回传给调用线程
                 box["error"] = exc
 
@@ -168,7 +209,8 @@ class LlmClient:
             raise box["error"]
         return box["data"]
 
-    def chat_text(self, system: str, user: str, tag: str = "", attempt: int = 0) -> str:
+    def chat_text(self, system: str, user: str, tag: str = "", attempt: int = 0,
+                  temperature: float | None = None) -> str:
         if not self.is_live:
             raise LlmError("offline 模式下不调用模型，请走 offline.py 的规则引擎")
         payload = {
@@ -177,12 +219,14 @@ class LlmClient:
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
-            "temperature": self.temperature,
+            "temperature": self.temperature if temperature is None else temperature,
             "max_tokens": self.max_tokens,
             "stream": False,
         }
         if self.thinking in ("enabled", "disabled", "auto"):
             payload["thinking"] = {"type": self.thinking}
+        if self.model.startswith("qwen") and "dashscope" in self.base_url:
+            payload.update(stream=True, stream_options={"include_usage": True}, enable_thinking=False)
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         req = urllib.request.Request(
             f"{self.base_url}/chat/completions",
@@ -207,13 +251,14 @@ class LlmClient:
                 f"模型接口返回 HTTP {exc.code}（{tag or 'chat'}）。\n"
                 f"常见原因：key 无效 / 模型名不存在 / 该模型未开通 / 余额不足。\n详情：{detail}"
             ) from exc
-        except urllib.error.URLError as exc:
+        except (urllib.error.URLError, ConnectionError) as exc:
+            reason = getattr(exc, "reason", str(exc))
             self.fail += 1
             self.seconds += time.time() - started
-            self.last_error = f"URLError: {exc.reason}"
-            self._notify(tag, False, f"网络错误：{exc.reason}")
+            self.last_error = f"URLError: {reason}"
+            self._notify(tag, False, f"网络错误：{reason}")
             raise LlmError(
-                f"连不上模型服务（{self.base_url}）：{exc.reason}。\n"
+                f"连不上模型服务（{self.base_url}）：{reason}。\n"
                 "检查网络 / 代理，或改用 --mode offline。"
             ) from exc
         except TimeoutError as exc:
@@ -238,6 +283,12 @@ class LlmClient:
             self.fail += 1
             self._notify(tag, False, "content 为空")
             raise LlmError("模型返回 content 为空")
+        finish = data.get("finish_reason")
+        if finish and finish != "stop":
+            self.fail += 1
+            self.last_error = f"模型输出不完整，结束原因 {finish}"
+            self._notify(tag, False, f"输出截断 {finish}")
+            raise LlmError(f"模型输出达到长度上限，结束原因 {finish}（{tag or 'chat'}）")
         self.ok += 1
         self._notify(tag, True, f"{len(content)} 字")
         return content

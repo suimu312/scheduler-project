@@ -614,7 +614,11 @@ $('#file').onchange=async e=>{
   if(!file)return;
   try{
     if(file.size>2*1024*1024)throw Error('请选择小于 2 MB 的文本或设计规格文件。');
+    if(/\.(docx?|pdf|xlsx?|pptx?|zip|png|jpe?g|gif)$/i.test(file.name))
+      throw Error('不支持直接读取 ' + file.name.split('.').pop() + ' 二进制文件；请先另存为 .txt / .md / .json 后再导入。');
     const text=(await file.text()).trim();
+    if(/[\u0000-\u0008\u000E-\u001F]/.test(text))
+      throw Error('文件内容疑似二进制或压缩格式，请另存为纯文本后再导入，避免乱码。');
     if(/\.json$/i.test(file.name)){
       const data=JSON.parse(text),spec=data.spec||data;
       if(typeof spec.title!=='string'||!spec.title.trim()||!Array.isArray(spec.requirements)||!spec.requirements.length||

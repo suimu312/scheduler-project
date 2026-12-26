@@ -17,7 +17,7 @@ catch {
     await page.route(/^https?:/, route => route.abort());
     await page.goto(pathToFileURL(path.resolve(process.argv[2])).href, {waitUntil:'load', timeout:15000});
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    const ids = await page.locator('[id]').evaluateAll(nodes => nodes.map(node => node.id));
+    const ids = await page.locator('[id]').evaluateAll(nodes => nodes.map(node => node.getAttribute('id')));
     process.stdout.write(JSON.stringify({ids, errors}));
   } finally { await browser.close(); }
 })().catch(error => {process.stderr.write(error.message); process.exitCode=1;});

@@ -311,6 +311,8 @@ class LLMJudgeEvaluator:
         prompt = json.dumps({
             "rubric": self.rubric,
             "dimension": EVALUATOR_TYPES[self.type],
+            "guidance": "按该 case 的最终结果判定；history 中已被重试修复的途中失败不算最终失败；"
+                        "缺少判断依据时 passed 用 null，不要凭空猜测。",
             "case": {k: v for k, v in case.items() if k != "case_id"},
         }, ensure_ascii=False, default=str)[:6000]
         try:
@@ -363,9 +365,20 @@ class SmallModelEvaluator:
         client = ctx.get("client") or self.client
         mode = getattr(client, "mode", "offline")
         if mode == "live":
+            # 最终任务状态与测试结果是不可伪造的事实基准：优先按最终结果判定，
+            # 不把已经自动修复的途中失败/重试日志误判为线上坏案例。
+            final_status = case.get("final_status")
+            if final_status in ("failed", "rejected", "skipped"):
+                return _result(case, self, score=0.0, passed=False,
+                               reason=f"任务最终状态为 {final_status}：{str(case.get('task_feedback') or '')[:160]}",
+                               evidence={"final_status": final_status}, mode="final-outcome")
             prompt = json.dumps({
-                "task": "快速判断该 case 是否通过，只输出 JSON: {passed, reason}",
-                "dimension": EVALUATOR_TYPES[self.type], "case": case,
+                "task": "快速判断该 case 的最终结果是否通过，只输出 JSON: {passed, reason}。"
+                        "以 final_status / test_passed / severe_codes 等最终信号为准；"
+                        "history 里已被重试修复的途中失败不算最终失败；缺最终信号时 passed 用 null，不要猜测。",
+                "dimension": EVALUATOR_TYPES[self.type],
+                "case": {k: v for k, v in case.items() if k not in ("history", "steps")},
+                "history_summary": str(case.get("answer") or "")[:600],
             }, ensure_ascii=False, default=str)[:4000]
             try:
                 resp = client.call(prompt, system=_JUDGE_SYSTEM, json_mode=True, temperature=0.0)

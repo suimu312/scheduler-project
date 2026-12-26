@@ -130,6 +130,11 @@ class ReviewRunner(pipeline.StageRunner):
     def _ask(self, state):
         failed = state.status == "failed"
         # A 侧规格/分解失败仍需修正规格，不允许直接放行；其余失败或测试审查都交给用户决定。
+        if self.context.get("exec_mode") == "live" and not self.single:
+            if failed:
+                return "retry" if state.attempts == 1 and state.key == "execute" else "reject"
+            if state.key == "test":
+                return "approve"
         if not failed and not self.single and state.key != "test":
             return super()._ask(state)
         if failed and state.side == "A" and state.key in ("intake", "review", "decompose", "orchestrate"):
