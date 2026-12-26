@@ -413,6 +413,10 @@ def _execute(raw_input: Dict[str, Any], input_name: str, out_dir: str,
 
     # ---- 落盘
     contract = design_mod.to_contract(final_spec, req_spec)
+    # Preserve quantified constraints which may be lost in the EARS summary.
+    source_rows = requirement_mod.trace_requirements(req_spec, raw_input)
+    for item in contract["requirements"]:
+        item["source_clauses"] = [row["line"] for row in source_rows if row["landed_on"] == item["id"]]
     _write_json(out / "design-spec.json", contract)
     _write_json(out / "design-spec.trace.json", final_spec)
     _write(out / "design-spec.md", render.render_design(final_spec, req_spec))

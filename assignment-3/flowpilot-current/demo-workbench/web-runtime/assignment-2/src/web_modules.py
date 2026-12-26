@@ -94,6 +94,7 @@ state是实际JS初始对象，不是类型描述。需要示例时给出真实�
 用字符串@day+2、@day-1或@day+0T10:00代表相对今天的日期或本地时间。所有id为字符串。
 若需求涉及新增有名称或标题的数据并持久保存，请在顶级JSON加入writePage字段，值为核心新增记录所在栏目从0开始的序号，否则为null。
 若涉及身份，state含roles字符串数组和role当前角色，默认角色应有权操作writePage，state.roleNotice为需求规定的身份提示原文。所有界面用原项目语言，默认简体中文。交互权限按角色处理。
+原始source_clauses是需求正文，溯源关联可能不准，请综合全文分配到正确的栏目，优先保留数量、日期、异常和操作要求。禁止在演示数据中使用过期固定年份。若有初始数据数量要求，JSON顶层增加minimumCounts，键为state中的集合字段名，值为要求的最少条数（含中文数量词，十几个按12），并确保真实条目达到要求。使用数组保存记录集合。
 示例数据必须铺满所有实际模块，不能用简写、重复项、占位或省略来替代。
 """ + dump(spec["requirements"]) + dump(spec.get("acceptance", [])) + dump(spec.get("source_requirements", []))
     for attempt in range(4):
@@ -108,6 +109,16 @@ state是实际JS初始对象，不是类型描述。需要示例时给出真实�
                        or not all(isinstance(r, str) for r in p["refs"])
                        for p in plan["pages"])):
             prompt += "\n必须返回包含title、pages、state、writePage的对象，每个栏目都需要name和refs字符串数组。"
+            continue
+        minimum = plan.get("minimumCounts", {})
+        if not isinstance(minimum, dict) or not isinstance(plan.get("state"), dict):
+            prompt += "\n请用对象表示state及minimumCounts"
+            continue
+        missing = [k for k, n in minimum.items() if type(n) is not int or n < 0
+                   or not isinstance(plan["state"].get(k), (list, dict))
+                   or len(plan["state"][k]) < n]
+        if missing:
+            prompt += "\n请补齐数量不足的初始数据集：" + dump(missing)
             continue
         if "writePage" not in plan:
             prompt += "\n请务必包含writePage字段，若只读写null"
@@ -161,6 +172,7 @@ toast(消息)显示提示，esc(值)用于HTML转义，uid()返回唯一字符�
 允许局部函数。表单在页内展开、字段有label和name、提交阻止默认刷新。按钮必须有实际处理。
 form 必须加 novalidate，自己校验必填项并用 toast('缺少…') 提示，不要依赖浏览器原生 required 气泡（无头浏览器看不到）。
 每个按钮必须操作后展示明确反馈，即使空输入、无权限或结果不变也要toast提示原因。表格外包可水平滚动容器。
+若实现备份导入，必须调用外壳提供的validateBackup(parsed)校验全量对象，校验不通过抛错并清除预览。导出完整db，导入时预览数量并要求确认。禁止只校验JSON语法。
 禁止外部依赖、网络、内联on事件、eval、占位、依赖其他页面函数。全局导航、角色切换及本地存储由外壳完成。
 使用 .card .grid .actions .primary .muted 和语义标签，适配手机。"""
 
@@ -168,6 +180,21 @@ RUNTIME = r"""
 const key='flowpilot:'+location.pathname+':'+document.title;
 const date=n=>{let d=new Date();d.setDate(d.getDate()+n);return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
 const today=date(0);
+function validateBackup(data){
+ if(!data || typeof data!=='object' || Array.isArray(data) || !Object.keys(data).length)
+   throw Error('无效的备份对象');
+ for(const [key, collection] of Object.entries(seed)){
+   if(!Array.isArray(collection)) continue;
+   if(!Array.isArray(data[key])) throw Error('缺失或无效的集合 '+key);
+   const sample=collection[0];
+   if(sample && typeof sample==='object' && 'id' in sample){
+     const ids=data[key].map(record=>record?.id);
+     if(ids.some(id=>id==null || id==='') || new Set(ids).size!==ids.length)
+       throw Error('记录编号无效或重复 '+key);
+   }
+ }
+ return data;
+}
 const db=JSON.parse(localStorage.getItem(key)||JSON.stringify(seed).replace(/@day([+-]\d+)/g,(_,n)=>date(Number(n))));
 let root=document.getElementById('view'),notice=document.getElementById('notice');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');

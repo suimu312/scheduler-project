@@ -22,7 +22,8 @@ async function run(){
     });
     const p=await ctx.newPage();
     p.setDefaultTimeout(2000);
-    let dialogs=0, downloads=0;
+    let dialogs=0, downloads=0, fileChoosers=0;
+    p.on('filechooser',()=>fileChoosers++);
     p.on('pageerror',e=>fail(e.stack||e.message));
     p.on('dialog',async d=>{dialogs++;await d.dismiss()});
     p.on('download',()=>downloads++);
@@ -86,12 +87,12 @@ async function run(){
           const label=await btn.innerText() || await btn.getAttribute('aria-label') || '#'+k;
           if(seen.has(label)) continue;
           seen.add(label);
-          const before=await state(), events=dialogs+downloads;
+          const filesBefore=fileChoosers, before=await state(), events=dialogs+downloads+fileChoosers;
           await btn.click();
           await p.waitForTimeout(210);
           await recordIds();
-          const changed=before!==await state() || events!==dialogs+downloads;
-          checks.push({page:i,label,changed});
+          const changed=before!==await state() || events!==dialogs+downloads+fileChoosers;
+          checks.push({page:i,label,changed,fileChooser:fileChoosers>filesBefore});
           if(!changed) fail('点击后无可观察结果 '+label);
         } catch(e){fail(e.message)}
         await reset();
