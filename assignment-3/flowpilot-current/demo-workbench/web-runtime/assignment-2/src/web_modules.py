@@ -206,6 +206,34 @@ const db=JSON.parse(localStorage.getItem(key)||JSON.stringify(seed).replace(/@da
 let root=document.getElementById('view'),notice=document.getElementById('notice');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const uid=()=>crypto.randomUUID(), toast=text=>notice.textContent=text;
+// Full JSON backups are shared across generated modules. Bind at capture time
+// so replacing a form never loses the handler or submits the same file twice.
+document.addEventListener('click',event=>{
+ const btn=event.target.closest('button[data-action="export-all"],button[data-action="export"]');
+ if(!btn||!root.contains(btn)||!/(全部数据|备份|full backup)/i.test(btn.textContent))return;
+ event.preventDefault();event.stopImmediatePropagation();
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));
+ link.download='backup-'+today+'.json';link.click();
+ setTimeout(()=>URL.revokeObjectURL(link.href),1500);toast('已导出完整备份');
+},true);
+document.addEventListener('change',async event=>{
+ const input=event.target;
+ if(!input.matches('input[type=file][accept*="json" i]')||!root.contains(input))return;
+ if(!/备份|全部数据|full backup/i.test(root.innerText))return;
+ event.stopImmediatePropagation();
+ const file=input.files[0];input.value='';
+ if(!file)return;
+ try{
+   const data=validateBackup(JSON.parse(await file.text()));
+   if(!root.contains(input))return;
+   const counts=Object.entries(seed).filter(([k,v])=>Array.isArray(v)).map(([k])=>k+' × '+data[k].length);
+   if(!confirm('导入预览（将替换当前数据）\n'+counts.join('\n')+'\n确认恢复？')){toast('已取消，原数据未变更');return}
+   const restored=Object.fromEntries(Object.keys(seed).map(k=>[k,data[k]??seed[k]]));
+   localStorage.setItem(key,JSON.stringify(restored));
+   location.reload();
+ }catch(e){toast('备份导入失败：'+e.message)}
+},true);
 let current=0;
 function save(){localStorage.setItem(key,JSON.stringify(db));go(current)}
 function go(n){
