@@ -163,7 +163,7 @@ class StageRunner:
             if decision == "retry" and state.attempts <= self.max_retry:
                 state.attempts += 1
                 self.event_log.emit(
-                    "gate", key, "人工要求重试阶段", state.summary, mode=mode
+                    "gate", key, "触发阶段重试", state.summary, mode=mode
                 )
                 self._save(state)
                 continue
@@ -201,6 +201,6 @@ class StageRunner:
             "stages": states,
             "summary": (
                 f"{len(states)} 个独立阶段，"
-                f"{sum(1 for s in states if s['decision'] != 'approve')} 个人工干预"
+                f"{sum(1 for s in states if s['decision'] != 'approve')} 个未直接通过的阶段"
             ),
         }

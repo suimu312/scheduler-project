@@ -181,7 +181,9 @@ class LLMClient:
                 headers=request_headers,
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            # Streaming socket timeout measures silence, not the total generation time.
+            idle_timeout = min(self.timeout, 90) if streaming else self.timeout
+            with urllib.request.urlopen(req, timeout=idle_timeout) as resp:
                 if not streaming:
                     return json.loads(resp.read().decode("utf-8"))
                 chunks, usage, finish = [], {}, None
