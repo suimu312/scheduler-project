@@ -461,6 +461,17 @@ class Handler(BaseHTTPRequestHandler):
             self._json(400, {"error": "Invalid Content-Length"})
             return
         body = self.rfile.read(length) if length else None
+        if self.command == 'POST' and body:
+            try:
+                payload = json.loads(body.decode('utf-8'))
+            except (ValueError, UnicodeError):
+                payload = {}
+            if isinstance(payload, dict) and payload.get('mode') == 'live':
+                from model_selection import model_configured
+                if not model_configured(model_settings().get('model')):
+                    self._json(409, {'error': '尚未配置真实模型。请先运行“配置自己的模型.bat”或在模型设置中保存模型 ID；未发起模型调用。',
+                                     'kind': 'model-configuration', 'model_called': False})
+                    return
         target = url.path[len(name) + 1:] or "/"
         if url.query:
             target += "?" + url.query

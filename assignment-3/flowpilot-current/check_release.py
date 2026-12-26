@@ -38,7 +38,7 @@ def main():
     args = parser.parse_args()
     if args.write:
         files = {name: checksum(path) for name,path in sorted(source_files())}
-        MANIFEST.write_text(json.dumps({'version': '2026.12.26.1', 'text_line_endings': 'LF-normalized', 'files': files}, ensure_ascii=False, indent=2), encoding='utf-8')
+        MANIFEST.write_text(json.dumps({'version': '2026.12.26.2', 'text_line_endings': 'LF-normalized', 'files': files}, ensure_ascii=False, indent=2), encoding='utf-8')
         print('已生成源码清单：' + str(len(files)) + ' 个文件')
         return 0
     data = json.loads(MANIFEST.read_text(encoding='utf-8'))

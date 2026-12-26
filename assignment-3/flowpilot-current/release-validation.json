@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.26.1",
+  "version": "2026.12.26.2",
   "runtime_tests": 82,
   "gateway_tests": 30,
   "assignment2_tests": 247,
@@ -60,5 +60,11 @@
   "scope": "Clean source installation and specified browser workflows; adversarial regressions must fail.",
   "original_local_version": "Not assumed defect-free; historical runs and local credentials were not modified.",
   "teammate_updates_preserved": "7cca672 malformed JSON import browser checks merged",
-  "runtime_retest_after_merge": 82
+  "runtime_retest_after_merge": 82,
+  "interface_patch": {
+    "cause": "YOUR_MODEL_ID placeholder sent to provider caused HTTP 404",
+    "gateway_tests": 33,
+    "minimal_connection_probe": true,
+    "business_run_retried": false
+  }
 }

@@ -26,6 +26,14 @@ MODEL_CATALOG = {
         {"id": "deepseek-flash", "label": "deepseek-flash（Ark / OpenAI 兼容接口）"},
     ],
 }
+PLACEHOLDER_MODELS = {'your_model_id', 'your-model-id', 'your_model', 'replace_me', 'model_id'}
+
+
+def model_configured(model):
+    value = str(model or '').strip()
+    return bool(MODEL_ID.fullmatch(value)) and value.lower() not in PLACEHOLDER_MODELS
+
+
 PROVIDER_LABELS = {"codex": "本机 Codex（ChatGPT 登录）", "ark": "Ark / OpenAI 兼容 API"}
 
 
@@ -68,6 +76,8 @@ def validate_selection(payload: dict) -> dict:
     model = str(payload.get("model") or "").strip()
     if provider not in PROVIDER_LABELS:
         raise ValueError("provider 仅支持 codex 或 ark")
+    if model.lower() in PLACEHOLDER_MODELS:
+        raise ValueError("请填写自己的真实模型 ID，不能使用 YOUR_MODEL_ID 占位符")
     if not MODEL_ID.fullmatch(model):
         raise ValueError("模型名称只允许字母、数字、点、下划线、冒号、连字符和斜杠，最长 80 字符")
     settings: dict = {"provider": provider, "model": model}
@@ -88,6 +98,9 @@ def provider_status(settings: dict, bridge=None) -> dict:
     """Return non-secret availability status for both providers and the current choice."""
     key, _ = ark_credentials()
     codex_ok = bool(bridge and bridge.executable)
+    if bridge is None:
+        from codex_bridge import find_codex
+        codex_ok = bool(find_codex())
     codex = {
         "label": PROVIDER_LABELS["codex"],
         "available": codex_ok,
@@ -103,7 +116,11 @@ def provider_status(settings: dict, bridge=None) -> dict:
                 else "请在本机 .env 配置 LLM_EXEC_API_KEY（或 ARK_API_KEY / LLM_API_KEY）",
     }
     providers = {"codex": codex, "ark": ark}
-    current = providers[settings.get("provider", "codex")]
+    selected = settings.get("provider", "codex")
+    if not model_configured(settings.get('model')):
+        providers[selected] = {**providers[selected], 'available': False, 'status': '未配置模型',
+                               'note': '请运行配置自己的模型.bat，或在模型设置中填写真实模型 ID 后保存；不会使用占位符调用接口。'}
+    current = providers[selected]
     return {
         "provider": settings.get("provider", "codex"),
         "model": settings.get("model", ""),
@@ -118,6 +135,8 @@ def test_connection(settings: dict, bridge=None) -> dict:
     """Send a minimal live probe. Returns a JSON-safe result with no credentials."""
     provider = settings.get("provider")
     model = settings.get("model", "")
+    if not model_configured(model):
+        return {'ok': False, 'status': '未配置模型', 'message': '请先填写并保存真实模型 ID，不能使用 YOUR_MODEL_ID 占位符。'}
     start = time.monotonic()
     if provider == "codex":
         if not bridge:
